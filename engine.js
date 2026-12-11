@@ -6,6 +6,7 @@ function createEngine(){
  const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
+ const reactionRank={idle:0,walk:0,hearts:1,chat:2,wave:2,jump:2,cheer:2,clap:2,spin:2,sit:2,sleep:2,panic:2,gift:3,dance:3,coins:4,peek:5,levelup:6};
  const allowed=(s,v,k)=>s.settings[k].some(r=>r==="all"||v.roles.includes(r));
  const outfits=v=>[...new Set([v.base,...Array.from({length:Math.min(5,Math.floor((v.level||1)/10))},(_,i)=>30+i),...(v.giftOutfits||[])])];
  function apply(s,e,now=Date.now()){
@@ -19,6 +20,7 @@ function createEngine(){
   if(e.type==="leave"){v.active=false;v.departed=true;v.action="idle";v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
   if(v.departed&&e.type!=="join")return {viewer:v,speech,ignored:true};
   if(e.type==="join")v.departed=false;
+  const previousAction=v.action,previousAt=v.actionAt,previousMood=v.mood,previousMoodAt=v.moodAt;
   v.active=true;v.lastSeen=now;v.action="idle";
   switch(e.type){
    case "join":if(cooldown("join",86400000))xp=10;v.action="walk";P.meet(s,v,now);break;
@@ -54,7 +56,10 @@ function createEngine(){
   else if(v.level>prev&&v.level<=50&&v.action==="idle"){v.action="levelup";}
   if(v.level>prev&&v.level<=50)v.accessory=0;
   if(["gift","dance","coins","peek","levelup","wave","jump"].includes(v.action)){v.mood="happy";v.moodAt=now;}else if(v.action==="hearts"){v.mood="love";v.moodAt=now;}
-  v.actionAt=now;s.revision++;return {viewer:v,speech};
+  // Do not let frequent tap/chat/join events erase an important animation before an overlay poll can show it.
+  const keep=now>=previousAt&&now-previousAt<4000&&(reactionRank[previousAction]||0)>=3&&(reactionRank[previousAction]||0)>(reactionRank[v.action]||0);
+  if(keep){v.action=previousAction;v.actionAt=previousAt;v.mood=previousMood;v.moodAt=previousMoodAt;}else v.actionAt=now;
+  s.revision++;return {viewer:v,speech};
  }
  return {roles,initial,clean,level,allowed,outfits,apply};
 }
