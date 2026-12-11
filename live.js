@@ -62,17 +62,46 @@ function createLive(){
  function connect({host,jwt,onEvents,onStatus,WebSocketImpl=WebSocket,schedule=setTimeout,cancel=clearTimeout}){
   if(!validCreator(host)||typeof jwt!=="string"||jwt.length<20||jwt.length>4096)throw Error("Username atau token LIVE tidak valid");
   let ws=null,timer=null,stopped=false,attempt=0,received=0;
-  const report=(status,code=0)=>onStatus({status,code,received});
+  const report=(status,code=0,reason)=>onStatus({status,code,received,reason});
+  function clearTimer(){if(timer!=null)cancel(timer);timer=null;}
+  function retry(code,reason){
+   if(stopped)return;
+   attempt++;
+   const delay=code===4404?30000:code===4429?60000:Math.min(60000,1000*2**Math.min(attempt,6));
+   timer=schedule(()=>{timer=null;start();},delay);
+   report("retry",code,reason);
+  }
   function start(){
-   if(stopped)return;report("connecting");
+   if(stopped)return;report("connecting");if(stopped)return;
    const url=new URL("wss://ws.eulerstream.com");url.searchParams.set("uniqueId",creator(host));url.searchParams.set("jwtKey",jwt);url.searchParams.set("features.bundleEvents","true");url.searchParams.set("features.rawMessages","false");url.searchParams.set("features.syntheticPresence","false");url.searchParams.set("schemaVersion","v1");
    try{ws=new WebSocketImpl(url.href)}catch{report("error");return}
-   const socket=ws;socket.onopen=()=>{if(stopped||ws!==socket)return;report("socket-open");};
+   const socket=ws;
+   let opening=true;
+   timer=schedule(()=>{
+    if(stopped||ws!==socket||!opening)return;
+    timer=null;
+    ws=null;
+    socket.close();
+    retry(0,"open-timeout");
+   },15000);
+   socket.onopen=()=>{
+    if(stopped||ws!==socket||!opening)return;
+    opening=false;
+    clearTimer();
+    report("socket-open");
+   };
    socket.onmessage=e=>{if(stopped||ws!==socket||typeof e.data!=="string"||e.data.length>2000000)return;let f;try{f=JSON.parse(e.data)}catch{return}const events=normalize(f,host);if(events.length){attempt=0;received+=events.length;onEvents(events);report("receiving");}};
    socket.onerror=()=>{if(!stopped&&ws===socket)report("socket-error")};
-   socket.onclose=e=>{if(stopped||ws!==socket)return;ws=null;const code=e.code||0;if([1000,4005,4400,4401,4403].includes(code)){report("closed",code);return;}attempt++;const delay=code===4404?30000:code===4429?60000:Math.min(60000,1000*2**Math.min(attempt,6));report("retry",code);timer=schedule(start,delay);};
+   socket.onclose=e=>{
+    if(stopped||ws!==socket)return;
+    ws=null;
+    clearTimer();
+    const code=e.code||0;
+    if([1000,4005,4400,4401,4403].includes(code)){report("closed",code);return;}
+    retry(code);
+   };
   }
-  start();return {stop(){stopped=true;if(timer!=null)cancel(timer);if(ws)ws.close();ws=null;report("stopped")}};
+  start();return {stop(){stopped=true;clearTimer();if(ws)ws.close();ws=null;report("stopped")}};
  }
  return {creator,validCreator,normalize,settings,apply,connect};
 }

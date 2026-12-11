@@ -7,4 +7,80 @@ test('only completed streak counted, group dedup and big party',()=>{let s=E.ini
 test('missing roles are preserved but explicit role changes apply',()=>{let s=E.initial(),a=L.normalize(evt('WebcastChatMessage',{comment:'Hi',common:{msgId:'1'}}),host,t);L.apply(E,s,a,t);let b=L.normalize({type:'chat',data:{user:{id:u.id,uniqueId:'viewer',isModerator:false},comment:'Hi again',msgId:'2'}},host,t);L.apply(E,s,b,t+1);A.ok(s.viewers[a[0].id].roles.includes('follower'));let c=L.normalize({type:'chat',data:{user:{id:u.id,uniqueId:'viewer',followRole:0},comment:'Hi',msgId:'3'}},host,t);L.apply(E,s,c,t+2);A.equal(s.viewers[a[0].id].roles.includes('follower'),false);});
 test('ignores history, old frames, unknown types, unidentified gifts and unverified watch',()=>{let a=L.normalize({messages:[{type:'constructor',data:{user:u}},evt('WebcastChatMessage',{comment:'old',common:{createTime:t-121000}}),{...evt('WebcastChatMessage',{comment:'history'}),isHistory:true},evt('WebcastGiftMessage',{diamondCount:100}),evt('watch',{verified:true}),evt('roomUser',{})]},host,t);A.equal(a.length,0);});
 test('private link settings exclude secrets and bound ranges',()=>{let s=L.settings({scale:100,limit:999,avatarSpacing:-10,avatar:['all','evil'],jwt:'secret',adminKey:'secret',ttsEnabled:true});A.equal(s.scale,2);A.equal(s.limit,100);A.equal(s.avatarSpacing,0);A.equal(s.avatar.join(','),'all');A.equal(s.jwt,undefined);A.equal(s.adminKey,undefined);A.equal(s.ttsEnabled,undefined);});
-test('reconnect backoff, event reception, stop and invalid-auth terminal state',()=>{let sockets=[],statuses=[],timers=[],events=0;class WS{constructor(url){this.url=url;sockets.push(this)}close(){this.onclose?.({code:1000})}}let c=L.connect({host,jwt:'test-token-only-123456789',onEvents:a=>events+=a.length,onStatus:s=>statuses.push(s),WebSocketImpl:WS,schedule:(f,ms)=>{timers.push({f,ms});return timers.length},cancel:()=>{}});let a=sockets[0];A.ok(a.url.startsWith('wss://ws.eulerstream.com/'));a.onopen();a.onmessage({data:JSON.stringify(evt('WebcastChatMessage',{comment:'hello'}))});A.equal(events,1);a.onclose({code:4404});A.equal(timers[0].ms,30000);timers[0].f();A.equal(sockets.length,2);sockets[1].onclose({code:4401});A.equal(timers.length,1);c.stop();A.equal(statuses.at(-1).status,'stopped');});
+function mockConnection(){
+ const sockets=[],statuses=[],events=[],timers=new Map();
+ class Socket {
+  constructor(url){this.url=url;this.closed=false;sockets.push(this);}
+  close(){this.closed=true;this.onclose({code:1000});}
+  chat(){this.onmessage({data:JSON.stringify(evt('WebcastChatMessage',{comment:'hello'}))});}
+ }
+ const session=L.connect({
+  host,jwt:'test-token-only-123456789',onEvents:batch=>events.push(...batch),
+  onStatus:status=>statuses.push(status),WebSocketImpl:Socket,
+  schedule:(callback,ms)=>{const id=Symbol();timers.set(id,{callback,ms});return id;},
+  cancel:id=>timers.delete(id)
+ });
+ function tick(expectedMs){
+  A.equal(timers.size,1);
+  const [[id,{callback,ms}]]=timers;
+  A.equal(ms,expectedMs);
+  timers.delete(id);
+  callback();
+ }
+ return {sockets,statuses,events,timers,session,tick};
+}
+test('open socket can wait quietly, offline retries, and invalid auth stops retries',()=>{
+ const {sockets,statuses,timers,events,session,tick}=mockConnection();
+ const first=sockets[0];
+ A.equal(new URL(first.url).origin,'wss://ws.eulerstream.com');
+ first.onopen();
+ A.equal(statuses.at(-1).status,'socket-open');
+ A.equal(timers.size,0);
+ A.equal(events.length,0);
+ first.chat();
+ A.equal(events.length,1);
+ first.onclose({code:4404});
+ tick(30000);
+ A.equal(sockets.length,2);
+ sockets[1].onclose({code:4401});
+ A.equal(statuses.at(-1).status,'closed');
+ A.equal(timers.size,0);
+ session.stop();
+ A.equal(statuses.at(-1).status,'stopped');
+});
+test('stalled handshakes retry with backoff and late socket callbacks are ignored',()=>{
+ const {sockets,statuses,timers,events,tick}=mockConnection();
+ const first=sockets[0];
+ tick(15000);
+ A.equal(first.closed,true);
+ A.equal(statuses.at(-1).status,'retry');
+ A.equal(statuses.at(-1).reason,'open-timeout');
+ tick(2000);
+ first.onopen();
+ first.chat();
+ first.onclose({code:4401});
+ A.equal(events.length,0);
+ A.equal(statuses.at(-1).status,'connecting');
+ tick(15000);
+ tick(4000);
+ A.equal(sockets.length,3);
+ const current=sockets[2];
+ current.onopen();
+ A.equal(timers.size,0);
+ current.chat();
+ A.equal(events.length,1);
+ current.onclose({code:1006});
+ tick(2000);
+});
+test('stopping cancels the pending handshake or scheduled reconnect',()=>{
+ for(const retrying of [false,true]){
+  const {sockets,statuses,timers,session}=mockConnection();
+  if(retrying)sockets[0].onclose({code:1006});
+  const [{callback}]=timers.values();
+  session.stop();
+  A.equal(timers.size,0);
+  callback();
+  A.equal(sockets.length,1);
+  A.equal(statuses.at(-1).status,'stopped');
+ }
+});

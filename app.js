@@ -19,7 +19,8 @@
 
  function liveStatus(info){
   const descriptions={connecting:"Menghubungkan…","socket-open":"Socket terbuka; menunggu event LIVE asli.",receiving:"Event LIVE diterima",retry:"Koneksi terputus/offline; mencoba lagi",closed:"Koneksi dihentikan",stopped:"Terputus","socket-error":"Gangguan jaringan",error:"Gagal membuka koneksi"};
-  liveStatusText=(descriptions[info.status]||info.status)+(info.code?" • kode "+info.code:"")+" • "+liveAccepted+" event diterapkan";
+  const description=info.reason==="open-timeout"?"Waktu tunggu membuka socket habis; mencoba lagi":descriptions[info.status]||info.status;
+  liveStatusText=description+(info.code?" • kode "+info.code:"")+" • "+liveAccepted+" event diterapkan";
   if(info.status==="closed"&&info.code===4005){for(const v of Object.values(state.viewers))if(v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;publish();}
   if(!overlay)$("liveStatus").textContent=liveStatusText;
   else if(directHost){const el=$("liveOverlayStatus");el.textContent=liveStatusText;el.hidden=info.status==="receiving";}
