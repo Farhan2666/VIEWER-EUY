@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.7
+# Viewer Euy — Web Alpha 0.7.1
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -47,6 +47,11 @@ The API uses authenticated GET/POST and compare-and-set, returns a filtered over
 - Adjustable minimum party/big-party coins, participant count, confetti, balloons, spotlight, combo display, soft disco lighting and level titles. Party can be stopped manually. Big gift test is simulated. All particles are generated deterministically, bounded to 90 confetti and 9 balloons; chat bubbles render last.
 - New commands: !cheer, !clap, !spin, !sit, !sleep, !panic. Idle rest poses and dual-arm gestures. Optional familiarity based on co-attendance on distinct days (not proof of real friendship); disabled by default, bounded per viewer, deleted when switched off.
 - Cloud read-only projection includes filtered active party and appearance settings. Live TikTok ingestion, actual Redis setup and visual OBS/browser verification are still pending. TTS remains disabled.
+
+## Natural idle spacing 0.7.1
+- Soft crowd-aware destination selection, adaptive compact activity area, and nearby alternate destinations. No fixed lanes, hard collisions, forced separation or avatar culling. Avatars can still pass or overlap temporarily.
+- Avatar idle spacing slider: 0 restores free wandering, 55 is balanced (default), 100 is wider when space permits. Separate from chat bubble gap. Party participants are exempt from crowd spacing while celebrating and resume wandering with staggered delays afterward.
+- Regression simulations compare crowding across 8 and 24 avatars and mobile viewport sizes. Real browser/OBS visual validation remains pending.
 
 ## Tests
 node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js
