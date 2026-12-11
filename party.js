@@ -1,6 +1,6 @@
 'use strict';
 function createParty(){
- const defaults={partyEnabled:true,partyMinCoins:1,bigPartyMinCoins:1000,partyMaxParticipants:10,confettiEnabled:true,balloonsEnabled:true,spotlightEnabled:true,comboEnabled:true,discoEnabled:false,showTitles:false};
+ const defaults={partyEnabled:true,partyMinCoins:1,bigPartyMinCoins:1000,partyMaxParticipants:10,confettiEnabled:true,balloonsEnabled:true,spotlightEnabled:true,comboEnabled:true,discoEnabled:false,showTitles:false,familiarityEnabled:false};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function config(s){let a=s||{};return {...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>typeof defaults[k]==="boolean").map(k=>[k,typeof a[k]==="boolean"?a[k]:defaults[k]])),partyMinCoins:clamp(Math.floor(Number(a.partyMinCoins)||1),1,100000),bigPartyMinCoins:clamp(Math.floor(Number(a.bigPartyMinCoins)||1000),1,100000),partyMaxParticipants:clamp(Math.floor(Number(a.partyMaxParticipants)||10),1,24)}}
  function eligible(s,v,now){return !!(v&&v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<(s.settings.avatarTimeout||180000)&&s.settings.avatar.some(r=>r==="all"||v.roles.includes(r)))}
@@ -26,8 +26,21 @@ function createParty(){
  }
  function move(p,target,dt,now){const d=Math.hypot(target.x-p.x,target.y-p.y),step=Math.min(d,Math.max(0,dt)*180);if(d>.01){p.x+=(target.x-p.x)*step/d;p.y+=(target.y-p.y)*step/d;}p.tx=p.x;p.ty=p.y;p.until=now+.6;p.walking=false;return p}
  function title(v){return v.level>=50?"Legend":v.level>=30?"Veteran":v.level>=10?"Regular":""}
+ function meet(s,v,now){
+  if(!config(s.settings).familiarityEnabled||!eligible(s,v,now))return;
+  const day=Math.floor(now/86400000);
+  for(const a of Object.values(s.viewers).filter(a=>a.id!==v.id&&eligible(s,a,now)).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,8)){
+   for(const [x,y] of [[v,a],[a,v]]){
+    const list=Array.isArray(x.familiar)?x.familiar:[],old=list.find(z=>z.id===y.id);
+    if(old&&old.day===day)continue;
+    x.familiar=[{id:y.id,count:Math.min(50,(old?.count||0)+1),day},...list.filter(z=>z.id!==y.id)].sort((a,b)=>b.count-a.count||b.day-a.day).slice(0,8);
+   }
+  }
+ }
+ function familiarNear(v,positions){if(!Array.isArray(v.familiar))return null;for(const a of v.familiar){const p=positions.get(a.id);if(a.count>=2&&p?.ready)return p}return null}
+
  function particles(age,w,h,seed=0){const colors=["#ff6688","#ffd567","#77d9ff","#a5ef83","#c9a3ff"];const hash=n=>{let x=Math.sin(n*127.1+seed*.00013)*43758.5453;return x-Math.floor(x)};let confetti=[],balloons=[];for(let i=0;i<90;i++){let delay=hash(i+500)*4;if(age<delay)continue;let y=(age-delay)*(.12+hash(i+200)*.13)*h-12;if(y>h+10)continue;confetti.push({x:hash(i)*w+Math.sin(age*2+i)*15,y,angle:age*(1+hash(i+300)*4)+i,size:3+hash(i+100)*5,color:colors[i%5]})}for(let i=0;i<9;i++){let a=age-hash(i+700)*2;if(a<0)continue;let y=h+35-a*(.10+hash(i+800)*.05)*h;if(y<-40)continue;balloons.push({x:(.07+hash(i+600)*.86)*w+Math.sin(a*1.8+i)*9,y,color:colors[i%5]})}return {confetti,balloons}}
- return {defaults,config,eligible,gift,active,target,move,title,particles};
+ return {defaults,config,eligible,gift,active,target,move,title,meet,familiarNear,particles};
 }
 const ViewerParty=createParty();
 if(typeof module!=='undefined')module.exports=ViewerParty;
