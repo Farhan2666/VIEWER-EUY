@@ -5,6 +5,10 @@ test('three original worlds and obstacle-free connected waypoint routes',()=>{
  A.deepEqual(W.maps.battlefield.props.filter(p=>p.type==='base').map(p=>p.team),['blue','red']);
  for(const map of Object.values(W.maps)){
   A.ok(map.nodes.length>300);const start=map.nodes[0];
+  // Check every waypoint, not only the representative routes below.
+  const reachable=new Set([start.id]),queue=[start.id];
+  for(let i=0;i<queue.length;i++)for(const next of map.edges.get(queue[i]))if(!reachable.has(next)){reachable.add(next);queue.push(next);}
+  A.equal(reachable.size,map.nodes.length,map.theme+' contains isolated walkable waypoints');
   for(const n of map.nodes.filter((_,i)=>i%31===0)){const path=W.route(map,start,n);A.ok(path.length>0,map.theme+' unreachable '+n.id);let prev=start;for(const point of path){A.ok(W.segment(map,prev,point));prev=point;}A.equal(path.at(-1).id,n.id);}
   for(const p of map.props)if(p.x>13&&p.x<467&&p.y>35&&p.y<256)A.equal(map.walkable(p.x,p.y),false);
  }
