@@ -1,6 +1,10 @@
-# Viewer Euy — 0.9.0 Beta 12
+# Viewer Euy — 0.9.0 Beta 13
 
 Interactive pixel-avatar livestream overlay for TikTok LIVE, with a local Windows application and an experimental hosted web version.
+
+## Beta 13 — ten dance choreographies and gift priority
+
+Music & Rooftop Club offers ten distinct eight-beat pose cycles (Side Shuffle, Disco Point, Robot Pop, Hip Hop Bounce, Double Step, Arm Wave, Heel Toe, Club Jump, Cross Groove, Freestyle). Automatic mode rotates each viewer's style every 16 beats; manual mode selects one style. The clock follows detected beat phase with bounded corrections and interpolates joint poses; existing avatar artwork is unchanged. **Uji dance** and **Uji dance + gift** open isolated, labeled demo overlays using a synthetic beat and simulated connector-format gifts. They do not modify LIVE data or the music queue. Gifts take priority over dance and host gathering for the recipient; busy scenes use detailed particles for the most recent gifts and a lightweight sparkle fallback for others. Actual TikTok LIVE delivery, real audio beat accuracy and visual FPS remain subject to manual validation.
 
 ## Beta 12 — independent playlist overlay
 
@@ -12,16 +16,16 @@ Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no l
 
 ## Previous verified release (Windows desktop)
 
-- **Version:** 0.9.0 Beta 11 (experimental prerelease; installer and regression checks passed).
-- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.11/Viewer-Euy-Windows-x64-beta11.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.11) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
+- **Version:** 0.9.0 Beta 12 (experimental prerelease; installer and regression checks passed).
+- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.12/Viewer-Euy-Windows-x64-beta12.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.12) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
 - Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
 - Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
-- The Beta 11 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
+- The Beta 12 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
 
 ## Hosted web edition
 
 - [Web app](https://viewer-euy.vercel.app/) · [Demo without login](https://viewer-euy.vercel.app/?demo=1).
-- The shared source is at Beta 12; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
+- The shared source is at Beta 13; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
 - Do not enter primary TikTok credentials. Hosted LIVE integration uses scoped Euler Stream credentials and remains experimental.
 
 ## Historical web Alpha 0.8.1 documentation

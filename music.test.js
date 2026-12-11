@@ -40,3 +40,25 @@ test('separate playlist projection reflects real player state, limits queue and 
  const p=m.playlist();A.equal(p.queue.length,5);A.equal(p.total,7);A.deepEqual(Object.keys(p).sort(),['current','enabled','queue','state','total']);A.ok(!JSON.stringify(p).includes(secret));A.ok(!JSON.stringify(p).includes('x'.repeat(32)));
  m.sync({player:{videoId:a,playing:true,ad:true}});A.equal(m.playlist().state,'ad');m.control('pause');A.equal(m.playlist().state,'paused');t+=4000;A.equal(m.playlist().state,'offline');m.configure({enabled:false});A.equal(m.playlist().current,null);A.equal(m.playlist().queue.length,0);
 });
+
+test('ten distinct dance tracks have continuous bounded poses and beat-clock progression',()=>{
+ const signatures=new Set(),keys=['legL','legR','armL','armR','bob','hip','head'];
+ A.equal(MV.danceNames.length,10);
+ for(let i=0;i<10;i++){
+  const b={energy:1,bass:.8,phase:0,period:500,locked:true},seq=[];
+  for(let j=0;j<=128;j++){const p=MV.pose({},b,i,j/16);for(const k of keys)A.ok(Number.isFinite(p[k]));A.ok(p.bob>=0&&p.bob<=6);seq.push(keys.map(k=>p[k]));}
+  A.deepEqual(seq[0],seq[128]);signatures.add(JSON.stringify(seq));
+  for(let j=1;j<seq.length;j++)for(let k=0;k<keys.length;k++)A.ok(Math.abs(seq[j][k]-seq[j-1][k])<=2);
+ }
+ A.equal(signatures.size,10);
+ let clock=null;for(let i=0;i<100;i++)clock=MV.clock(clock,{period:500,phase:i%50/50,locked:true},.01);A.ok(clock>1.5&&clock<2.5);
+ A.equal(MV.variant('user',4,100),4);A.equal(MV.variant('user',-1,16),(MV.variant('user',-1,0)+1)%10);
+ const m=createMusic();A.equal(m.status().settings.danceMode,-1);m.configure({danceMode:8});A.equal(m.frame().settings.danceMode,8);m.configure({danceMode:90});A.equal(m.frame().settings.danceMode,-1);
+});
+test('gift always wins over music, party, power and host gathering',()=>{
+ A.equal(MV.priority({gift:true,music:true,party:true,power:true,announcement:true}),'gift');
+ A.equal(MV.priority({music:true,announcement:true}),'announcement');
+ A.equal(MV.priority({music:true,party:true}),'party');
+ A.equal(MV.priority({music:true,power:true}),'power');
+ A.equal(MV.priority({music:true}),'music');A.equal(MV.priority({music:true,visual:'chat'}),'normal');
+});

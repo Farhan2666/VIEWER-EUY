@@ -10,7 +10,7 @@ function videoId(input){
 }
 const reserved=new Set(['song','sr','music','queue','skip','help','dance','wave','jump','cheer','clap','spin','sit','sleep','panic','cowok','cewek','changeoutfit','outfit','accessory','supersaiyan','supersaiya','ssj','kamehameha','kameha','kamehame','kamerhameha','normal','poweroff','hide','show','level','tts','party','dj','stopdance','shuffle','chill','breakdance','rank','cancel']);
 const defaults={enabled:false,autoClub:false,dance:true,lights:25,shorthand:true,scope:'all'};
-function config(s={}){return {enabled:s.enabled===true,autoClub:s.autoClub===true,dance:s.dance!==false,lights:Math.round(clamp(s.lights??25,0,60)),shorthand:s.shorthand!==false,scope:['all','follower','moderator','host'].includes(s.scope)?s.scope:'all'};}
+function config(s={}){return {enabled:s.enabled===true,autoClub:s.autoClub===true,dance:s.dance!==false,danceMode:Number.isInteger(s.danceMode)&&s.danceMode>=0&&s.danceMode<10?s.danceMode:-1,lights:Math.round(clamp(s.lights??25,0,60)),shorthand:s.shorthand!==false,scope:['all','follower','moderator','host'].includes(s.scope)?s.scope:'all'};}
 function createMusic({file,now=Date.now,fetcher=fetch}={}){
  let settings=config(),queue=[],current=null,mode='pause',seq=0,rev=0,key='',token='',lastSync=0,client=null,beat=null,lastMessage='Musik nonaktif',storageError='',pending=0,searchChain=Promise.resolve();
  const seen=new Map(),cooldown=new Map(),cache=new Map(),searchJobs=[];
@@ -68,7 +68,7 @@ function createMusic({file,now=Date.now,fetcher=fetch}={}){
   return {seq,mode,videoId:current?.id||null,enabled:settings.enabled,search:nextSearch()};
  }
  function ingestBeat(b){const t=now();beat={at:t,energy:clamp(b.energy,0,1),bass:clamp(b.bass,0,1),period:clamp(b.period,300,1000),lastBeatAt:t-clamp(b.beatAge,0,10000),confidence:clamp(b.confidence,0,1)};}
- function frame(){const fresh=connected(),playing=settings.enabled&&fresh&&client.playing&&!client.ad;const b=playing&&beat&&now()-beat.at<1100?beat:null;return {playing,connected:fresh,settings:{autoClub:settings.autoClub,dance:settings.dance,lights:settings.lights},title:playing?client.title||current?.title||'YouTube':'',by:current?.by||'',beat:b,capture:fresh&&client.capture===true};}
+ function frame(){const fresh=connected(),playing=settings.enabled&&fresh&&client.playing&&!client.ad;const b=playing&&beat&&now()-beat.at<1100?beat:null;return {playing,connected:fresh,settings:{autoClub:settings.autoClub,dance:settings.dance,danceMode:settings.danceMode,lights:settings.lights},title:playing?client.title||current?.title||'YouTube':'',by:current?.by||'',beat:b,capture:fresh&&client.capture===true};}
  function playlist(){
   const online=connected(),enabled=settings.enabled,matching=!!(current&&online&&client.videoId===current.id);
   const state=!enabled?'disabled':!online?'offline':!current?'idle':mode==='pause'?'paused':client.ad?'ad':matching&&client.playing?'playing':'loading';

@@ -17,9 +17,12 @@ const ViewerMusicUI=(()=>{
     const list=$('musicQueue');list.replaceChildren();s.queue.forEach((song,i)=>{const li=document.createElement('li'),b=document.createElement('button');li.textContent=song.title+' — '+song.by+' ';b.type='button';b.textContent='Hapus';b.onclick=()=>action('control',{action:'remove',index:i});li.append(b);list.append(li);});
    };
    const action=async(op,data)=>{try{const s=await request(op,data);if(s.settings)render(s);return s;}catch(e){message(e.message);return null;}};
-   const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance']])$(id).checked=s.settings[key];$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
-   const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,lights:Number($('musicLights').value),scope:$('musicScope').value});
-   for(const id of ['musicEnabled','musicAutoClub','musicDance','musicLights','musicScope'])$(id).onchange=update;
+   const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance']])$(id).checked=s.settings[key];$('musicDanceMode').value=s.settings.danceMode??-1;$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
+   const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,danceMode:Number($('musicDanceMode').value),lights:Number($('musicLights').value),scope:$('musicScope').value});
+   for(const id of ['musicEnabled','musicAutoClub','musicDance','musicDanceMode','musicLights','musicScope'])$(id).onchange=update;
+   const openDanceDemo=gift=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',dancePreview:$('musicDanceMode').value,...(gift?{gift:'1'}:{})});window.open(u.href,'_blank','noopener');};
+   $('musicDanceTest').onclick=()=>openDanceDemo(false);
+   $('musicGiftDanceTest').onclick=()=>openDanceDemo(true);
    const playlistUrl=(demo=false)=>{const u=new URL('/playlist.html',location.origin);u.searchParams.set('rows',$('playlistRows').value);if(demo)u.searchParams.set('demo','1');return u.href;};
    const updatePlaylistLink=()=>{$('playlistUrl').value=playlistUrl();};
    $('playlistRows').onchange=updatePlaylistLink;updatePlaylistLink();

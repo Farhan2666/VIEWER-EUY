@@ -6,9 +6,10 @@
  const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
- const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0;
+ const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
  const overlayTest=overlay&&testRequested&&!directHost&&!remoteToken;
+ const dancePreview=overlayTest&&query.has('dancePreview'),previewMode=dancePreview?Math.max(-1,Math.min(9,Number.parseInt(query.get('dancePreview'),10)||0)):-1,previewGift=dancePreview&&query.get('gift')==='1';
  if(localMode)key="viewer-euy:local:v1";if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
  let localRow=null;if(localMode&&!overlay){try{const r=await fetch("/local/room?dashboard=1",{cache:"no-store"});if(!r.ok)throw Error();localRow=await r.json();}catch{}}state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
@@ -319,6 +320,11 @@
   if(m===9){ctx.globalAlpha=fade;ctx.fillStyle=colors[0];ctx.fillRect(-10*s,-39*s,20*s,5*s);for(let j=-1;j<=1;j++)ctx.fillRect(j*8*s-2*s,-45*s,4*s,6*s);}
   ctx.restore();
  }
+ function giftFallback(a){
+  const t=a.giftVisual.age/3.6,s=Math.max(.5,a.scale),fade=Math.max(0,Math.min(1,t*8,(1-t)*6));if(!fade)return;
+  ctx.save();ctx.translate(a.x,a.y-26*s);ctx.globalAlpha=fade*.85;ctx.fillStyle="#ffd475";
+  const k=Math.max(2,Math.round(3*s));for(let i=0;i<4;i++){const angle=i*Math.PI/2+t*3,x=Math.round(Math.cos(angle)*(14+12*t)*s),y=Math.round(Math.sin(angle)*18*s);ctx.fillRect(x-k,y,k*3,k);ctx.fillRect(x,y-k,k,k*3);}ctx.restore();
+ }
  function partyBackdrop(party,w,h,scale,age,c,particles){
   const at=P.target(party,party.hostId,[],w,h,scale,age);
   ctx.save();
@@ -355,17 +361,19 @@
    const user=i=>({id:String(100+i),uniqueId:"demo_"+(i+1),nickname:"Demo "+(i+1),followInfo:{followStatus:1}});
    const event=(type,i,data={})=>({type,data:{user:user(i),common:{msgId:"demo-"+cycle+"-"+phase+"-"+i},...data}});
    let batch=[];
-   if(phase===0)batch=Array.from({length:8},(_,i)=>event("WebcastMemberMessage",i));
-   if(phase===1)batch=[event("WebcastChatMessage",0,{comment:"Halo streamer!"}),event("WebcastChatMessage",1,{comment:"Wkwkwk 😆"}),event("WebcastSocialMessage",2,{action:1})];
-   if(phase===2)batch=[event("WebcastLikeMessage",0,{count:40}),event("WebcastChatMessage",3,{comment:"!wave"}),event("WebcastChatMessage",4,{comment:"!jump"})];
-   if(phase===3)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1})];
-   if(phase===4)batch=[event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},giftId:"3",groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];
-   if(phase===5)batch=[event("WebcastChatMessage",2,{comment:"!dance"}),event("WebcastChatMessage",3,{comment:"Keren! ❤️"})];
+   if(dancePreview){if(phase===0)batch=Array.from({length:10},(_,i)=>event("WebcastMemberMessage",i));if(previewGift&&phase===2)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1}),event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];}
+   else if(phase===0)batch=Array.from({length:8},(_,i)=>event("WebcastMemberMessage",i));
+   if(!dancePreview&&phase===1)batch=[event("WebcastChatMessage",0,{comment:"Halo streamer!"}),event("WebcastChatMessage",1,{comment:"Wkwkwk 😆"}),event("WebcastSocialMessage",2,{action:1})];
+   if(!dancePreview&&phase===2)batch=[event("WebcastLikeMessage",0,{count:40}),event("WebcastChatMessage",3,{comment:"!wave"}),event("WebcastChatMessage",4,{comment:"!jump"})];
+   if(!dancePreview&&phase===3)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1})];
+   if(!dancePreview&&phase===4)batch=[event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},giftId:"3",groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];
+   if(!dancePreview&&phase===5)batch=[event("WebcastChatMessage",2,{comment:"!dance"}),event("WebcastChatMessage",3,{comment:"Keren! ❤️"})];
    L.apply(E,state,L.normalize({messages:batch},host,epoch),epoch);
   }
  }
- const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),musicFrame=musicUI?.get(),musicBeat=MV.sample(musicFrame,epoch),environment=V.resolve(cfg,epoch);
+ const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),musicFrame=dancePreview?MV.preview(epoch,previewMode):musicUI?.get(),musicBeat=MV.sample(musicFrame,epoch),environment=V.resolve(cfg,epoch);
  if(musicFrame?.playing&&musicFrame.settings.autoClub){environment.theme="rooftop";environment.environmentMode="full";}
+ danceClock=MV.clock(danceClock,musicBeat,dt);
  clubEnergy+=( (musicBeat?.energy||0)-clubEnergy)*Math.min(1,dt*2.5);
  if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
@@ -389,7 +397,7 @@
   if(party)partyBackdrop(party,w,h,scale,partyAge,partyConfig,particles);
   for(const v of visible){
    const p=positions.get(v.id),visual=M.visualReaction(v,p,epoch),giftVisual=P.giftVisual(v,epoch),power=P.powerVisual(state,v,epoch),eventAge=visual?.age||0,celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=giftVisual?giftVisual.age:power?power.age:celebrating?partyAge:eventAge,reaction=!!giftVisual||!!power||celebrating||!!visual,blocksWalk=!!giftVisual||!!power||celebrating||!!visual?.blocksWalk;
-   const gathering=!!announcement&&!!gatherLayout?.has(v.id),first=!p.ready,musicDance=!!musicBeat&&musicFrame.settings.dance&&!announcement&&!celebrating&&!giftVisual&&!power&&(!visual||visual.action==="dance");
+   const chosen=MV.priority({gift:giftVisual,announcement:!!announcement&&!!gatherLayout?.has(v.id),power,party:celebrating,music:!!musicBeat&&musicFrame.settings.dance,visual:visual?.action}),gathering=chosen==="announcement",first=!p.ready,musicDance=chosen==="music";
    if((p.wasCelebrating||p.wasGathering)&&!celebrating&&!gathering){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
    p.wasCelebrating=celebrating;p.wasGathering=gathering;
    if(living){if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);}
@@ -398,15 +406,15 @@
    if(first&&state.settings.familiarityEnabled&&!celebrating&&!gathering){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
    if(!celebrating&&!gathering&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
    if(gathering){const target=gatherLayout.get(v.id),ox=p.x,oy=p.y,oldGait=p.gait||0;if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy);p.walking=d>.05;p.gait=oldGait+d/Math.max(4,26*scale);if(p.walking)p.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");}
-   else if(celebrating&&!power){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
+   else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
     if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
-   const action=musicDance?"dance":gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
+   const action=chosen==="gift"?giftVisual.action:musicDance?"dance":gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
    const pose=M.pose(action,gathering?(action==="walk"?(p.gait||0):t):reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=gathering?(p.walking?p.dir:v.id===announcement.hostId?"front":(()=>{const host=gatherLayout.get(announcement.hostId),dx=host.x-p.x,dy=host.y-p.y;return Math.abs(dx)>Math.abs(dy)*1.2?(dx<0?"left":"right"):(dy<0?"back":"front");})()):action==="kamehameha"?(p.x<w*.52?"right":"left"):pose.turn||(blocksWalk?"front":p.dir);
-   if(musicDance)MV.pose(pose,musicBeat,p.musicStyle??=MV.style(v.id));
+   if(musicDance)MV.pose(pose,musicBeat,MV.variant(v.id,musicFrame.settings.danceMode,danceClock),danceClock);
    if(!musicDance&&visual&&!blocksWalk&&p.walking)M.locomotionPose(pose,M.pose("walk",p.gait||0,0,p.walkPose??={}),action);
    pose.talk=action==="chat"&&Math.floor(pose.frame/6)%2===0;pose.gesture=gathering?action==="chat"||action==="walk":reaction||action==="walk";pose.sitting=action==="sit"||action==="sleep";
-   let mood="neutral";if(state.settings.expressions!==false){if(power&&action===power.action)mood="angry";else if(giftVisual||celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
+   let mood="neutral";if(state.settings.expressions!==false){if(power&&action===power.action)mood="angry";else if(musicDance||giftVisual||celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
    draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering||musicDance,socialBusy:reaction||gathering||musicDance,musicDance});
   }
   const scene=announcement?null:ambientSocial(draw,t,scale,party);
@@ -434,7 +442,9 @@
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);
-   let fxBudget=perf.mode==="low"?4:8;for(const a of draw)if(a.giftVisual&&fxBudget-->0)giftEffects(a,perf);
+   const gifts=draw.filter(a=>a.giftVisual).sort((a,b)=>a.giftVisual.age-b.giftVisual.age);
+   const fxBudget=perf.mode==="low"?4:8;for(let i=0;i<gifts.length;i++){const a=gifts[i];if(i<fxBudget)giftEffects(a,perf);else giftFallback(a);}
+   if(dancePreview)text(fitLabel("DEMO DANCE"+(previewGift?" + GIFT":"")+" • "+(previewMode<0?"AUTO":MV.danceNames[previewMode]),Math.max(60,w-30),12),w/2,20,12,"#e2cbff");
    for(const {v,x,y} of draw){let ly=y+8;if(state.settings.showNickname&&v.name){text(fitLabel(v.name,105,10),x,ly,10);ly+=11;}
    if(state.settings.showUsername!==false){text(fitLabel("@"+v.username.replace(/^@/,""),105,10),x,ly,10,"#e0e5ef");ly+=13;}text((v.roles.includes("host")?"HOST · ":"")+"Lv. "+v.level,x,ly,10,"#ffdb83");if(state.settings.showTitles&&P.title(v))text(P.title(v),x,ly+11,9,"#c9b3ff");
   }

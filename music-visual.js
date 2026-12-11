@@ -9,21 +9,45 @@ function createMusicVisual(){
   return {energy,bass,locked,phase:locked?(elapsed%period)/period:0,period,bpm:locked?Math.round(60000/period):null};
  }
  function style(id){let h=0;for(const c of String(id))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0;return h%10;}
- function pose(out,b,variant=0){
-  if(!b)return out;const q=b.phase*Math.PI*2,amp=clamp(.25+b.energy*.85,.2,1),s=b.locked?Math.sin(q):b.bass*.35,k=b.locked?Math.cos(q):0,hop=b.locked?(1-k)/2:b.bass*.25;
-  const choices=[
-   [2*s,-2*s,-2-2*s,-2+2*s,3*hop,2*s,-s],
-   [s,-s,-4-2*k,-4+2*k,2*hop,3*s,.8*s],
-   [3*s,-3*s,-3+2*s,-3-2*s,4*hop,2*k,-s],
-   [2*k,-2*k,-1-4*hop,-1-4*hop,6*hop,1.5*s,.5*k],
-   [1.5*s,-1.5*s,-4-3*s,-1,2.5*hop,3*s,-.7*s],
-   [1.5*k,-1.5*k,-1,-4+3*s,2.5*hop,-3*s,.7*s],
-   [3*s,-2*k,-2-2*k,-2+2*k,2*hop,4*s,-s],
-   [s,-s,-5*hop,-5*hop,5*hop,1.5*k,.8*s],
-   [2*s,-2*s,-2.5-2*s,-2.5-2*s,3*hop,-2*s,s],
-   [1.2*s,-1.2*s,-1-2*k,-1+2*k,1.5*hop,2.5*s,-1.4*s]
-  ],a=choices[variant%choices.length];for(const [i,k] of ['legL','legR','armL','armR','bob','hip','head'].entries())out[k]=a[i]*amp;out.headScale=1;out.turn=undefined;return out;
+ // Eight-beat cycles, with half-beat steps and smooth interpolation.
+ const danceNames=Object.freeze(['Side Shuffle','Disco Point','Robot Pop','Hip Hop Bounce','Double Step','Arm Wave','Heel Toe','Club Jump','Cross Groove','Freestyle']);
+ const channels=['legL','legR','armL','armR','bob','hip','head'];
+ // Each key is a one-beat pose: feet, arms, lift, hip and head; loop endpoints interpolate.
+ const tracks=[
+  [[-3,0,-5,-1,1,-3,-.7],[0,-1,-1,-4,0,0,0],[0,-3,-1,-5,1,3,.7],[-1,0,-4,-1,0,0,0],[-3,0,-5,-2,2,-3,-.8],[0,-2,-2,-5,0,1,.4],[0,-3,-2,-5,2,3,.8],[-2,0,-5,-2,0,-1,-.4]],
+  [[0,-1,-9,-1,1,-2,-1],[-2,0,-6,-2,1,0,0],[0,-1,-1,-9,1,2,1],[0,-2,-2,-6,1,0,0],[-1,0,-9,-2,2,-3,-1],[-2,0,-7,-1,0,-1,0],[0,-1,-2,-9,2,3,1],[0,-2,-1,-7,0,1,0]],
+  [[0,0,-4,-4,0,0,0],[-2,0,-8,-1,.5,-2,-1],[0,0,-4,-4,0,0,0],[0,-2,-1,-8,.5,2,1],[0,0,-6,-6,0,0,0],[-1,0,-2,-8,0,-2,.8],[0,0,-6,-6,0,0,0],[0,-1,-8,-2,0,2,-.8]],
+  [[-2,0,-4,-2,1,-2,-.7],[0,-1,-7,-3,3,1,.4],[0,-2,-2,-4,1,2,.7],[-1,0,-3,-7,3,-1,-.4],[-2,-2,-6,-6,4,0,0],[0,0,-2,-2,0,0,0],[-2,-2,-7,-7,3.5,0,0],[0,0,-2,-2,0,0,0]],
+  [[-3,0,-2,-5,1,-2,-.3],[-1,0,-3,-4,.5,-1,0],[0,-3,-5,-2,1,2,.3],[0,-1,-4,-3,.5,1,0],[-3,0,-5,-2,1,-3,-.7],[-2,0,-4,-3,.5,-1,0],[0,-3,-2,-5,1,3,.7],[0,-2,-3,-4,.5,1,0]],
+  [[0,-1,-7,-1,.5,-2,-1],[-1,0,-5,-4,.7,-1,-.5],[0,-1,-2,-7,.5,2,1],[-1,0,-1,-9,.7,3,1],[-1,0,-3,-6,.5,1,.5],[0,-1,-6,-3,.7,-1,-.5],[-1,0,-9,-1,.5,-3,-1],[0,0,-5,-4,.3,-1,0]],
+  [[-4,0,-3,-2,.5,-1,-.4],[0,-1,-2,-4,0,1,.4],[-1,0,-3,-2,.5,0,0],[0,-4,-2,-3,.5,1,.4],[0,-1,-4,-2,0,-1,-.4],[-1,0,-2,-3,.5,0,0],[-3,0,-4,-4,1,-2,0],[0,-3,-3,-3,1,2,0]],
+  [[0,0,-2,-2,0,0,0],[-3,-3,-8,-8,6,0,.5],[0,0,-3,-3,0,0,0],[-2,-2,-6,-6,4,1,-.5],[0,0,-2,-2,0,0,0],[-3,-3,-8,-8,6,-1,.5],[0,0,-3,-3,0,0,0],[-2,-2,-6,-6,4,0,-.5]],
+  [[-2,0,-6,-2,1,3,.6],[0,-2,-3,-6,1,-2,-.6],[-2,0,-5,-3,2,2,.8],[0,-2,-2,-6,1,-3,-.8],[-2,-2,-6,-6,2,0,0],[0,0,-2,-2,0,0,0],[0,-2,-6,-3,1,2,.6],[-2,0,-3,-6,1,-2,-.6]],
+  [[-2,0,-7,-1,1,-2,-.8],[0,-2,-2,-6,2,2,.8],[-3,0,-5,-3,1,-2,0],[-1,-1,-8,-8,4,0,0],[0,-3,-2,-7,1,2,1],[-2,0,-6,-2,2,-2,-1],[0,-2,-4,-4,1,1,.4],[0,0,-2,-2,0,0,0]]
+ ];
+ function clock(previous,b,dt){
+  if(!b)return null;
+  const phase=Number.isFinite(b.phase)?b.phase:0;
+  if(!Number.isFinite(previous))return phase;
+  const period=clamp(Number(b.period)||500,300,1000),step=clamp(Number(dt)||0,0,.1)*1000/period;
+  let next=previous+step;
+  if(b.locked){const target=Math.round(next-phase)+phase;next+=clamp(target-next,-.35,.35)*Math.min(1,Math.max(0,dt)*7);}
+  return Math.max(previous,next);
  }
+ function variant(id,mode,position){return Number.isInteger(mode)&&mode>=0&&mode<10?mode:(style(id)+Math.floor(Math.max(0,position||0)/16))%10;}
+ function pose(out,b,variant=0,position){
+  if(!b)return out;
+  const track=tracks[Number.isInteger(variant)&&variant>=0&&variant<10?variant:0],phase=Number.isFinite(position)?position:Number(b.phase)||0;
+  const at=((phase%8)+8)%8,index=Math.floor(at),u=at-index;
+  // Smoothstep avoids jerky joint movement at beat boundaries.
+  const mix=u*u*(3-2*u),a=track[index],z=track[(index+1)%8],amp=clamp(.42+(Number(b.energy)||0)*.58,.42,1);
+  for(let i=0;i<channels.length;i++)out[channels[i]]=(a[i]+(z[i]-a[i])*mix)*amp;
+  // Add a gentle beat pulse without altering the track's silhouette.
+  out.bob=Math.min(6,out.bob+Math.sin(u*Math.PI)**2*(Number(b.bass)||0)*.6);
+  out.headScale=1;out.turn=undefined;return out;
+ }
+ function priority({gift,announcement,power,party,music,visual}={}){return gift?'gift':announcement?'announcement':power?'power':party?'party':music&&(!visual||visual==='dance')?'music':'normal';}
+ function preview(now,mode){const period=500;return {playing:true,settings:{dance:true,danceMode:mode,autoClub:true,lights:25},beat:{at:now,energy:.7,bass:.6,period,lastBeatAt:now-now%period,confidence:1}};}
  function lights(c,scene,level,smoothed,t,quality='balanced'){
   if(!scene||scene.map.theme!=='rooftop')return;
   const strength=clamp(Number(level)||0,0,60)/60,soft=clamp(smoothed||0,0,1);
@@ -33,7 +57,7 @@ function createMusicVisual(){
   for(let j=0;j<5;j++)for(let i=0;i<10;i++){c.globalAlpha=strength*(.025+.065*soft+.025*(1+Math.sin(t*.8+i*.6+j*.8))/2);c.fillStyle=colors[(i+j)%4];c.fillRect(124+i*23,111+j*18,21,16);}
   c.restore();
  }
- return {sample,style,pose,lights};
+ return {sample,style,pose,lights,danceNames,clock,variant,priority,preview};
 }
 const ViewerMusicVisual=createMusicVisual();
 if(typeof module!=='undefined')module.exports=ViewerMusicVisual;
