@@ -1,7 +1,7 @@
 'use strict';
 function createEngine(){
  const roles=["all","follower","friend","moderator","subscriber","trusted"];
- const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:12,maxRows:3,expressions:true};
+ const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true};
  const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
@@ -15,7 +15,9 @@ function createEngine(){
   v.eventIds??=[];if(e.eventId){const eid=clean(e.eventId,128);if(v.eventIds.includes(eid))return {viewer:v,speech:"",duplicate:true};v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();}
   let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
-  if(e.type==="leave"){v.active=false;s.revision++;return {viewer:v,speech};}
+  if(e.type==="leave"){v.active=false;v.departed=true;v.action="idle";v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";s.revision++;return {viewer:v,speech};}
+  if(v.departed&&e.type!=="join")return {viewer:v,speech,ignored:true};
+  if(e.type==="join")v.departed=false;
   v.active=true;v.lastSeen=now;v.action="idle";
   switch(e.type){
    case "join":if(cooldown("join",86400000))xp=10;v.action="walk";break;
