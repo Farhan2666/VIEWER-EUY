@@ -64,7 +64,7 @@
   if(!bodyOnly){
    ctx.save();ctx.translate(Math.round(p.hip+p.head),-Math.round(p.bob));let zoom=p.headScale||1;ctx.translate(0,bodyTop);ctx.scale(zoom*(side?.86:1),zoom);ctx.translate(0,-bodyTop);
    part(0,0,tw,split,-12,-44);
-   if(fi.points.length&&back){ctx.fillStyle=fi.hairColor;for(let q of fi.points)ctx.fillRect(Math.floor(q.x*ux-12),Math.floor(q.y*uy-44),Math.ceil(ux),Math.ceil(uy));}
+   if(fi.points.length&&back){ctx.fillStyle=fi.hairColor;ctx.fillRect(Math.floor(fi.left),Math.floor(fi.top),Math.ceil(fi.right-fi.left),Math.ceil(fi.bottom-fi.top));for(let q of fi.points)ctx.fillRect(Math.floor(q.x*ux-12),Math.floor(q.y*uy-44),Math.ceil(ux),Math.ceil(uy));}
    else if(fi.points.length&&(mood!=="neutral"||side||p.blink)){
     let left=fi.left,right=fi.right,top=fi.top,bottom=fi.bottom,w=right-left,h=bottom-top;if(w>=5&&h>=4){
      let cx=(left+right)/2,eyeY=Math.round(top+h*.43),mouthY=Math.round(bottom-2),ex=Math.max(2,Math.floor(w*.22));ctx.fillStyle=fi.skin;ctx.fillRect(Math.round(left+1),eyeY-1,Math.max(1,Math.floor(w-2)),Math.max(2,mouthY-eyeY+2));ctx.fillStyle="#272331";
@@ -96,7 +96,7 @@
    const step=(t+p.phase)%8,walkTime=t-step+Math.min(step,5),wanderX=Math.sin(walkTime*.75+p.phase)*Math.min(13,maxX),wanderY=Math.sin(walkTime*.54+p.phase*1.7)*maxY;
    let dx=wanderX-p.x,dy=wanderY-p.y;
    if(action==="idle"&&Math.abs(dx)+Math.abs(dy)>.025)action="walk";
-   if(action==="walk")p.dir=M.direction(dx,dy,p.dir);else if(action!=="idle")p.dir="front";
+   if(action==="walk")p.dir=M.direction(dx*100,dy*100,p.dir);else if(action!=="idle")p.dir="front";
    p.x=wanderX;p.y=wanderY;
    const pose=M.pose(action,action==="walk"||action==="idle"?t:age,p.phase);
    let mood="neutral";if(state.settings.expressions!==false){if(age<4&&["gift","dance","coins","peek","levelup"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
