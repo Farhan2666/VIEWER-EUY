@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.3
+# Viewer Euy — Web Alpha 0.4
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -19,11 +19,14 @@ UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, VIEWER_EUY_ADMIN_KEY, VIEWER_E
 The two access keys must be distinct, random, and at least 32 characters. Never commit them to GitHub. Connect from the dashboard with admin key; copy the read-only overlay URL with the other key. Keep overlay URLs private. The admin key lives in memory only. Existing cloud data replaces local state on connect. Explicitly sync the initial demo.
 The API uses authenticated GET/POST and compare-and-set, returns a filtered overlay projection, and keeps the latest snapshot for 30 days after each write. This is a single-streamer demo, not multi-tenant production storage. The overlay polls every 3 seconds. No live TikTok roles/events are verified by this simulator. Cloud remains disabled if credentials are absent.
 
-## Animation 0.3
-- Procedural multi-frame pose composition from the approved base atlas (all 30 characters), not individually hand-drawn direction sheets. Four approximate views, idle pauses, eight walk/tap/gift phases, twelve dance phases, and progressive big-head zoom.
-- Keyword/emoji expressions: happy, sad, angry, surprise, love, laugh, sleepy. Does not infer the viewer's actual emotional state.
-- Non-overlapping clipped avatar cells and bounded bubble/label text. Extra avatars may be omitted if the viewport lacks capacity. The dashboard displays actual visible count and offers a 30-character crowd demo.
-- Full art quality, rear/profile sprite artwork, and visual OBS validation remain pending.
+## Animation 0.4
+- 16 procedural walk/tap/gift poses, 24 dance/coin/peek phases, 12 chat poses, and 8 idle poses. Walking cadence follows distance traveled, arm pieces rotate around shoulder pivots, and avatars pause their movement during reactions.
+- All 30 base avatars share the procedural animation system; this is not a complete hand-drawn frame atlas, and directional art remains approximate.
+- Free wandering in a shared compact area, with no isolated avatar cells. Avatars can approach, pass and overlap. Depth is ordered by vertical position.
+- Only chat bubbles are packed into non-overlapping rectangles above avatars. New messages replace previous messages from the same viewer. Messages that cannot fit wait for a free space, expire after 30 seconds, and display for up to 6.5 seconds after placement. Connector lines render behind all bubbles.
+- Explicit leave immediately clears the avatar and chat; subsequent non-join events are ignored until a new join. Timeout and leave are distinct. This remains simulator behavior until an authorized live adapter supplies real events.
+- Dashboard includes a simultaneous 12-comment crowd test and adjustable bubble spacing.
+- TTS remains disabled. Visual browser/OBS validation and individually drawn directional frames remain pending.
 
 ## Tests
 node --test engine.test.js motion.test.js
