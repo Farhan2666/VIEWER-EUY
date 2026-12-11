@@ -1,7 +1,8 @@
 'use strict';
 const {timingSafeEqual}=require('node:crypto');
 const E=require('../engine'),P=require('../party');
-const MAX=250000, TTL=60*60*24*30;
+const {createRoomStore}=require('../room-store');
+const MAX=1000000;
 function equal(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 function projection(s,now=Date.now()){
  const settings={...E.initial().settings,...s.settings,ttsEnabled:false};
@@ -18,35 +19,29 @@ function validate(s){
  for(const k of ['avatar','bubble'])if(!Array.isArray(s.settings[k])||s.settings[k].some(r=>!E.roles.includes(r)))return false;
  return Number.isInteger(s.settings.limit)&&s.settings.limit>=1&&s.settings.limit<=100&&Number.isFinite(s.settings.scale)&&s.settings.scale>=.5&&s.settings.scale<=2;
 }
-async function redis(command){
- const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
- const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(4500)});
- if(!response.ok)throw Error('storage unavailable');const value=await response.json();if(value.error)throw Error('storage command failed');return value.result;
-}
-const KEY='viewer-euy:alpha:room:v1';
-const CAS="local current=redis.call('GET',KEYS[1]); if (current or '') ~= ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]); return 1";
 async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const out=(status,data)=>res.status(status).json(data);
  const admin=process.env.VIEWER_EUY_ADMIN_KEY,reader=process.env.VIEWER_EUY_OVERLAY_KEY;
- const configured=admin&&reader&&admin.length>=32&&reader.length>=32&&admin!==reader&&process.env.UPSTASH_REDIS_REST_URL&&process.env.UPSTASH_REDIS_REST_TOKEN;
- if(req.method==='GET'&&req.query?.health==='1')return out(200,{configured:!!configured,mode:'alpha-demo'});
+ const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;let store=null;try{if(url&&key)store=createRoomStore({url,key});}catch{}
+ const configured=!!(admin&&reader&&admin.length>=32&&reader.length>=32&&admin!==reader&&store);
+ if(req.method==='GET'&&req.query?.health==='1')return out(200,{configured,mode:'supabase-beta'});
  if(!configured)return out(503,{error:'Cloud storage not configured'});
  const auth=String(req.headers.authorization||'').replace(/^Bearer /,'');
  const write=equal(auth,admin),read=equal(auth,reader);
  if(!write&&!read)return out(401,{error:'Unauthorized'});
  try{
-  const raw=await redis(['GET',KEY]),existing=raw?JSON.parse(raw):null;
-  if(req.method==='GET'){if(write)return out(200,{version:existing?.version||0,state:existing?.state||null});return out(200,{version:existing?.version||0,state:existing?projection(existing.state):null});}
+  const existing=await store.read();
+  if(req.method==='GET'){if(write)return out(200,{version:existing?.version||0,state:existing?.state||null});return out(200,{version:existing?.version||0,state:existing?.state?projection(existing.state):null});}
   if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return out(405,{error:'Method not allowed'});}
   if(!write)return out(403,{error:'Read-only overlay'});
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-  if(!body||JSON.stringify(body).length>MAX||!validate(body.state)||!Number.isSafeInteger(body.version))return out(400,{error:'Invalid snapshot'});
+  if(!body||JSON.stringify(body).length>MAX||!validate(body.state)||!Number.isSafeInteger(body.version)||body.version<0||body.version>=Number.MAX_SAFE_INTEGER)return out(400,{error:'Invalid snapshot'});
   if(body.version!==(existing?.version||0))return out(409,{error:'Version conflict',version:existing?.version||0});
   body.state.settings.ttsEnabled=false;
   const next={version:body.version+1,state:body.state};
-  const ok=await redis(['EVAL',CAS,1,KEY,raw||'',JSON.stringify(next),TTL]);
-  if(ok!==1)return out(409,{error:'Version conflict'});
+  const ok=await store.compareAndSet(body.version,body.state);
+  if(!ok)return out(409,{error:'Version conflict'});
   return out(200,{version:next.version});
  }catch{return out(503,{error:'Cloud sync unavailable'});}
 }
