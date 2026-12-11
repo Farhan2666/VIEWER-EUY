@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.5
+# Viewer Euy — Web Alpha 0.6
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -34,8 +34,15 @@ The API uses authenticated GET/POST and compare-and-set, returns a filtered over
 - Adds a full expression simulator, reset-to-default artwork control, and safeguards against painting unrelated imported sprites. Custom atlas files retain their original faces without automatic expressions.
 - Rear view and profile art are still approximations, not separately hand-drawn sprite sheets. Browser/OBS animation quality still requires end-to-end validation.
 
+## Wardrobe and sprite integrity 0.6
+- Repairs enclosed transparent holes and small cracks in the native 24x44 tile while leaving the outside and shoe gaps transparent. Native face band is composited without first clearing the underlying sprite. Torso/legs overlap to reduce visible seams. This is a procedural repair, not a replacement with hand-drawn sprites.
+- Five new milestone costume templates (levels 10, 20, 30, 40, 50), plus gift costume. Base identities retained; levels above 50 retain progress but reuse the level-50 visual tier. Costume art is built from pixel overlays, not the generated concept sheet.
+- Fifty accessory variants (10 families, 5 colors), one unlock per level through 50. Automatic, manual and off settings; !accessory [1–50|auto|off], !wave, !jump. A gender change keeps unlocked milestone outfits.
+- Independent male/female outfit gallery, 12-viewer level simulator, viewer search, and hide-all-demo control. Cloud projection carries accessory selection.
+- TTS remains disabled. No actual TikTok LIVE/OBS integration validation or complete hand-drawn directional art yet.
+
 ## Tests
-node --test engine.test.js motion.test.js faces.test.js
+node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
