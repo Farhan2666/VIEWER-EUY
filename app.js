@@ -51,10 +51,11 @@
  }
  function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}for(const v of Object.values(state.viewers))if(liveHost&&v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;if(localMode&&!overlay)state=L.localSnapshot(state);flushLive();liveHost="";}
  function cloudStatus(s){if(!overlay)$(localMode?"status":accountMode?"accountSyncStatus":"cloudStatus").textContent=s;}
- async function requestCloud(token,method="GET",data,path="/api/room"){if(localMode){const r=await fetch("/local/room",{method,headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(5000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Bridge lokal gagal");e.status=r.status;throw e;}return j;}if(accountMode)return ViewerAccount.request("room",method,data);if(accountOverlay)return ViewerAccount.request("overlay","GET",undefined,token);const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
+ let localOverlayCursor="";
+ async function requestCloud(token,method="GET",data,path="/api/room"){if(localMode){const r=await fetch("/local/room"+(overlay&&method==="GET"&&localOverlayCursor?"?since="+encodeURIComponent(localOverlayCursor):""),{method,headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(5000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Bridge lokal gagal");e.status=r.status;throw e;}return j;}if(accountMode)return ViewerAccount.request("room",method,data);if(accountOverlay)return ViewerAccount.request("overlay","GET",undefined,token);const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
  function queueCloud(){if(!cloud.key)return;cloud.pending=true;if(cloud.timer==null)cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud();},accountMode?1000:350);}
  async function flushCloud(){if(!cloud.key||cloud.busy||!cloud.pending)return;cloud.pending=false;cloud.busy=true;const token=cloud.key;let retry=0;try{let r=await requestCloud(token,"POST",{version:cloud.version,state});if(token!==cloud.key)return;cloud.version=r.version;cloud.failures=0;cloudStatus((localMode?"Overlay lokal tersinkron":"Supabase tersinkron")+" • v"+cloud.version);}catch(e){if(token!==cloud.key)return;cloud.pending=true;if([400,401,403,409].includes(e.status)){cloudStatus("Sinkronisasi dihentikan: "+e.message+". Data lokal tetap ada. Jangan hubungkan ulang sebelum memeriksa data lokal.");cloud.key="";if(accountMode||localMode)stopLive();}else{cloud.failures++;retry=Math.min(30000,1000*2**Math.min(5,cloud.failures));cloudStatus("Gangguan cloud; mencoba lagi. Data lokal tetap ada.");}}finally{cloud.busy=false;if(cloud.pending&&cloud.key){clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud()},retry||(accountMode?1000:350));}}}
- let overlayFailures=0,overlayLastOk=Date.now();async function pollOverlay(){try{const r=await requestCloud(remoteToken);state=r.state||E.initial();syncAtlas();overlayFailures=0;overlayLastOk=Date.now();}catch(e){overlayFailures++;if((accountOverlay||localMode)&&([401,403,404].includes(e.status)||Date.now()-overlayLastOk>(localMode?5000:30000))){state=E.initial();syncAtlas();}}finally{setTimeout(pollOverlay,overlayFailures?Math.min(30000,3000*2**Math.min(4,overlayFailures)):localMode?300:3000);}}
+ let overlayFailures=0,overlayLastOk=Date.now();async function pollOverlay(){try{const r=await requestCloud(remoteToken);if(!r.unchanged){state=r.state||E.initial();syncAtlas();}if(localMode&&typeof r.cursor==="string")localOverlayCursor=r.cursor;overlayFailures=0;overlayLastOk=Date.now();}catch(e){overlayFailures++;if((accountOverlay||localMode)&&([401,403,404].includes(e.status)||Date.now()-overlayLastOk>(localMode?5000:30000))){localOverlayCursor="";state=E.initial();syncAtlas();}}finally{setTimeout(pollOverlay,overlayFailures?Math.min(30000,3000*2**Math.min(4,overlayFailures)):localMode?300:3000);}}
  async function connectCloud(){if(cloud.busy)return;const token=$("adminKey").value.trim();if(token.length<32){cloudStatus("Masukkan admin key minimal 32 karakter.");return;}try{cloud.busy=true;const r=await requestCloud(token);cloud.key=token;cloud.version=r.version;cloud.failures=0;cloud.pending=false;if(r.state){state=r.state;state.settings.ttsEnabled=false;localStorage.setItem(key,JSON.stringify(state));syncAtlas();renderSettings();renderTable();cloudStatus("Data cloud dimuat • v"+cloud.version);}else{cloudStatus("Supabase terhubung; tekan Sinkronkan untuk menyimpan data lokal pertama kali.");}$("adminKey").value="";}catch(e){cloud.key="";cloudStatus("Gagal: "+e.message);}finally{cloud.busy=false;}}
  let visibleState,visibleRevision,visibleParty,visibleUntil=0,activeViewers=[];
  function current(party,now){
@@ -188,10 +189,9 @@
   return {lines,w:Math.min(cap,Math.max(34,...lines.map(l=>ctx.measureText(l).width))+16),h:lines.length*15+12};
  }
  function paintBubble(m,box,anchor){
-  const {x,y,w,h}=box;let ax=anchor.x,ay=anchor.y,tail=M.clamp(ax,x+7,x+w-7);
-  ctx.save();
-  ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();ctx.beginPath();ctx.moveTo(tail-4,y+h-1);ctx.lineTo(tail+4,y+h-1);ctx.lineTo(tail,y+h+5);ctx.fill();
-  ctx.font="600 12px system-ui";ctx.fillStyle="#202131";ctx.textAlign="center";ctx.textBaseline="middle";m.lines.forEach((line,i)=>ctx.fillText(line,x+w/2,y+12+i*15));ctx.restore();
+  const {x,y,w,h}=box,tail=M.clamp(anchor.x,x+7,x+w-7);
+  if(!m.image){const im=document.createElement("canvas");im.width=Math.ceil(w*2);im.height=Math.ceil(h*2);const c=im.getContext("2d");c.scale(2,2);c.fillStyle="#fff";c.beginPath();c.roundRect(0,0,w,h,7);c.fill();c.font="600 12px system-ui";c.fillStyle="#202131";c.textAlign="center";c.textBaseline="middle";m.lines.forEach((line,i)=>c.fillText(line,w/2,12+i*15));m.image=im;}
+  ctx.drawImage(m.image,x,y,w,h);ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(tail-4,y+h-1);ctx.lineTo(tail+4,y+h-1);ctx.lineTo(tail,y+h+5);ctx.fill();
  }
  function drawBubbles(draw,w,h,epoch){
   const anchors=new Map(draw.map(a=>[a.v.id,a]));
@@ -208,7 +208,9 @@
    const a=anchors.get(m.id);if(!a)continue;
    if(m.measureWidth!==w){m.size=measureBubble(m.text,w);m.measureWidth=w;}
    const size=m.size,anchor={x:a.x,y:a.y-44*a.scale*(a.pose.headScale||1)-5};
-   const box=M.placeBubble({anchorX:anchor.x,anchorY:anchor.y,w:size.w,h:size.h,previous:m.box},occupied,w,h,state.settings.spacing??6);
+   const gap=state.settings.spacing??6,previous=m.box;
+   let box=previous&&previous.x>=4&&previous.y>=4&&previous.x+previous.w<=w-4&&previous.y+previous.h<=anchor.y-8&&previous.w===size.w&&previous.h===size.h&&!occupied.some(a=>M.overlaps(a,previous,gap))?previous:null;
+   if(!box&&epoch>=(m.retryAt||0)){box=M.placeBubble({anchorX:anchor.x,anchorY:anchor.y,w:size.w,h:size.h,previous},occupied,w,h,gap);m.retryAt=epoch+(box?0:125);}
    if(!box)continue;if(!m.shown)m.shown=epoch;m.box=box;occupied.push(box);output.push({m:size,box,anchor});
   }
   for(const a of output){ctx.save();ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(M.clamp(a.anchor.x,a.box.x+7,a.box.x+a.box.w-7),a.box.y+a.box.h);ctx.lineTo(a.anchor.x,a.anchor.y);ctx.stroke();ctx.restore();}for(const a of output)paintBubble(a.m,a.box,a.anchor);
@@ -283,6 +285,7 @@
   const partyIds=party?party.participants.filter(id=>ids.has(id)):[],partyIndices=new Map(partyIds.map((id,i)=>[id,i]));
   const partyAge=party?(epoch-party.startedAt)/1000:0,partyConfig=party?P.config(state.settings):null;
   const particles=party?.tier==="big"&&(partyConfig.balloonsEnabled||partyConfig.confettiEnabled)?P.particles(partyAge,w,h,party.startedAt):null;
+  if(particles&&perf.mode!=="high"){particles.confetti=particles.confetti.slice(0,perf.mode==="low"?28:55);particles.balloons=particles.balloons.slice(0,perf.mode==="low"?3:6);}
   if(party)partyBackdrop(party,w,h,scale,partyAge,partyConfig,particles);
   for(const v of visible){
    const p=positions.get(v.id),visual=M.visualReaction(v,p,epoch),eventAge=visual?.age||0,celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=celebrating?partyAge:eventAge,reaction=celebrating||!!visual,blocksWalk=celebrating||!!visual?.blocksWalk;
