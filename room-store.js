@@ -27,4 +27,27 @@ function createRoomStore({url,key,fetchImpl=fetch,timeout=()=>AbortSignal.timeou
  }
  return {read,compareAndSet};
 }
-module.exports={createRoomStore};
+function createBridgeStore({url,key,fetchImpl=fetch,timeout=()=>AbortSignal.timeout(6500)}){
+ const base=new URL(url);
+ if(base.protocol!=='https:'||!base.hostname.endsWith('.supabase.co')||base.username||base.password||base.port||base.pathname!=='/'||base.search||base.hash)throw Error('Invalid Supabase project URL');
+ if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))throw Error('Invalid bridge key');
+ const endpoint=new URL('/functions/v1/viewer-room',base).href;
+ async function request(method,body){
+  const r=await fetchImpl(endpoint,{method,headers:{'x-viewer-euy-bridge':key,'Content-Type':'application/json',Accept:'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:timeout(),redirect:'error',cache:'no-store'});
+  if(method==='POST'&&r.status===409)return null;
+  if(!r.ok)throw Error('Database bridge unavailable');
+  const result=await r.json();
+  if(!result||!Number.isSafeInteger(result.version)||result.version<0)throw Error('Invalid database response');
+  return result;
+ }
+ async function read(){const row=await request('GET');if(!Object.hasOwn(row,'state'))throw Error('Invalid room');return row;}
+ async function compareAndSet(version,state){
+  if(!Number.isSafeInteger(version)||version<0||version>=Number.MAX_SAFE_INTEGER)throw Error('Invalid version');
+  const result=await request('POST',{version,state});
+  if(result===null)return false;
+  if(result.version!==version+1)throw Error('Invalid version update');
+  return true;
+ }
+ return {read,compareAndSet};
+}
+module.exports={createRoomStore,createBridgeStore};
