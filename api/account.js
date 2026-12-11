@@ -33,7 +33,7 @@ function createHandler({env=process.env,fetchImpl=fetch,random=randomBytes}={}){
    }
    if(token.length<20||token.length>8192)return out(401,{error:'Silakan login'});
    const auth=await call('/auth/v1/user');
-   if(!auth.ok||!uuid.test(auth.data?.id||'')||auth.data?.is_anonymous===true)return out(401,{error:'Sesi login tidak valid'});
+   if(!auth.ok||!uuid.test(auth.data?.id||'')||auth.data?.is_anonymous===true||!auth.data?.email_confirmed_at)return out(401,{error:'Sesi login tidak valid'});
    const user=auth.data,id=user.id,where='?user_id=eq.'+id,table='/rest/v1/viewer_euy_accounts';
    if(action==='session')return out(200,{id,email:user.email||'',liveConfigured:!!(env.EULER_API_KEY&&env.EULER_ACCOUNT_ID)});
    let rows=await call(table+where+'&select=username,version,state');
@@ -41,7 +41,7 @@ function createHandler({env=process.env,fetchImpl=fetch,random=randomBytes}={}){
    if(!rows.data?.length){const init=await call(table,'POST',{user_id:id},token,'resolution=ignore-duplicates,return=representation');if(!init.ok)return out(503,{error:'Gagal membuat akun'});rows=await call(table+where+'&select=username,version,state');}
    const row=rows.data?.[0];if(!row)return out(503,{error:'Akun belum tersedia'});
    if(action==='room'&&method==='GET')return out(200,row);
-   const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+   let body;try{body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};}catch{return out(400,{error:'JSON tidak valid'});}if(!body||typeof body!=='object'||Array.isArray(body))return out(400,{error:'Data tidak valid'});
    if(action==='room'){
     if(!Number.isSafeInteger(body.version)||body.version<0||body.version>=Number.MAX_SAFE_INTEGER||JSON.stringify(body).length>1000000||!validate(body.state))return out(400,{error:'Data tidak valid'});
     if(body.version!==row.version)return out(409,{error:'Data akun berubah di tab lain'});
@@ -52,6 +52,7 @@ function createHandler({env=process.env,fetchImpl=fetch,random=randomBytes}={}){
     return out(200,{version:r.data[0].version});
    }
    if(action==='link'){
+    if(!row.state)return out(409,{error:'Tunggu penyimpanan awal sebelum membuat link'});
     const key=random(32).toString('hex');
     const r=await call(table+where+'&select=user_id','PATCH',{overlay_hash:tokenDigest(key)},token,'return=representation');
     if(!r.ok||r.data?.length!==1)return out(503,{error:'Gagal membuat link'});
