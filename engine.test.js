@@ -1,0 +1,13 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const E=require('./engine');
+const t=1700000000000;
+const make=()=>{let s=E.initial();let v=E.apply(s,{type:'join',id:'a',username:'original'},t).viewer;return {s,v}};
+test('default follower gate',()=>{let {s,v}=make();assert.equal(E.allowed(s,v,'avatar'),false);E.apply(s,{id:'a',type:'follow'},t+1);assert.equal(E.allowed(s,v,'avatar'),true)});
+test('nickname edits preserve identity',()=>{let {s,v}=make();v.name='Si Mabar';E.apply(s,{id:'a',type:'chat',username:'original',nickname:'New TikTok Nick',message:'Halo'},t+1);assert.equal(v.name,'Si Mabar');assert.equal(v.username,'original')});
+test('chat cooldown',()=>{let {s,v}=make();E.apply(s,{id:'a',type:'chat',message:'Halo'},t+1);const xp=v.xp;E.apply(s,{id:'a',type:'chat',message:'Again'},t+2);assert.equal(v.xp,xp)});
+test('ten level outfit and gender',()=>{let {s,v}=make();v.xp=970;v.level=E.level(v.xp);E.apply(s,{id:'a',type:'chat',message:'Hi'},t+1);assert.equal(v.level,10);assert.ok(E.outfits(v).includes(30));let xp=v.xp;E.apply(s,{id:'a',type:'chat',message:'!cewek'},t+2);assert.equal(v.xp,xp);assert.ok(E.outfits(v).includes(30))});
+test('gift reaction and unlock',()=>{let {s,v}=make();E.apply(s,{id:'a',type:'gift',coins:1000},t+1);assert.equal(v.action,'peek');assert.ok(E.outfits(v).includes(60))});
+test('verified watch only',()=>{let {s,v}=make();let xp=v.xp;E.apply(s,{id:'a',type:'watch'},t+1);assert.equal(v.xp,xp);E.apply(s,{id:'a',type:'watch',verified:true},t+2);assert.equal(v.xp,xp+5)});
+test('tts permission',()=>{let {s}=make();s.settings.ttsEnabled=true;assert.equal(E.apply(s,{id:'a',type:'chat',message:'!tts test'},t+1).speech,'');assert.equal(E.apply(s,{id:'a',type:'chat',roles:['moderator'],message:'!tts test'},t+20000).speech,'test')});
