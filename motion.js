@@ -16,7 +16,7 @@ function createMotion(){
  const cycle=(t,fps,n)=>Math.floor(Math.max(0,t)*fps)%n;
  const frames={idle:8,walk:16,dance:24,coins:24,hearts:16,gift:16,peek:24,levelup:16,chat:12,wave:16,jump:16,cheer:24,clap:16,spin:24,sit:8,sleep:8,panic:24};
  function pose(action,t,phase=0){
-  let n=frames[action]||8, f=cycle(t+(action==="idle"?phase:0),action==="idle"?6:action==="walk"?16:12,n),q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={frame:f,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
+  let n=frames[action]||8, f=cycle(t+(action==="idle"?phase:0),action==="idle"?6:action==="walk"?16:12,n),q=2*Math.PI*((Math.max(0,t+(action==="idle"?phase:0))*(action==="idle"?6:action==="walk"?16:12))%n)/n,s=Math.sin(q),k=Math.cos(q),p={frame:f,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
   if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
   else if(action==="dance"||action==="coins"){Object.assign(p,{legL:4*s,legR:-3*k,armL:-4-3*s,armR:-4+3*s,bob:4*Math.abs(Math.sin(2*q)),hip:3*s,head:-1.2*s});}
   else if(action==="hearts"){Object.assign(p,{hip:3.5*s,head:-1.1*s,armL:-1.5-1.4*k,armR:-1.5+1.4*k,legL:1.2*Math.max(0,s),legR:1.2*Math.max(0,-s),bob:.8*Math.abs(s)});}
@@ -113,8 +113,17 @@ function createMotion(){
   for(let i=0;i<n;i++){const row=Math.floor(i/cols),col=i%cols;const left=col*cellW,top=h-(row+1)*cellH;slots.push({i,row,col,left,top,w:cellW,h:cellH,x:left+cellW/2,y:top+cellH-32});}
   return {slots,scale:s,capacity,cols,rows:usedRows};
  }
+ function separate(items,w,h,scale,spacing=55){
+ const gap=(24+spaceValue(spacing)*.16)*scale,height=48*scale+30,pad=Math.min(w/2,Math.max(18,gap/2)),top=Math.min(h-35,46*scale+6),bottom=h-35;
+ for(let pass=0;pass<5;pass++)for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+ const a=items[i],b=items[j],dx=b.x-a.x,dy=b.y-a.y,ox=gap-Math.abs(dx),oy=height-Math.abs(dy);
+ if(ox<=0||oy<=0)continue;
+ if(ox/gap<=oy/height||bottom-top<height){const sign=dx<0?-1:1,step=ox*.51;a.x=clamp(a.x-sign*step,pad,w-pad);b.x=clamp(b.x+sign*step,pad,w-pad);}
+ else{const sign=dy<0?-1:1,step=oy*.51;a.y=clamp(a.y-sign*step,top,bottom);b.y=clamp(b.y+sign*step,top,bottom);}
+ }return items;
+ }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {moods,mood,pose,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ return {separate,moods,mood,pose,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;
