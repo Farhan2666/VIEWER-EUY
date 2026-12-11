@@ -1,0 +1,50 @@
+'use strict';
+function createEngine(){
+ const roles=["all","follower","friend","moderator","subscriber","trusted"];
+ const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24};
+ const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0});
+ const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
+ const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
+ const allowed=(s,v,k)=>s.settings[k].some(r=>r==="all"||v.roles.includes(r));
+ const outfits=v=>[...new Set([v.base,...Array.from({length:Math.min(30,Math.floor((v.level||1)/10))},(_,i)=>30+i),...(v.giftOutfits||[])])];
+ function apply(s,e,now=Date.now()){
+  if(!["join","chat","like","gift","follow","share","watch","leave"].includes(e.type))throw Error("Unsupported event");
+  const id=clean(e.id||e.username,100);if(!id||["__proto__","constructor","prototype"].includes(id))throw Error("Invalid viewer ID");
+  if(!Object.hasOwn(s.viewers,id)){let seed=Array.from(id).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);let base=seed%30;s.viewers[id]={id,username:clean(e.username||id,40),name:clean(e.nickname||e.username||id,32),base,gender:base<15?"male":"female",outfit:base,xp:0,level:1,roles:[],giftOutfits:[],last:{},likes:0,lastSeen:now,active:false,hidden:false,action:"idle",actionAt:0,bubble:"",bubbleAt:0};}
+  const v=s.viewers[id];if(e.username)v.username=clean(e.username,40);if(Array.isArray(e.roles))v.roles=e.roles.filter(r=>roles.includes(r)&&r!=="all");if(e.type==="follow"&&!v.roles.includes("follower"))v.roles.push("follower");
+  let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="";
+  const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
+  if(e.type==="leave"){v.active=false;s.revision++;return {viewer:v,speech};}
+  v.active=true;v.lastSeen=now;v.action="idle";
+  switch(e.type){
+   case "join":if(cooldown("join",86400000))xp=10;v.action="walk";break;
+   case "follow":if(!v.followReward){xp=20;v.followReward=true;}v.action="hearts";break;
+   case "chat":{
+    if(!message)break;
+    if(command[0]==="!cowok"||command[0]==="!cewek"){v.gender=command[0]==="!cowok"?"male":"female";v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=v.base;}
+    else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];}
+    else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){let n=Number(command[1])-1;if(outfits(v).includes(n))v.outfit=n;}
+    else if(command[0]==="!hide")v.hidden=true;
+    else if(command[0]==="!show")v.hidden=false;
+    else if(command[0]==="!dance")v.action="dance";
+    else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
+    else if(!message.startsWith("!")||command[0]==="!tts"){
+      if(cooldown("chat",20000))xp=5;
+      const spoken=message.replace(/^!tts\s*/i,"").replace(/^\.\s*/,"");
+      if(allowed(s,v,"bubble")&&!v.hidden){v.bubble=spoken;v.bubbleAt=now;}
+      if(s.settings.ttsEnabled&&allowed(s,v,"tts")&&cooldown("tts",12000)&&(s.settings.ttsMode==="all"||s.settings.ttsMode==="command"&&command[0]==="!tts"||s.settings.ttsMode==="dot"&&message.startsWith(".")))speech=spoken;
+      v.action="chat";
+    }break;}
+   case "like":{let n=Math.max(0,Math.min(10000,Math.floor(Number(e.count)||1)));v.likes+=n;let units=Math.floor(v.likes/20);v.likes%=20;if(cooldown("like",10000))xp=Math.min(5,units);v.action="hearts";break;}
+   case "gift":{let coins=Math.max(0,Math.min(100000,Math.floor(Number(e.coins)||0)));let day=new Date(now).toISOString().slice(0,10);if(v.giftDay!==day){v.giftDay=day;v.giftXP=0;}xp=Math.min(50-v.giftXP,Math.max(1,Math.floor(Math.sqrt(coins))));v.giftXP+=xp;v.action=["gift","dance","coins","peek"].includes(e.reaction)?e.reaction:coins>=1000?"peek":coins>=100?"coins":coins>=20?"dance":"gift";if(coins>=100&&!v.giftOutfits.includes(60))v.giftOutfits.push(60);break;}
+   case "share":if(cooldown("share",3600000))xp=10;v.action="hearts";break;
+   case "watch":if(e.verified===true&&cooldown("watch",300000))xp=5;break;
+  }
+  let prev=v.level;v.xp+=Math.max(0,xp);v.level=level(v.xp);
+  if(Math.floor(v.level/10)>Math.floor(prev/10)){v.outfit=outfits(v).filter(x=>x<60).at(-1);v.action="levelup";}
+  v.actionAt=now;s.revision++;return {viewer:v,speech};
+ }
+ return {roles,initial,clean,level,allowed,outfits,apply};
+}
+const ViewerEngine=createEngine();
+if(typeof module!=='undefined')module.exports=ViewerEngine;
