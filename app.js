@@ -74,7 +74,7 @@
    part(0,split,24,legY-split+1,-12+upperX,bodyTop+upperY);
    // Small anchored hand gestures below the head. No stretching of hair or face.
    for(const [sx,ax,sign] of [[2,p.armL,-1],[18,p.armR,1]]){
-    if(Math.abs(ax)<2)continue;
+    if(!p.gesture||Math.abs(ax)<2)continue;
     const sy=30,sw=4,sh=5,px=(sign<0?-8:8)+upperX,py=-14+upperY;
     ctx.save();ctx.translate(px,py);ctx.rotate(sign*ax*.075);ctx.translate(-px,-py);
     part(sx,sy,sw,sh,(sign<0?-10:6)+upperX,-14+upperY+Math.min(0,ax*.2));ctx.restore();
@@ -132,7 +132,7 @@
    if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false});
    const p=positions.get(v.id),age=Math.max(0,(epoch-v.actionAt)/1000),reaction=age<4&&["chat","gift","dance","coins","peek","levelup","hearts"].includes(v.action),t=now/1000;
    M.advance(p,dt,t,w,h,scale,reaction);
-   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;
+   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;pose.gesture=reaction;
    let mood="neutral";if(state.settings.expressions!==false){if(reaction&&["gift","dance","coins","peek","levelup"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
    draw.push({v,x:p.x,y:p.y,pose,dir,action,mood,age,scale});
   }
