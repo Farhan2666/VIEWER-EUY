@@ -1,0 +1,33 @@
+'use strict';
+function createParty(){
+ const defaults={partyEnabled:true,partyMinCoins:1,bigPartyMinCoins:1000,partyMaxParticipants:10,confettiEnabled:true,balloonsEnabled:true,spotlightEnabled:true,comboEnabled:true,discoEnabled:false,showTitles:false};
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ function config(s){let a=s||{};return {...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>typeof defaults[k]==="boolean").map(k=>[k,typeof a[k]==="boolean"?a[k]:defaults[k]])),partyMinCoins:clamp(Math.floor(Number(a.partyMinCoins)||1),1,100000),bigPartyMinCoins:clamp(Math.floor(Number(a.bigPartyMinCoins)||1000),1,100000),partyMaxParticipants:clamp(Math.floor(Number(a.partyMaxParticipants)||10),1,24)}}
+ function eligible(s,v,now){return !!(v&&v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<(s.settings.avatarTimeout||180000)&&s.settings.avatar.some(r=>r==="all"||v.roles.includes(r)))}
+ function gift(s,v,coins,now){
+  if(coins<=0)return;
+  v.giftTotal=(v.giftTotal||0)+coins;v.giftCount=(v.giftCount||0)+1;
+  v.combo=now-(v.lastGiftAt??-Infinity)<=10000?Math.min(999,(v.combo||0)+1):1;v.lastGiftAt=now;
+  const c=config(s.settings);if(!c.partyEnabled||coins<c.partyMinCoins||!eligible(s,v,now))return;
+  const tier=coins>=Math.max(c.bigPartyMinCoins,c.partyMinCoins)?"big":coins>=100?"medium":"small";
+  const duration=tier==="big"?10000:tier==="medium"?7000:4500;
+  const cap=Math.min(c.partyMaxParticipants,tier==="big"?24:tier==="medium"?8:4);
+  const old=s.party;const same=old&&old.hostId===v.id&&old.endsAt>now;const start=same?old.startedAt:now;
+  const rank={small:1,medium:2,big:3},finalTier=same&&rank[old.tier]>rank[tier]?old.tier:tier;
+  const participants=Object.values(s.viewers).filter(a=>a.id!==v.id&&eligible(s,a,now)).sort((a,b)=>b.lastSeen-a.lastSeen||a.id.localeCompare(b.id)).slice(0,Math.min(c.partyMaxParticipants,finalTier==="big"?24:finalTier==="medium"?8:cap)).map(a=>a.id);
+  s.party={hostId:v.id,startedAt:start,endsAt:Math.min(start+18000,Math.max(same?old.endsAt:0,now+duration)),tier:finalTier,coins:same?Math.min(100000000,old.coins+coins):coins,participants,combo:v.combo};
+ }
+ function active(s,now){const p=s.party;if(!config(s.settings).partyEnabled||!p||p.endsAt<=now||p.startedAt>now||!eligible(s,s.viewers[p.hostId],now))return null;return {...p,participants:(p.participants||[]).filter(id=>id!==p.hostId&&eligible(s,s.viewers[id],now)).slice(0,config(s.settings).partyMaxParticipants)}}
+ function target(p,id,ids,w,h,scale,t){
+  const pad=Math.min(w/2-1,Math.max(24,30*scale)),bottom=h-40,top=Math.min(bottom,Math.max(52*scale, h*.50)),ry=Math.min(34*scale,Math.max(0,(bottom-top)/2)),cy=bottom-ry,cx=w/2,rx=Math.max(0,Math.min(w/2-pad,Math.max(32,ids.length*6)*scale,110));
+  if(id===p.hostId)return {x:cx,y:cy};
+  const i=ids.indexOf(id);if(i<0)return null;const a=2*Math.PI*i/Math.max(1,ids.length)+t*.40;
+  return {x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry};
+ }
+ function move(p,target,dt,now){const d=Math.hypot(target.x-p.x,target.y-p.y),step=Math.min(d,Math.max(0,dt)*180);if(d>.01){p.x+=(target.x-p.x)*step/d;p.y+=(target.y-p.y)*step/d;}p.tx=p.x;p.ty=p.y;p.until=now+.6;p.walking=false;return p}
+ function title(v){return v.level>=50?"Legend":v.level>=30?"Veteran":v.level>=10?"Regular":""}
+ function particles(age,w,h,seed=0){const colors=["#ff6688","#ffd567","#77d9ff","#a5ef83","#c9a3ff"];const hash=n=>{let x=Math.sin(n*127.1+seed*.00013)*43758.5453;return x-Math.floor(x)};let confetti=[],balloons=[];for(let i=0;i<90;i++){let delay=hash(i+500)*4;if(age<delay)continue;let y=(age-delay)*(.12+hash(i+200)*.13)*h-12;if(y>h+10)continue;confetti.push({x:hash(i)*w+Math.sin(age*2+i)*15,y,angle:age*(1+hash(i+300)*4)+i,size:3+hash(i+100)*5,color:colors[i%5]})}for(let i=0;i<9;i++){let a=age-hash(i+700)*2;if(a<0)continue;let y=h+35-a*(.10+hash(i+800)*.05)*h;if(y<-40)continue;balloons.push({x:(.07+hash(i+600)*.86)*w+Math.sin(a*1.8+i)*9,y,color:colors[i%5]})}return {confetti,balloons}}
+ return {defaults,config,eligible,gift,active,target,move,title,particles};
+}
+const ViewerParty=createParty();
+if(typeof module!=='undefined')module.exports=ViewerParty;
