@@ -72,7 +72,7 @@ function createMotion(){
    p.x=spot?spot.x:clamp(w/2+(random()-.5)*span*.6,pad,w-pad);p.y=spot?spot.y:clamp(floor-random()*Math.max(0,floor-top),Math.min(top,floor),floor);
    p.tx=p.x;p.ty=p.y;p.until=now+.35+random();p.ready=true;p.dir="front";p.walking=false;
   }
-  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,upper,lower);p.tx=clamp(p.tx,pad,w-pad);p.ty=clamp(p.ty,upper,lower);
+  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,use?Math.min(floor,46*scale+6):upper,lower);p.tx=clamp(p.tx,pad,w-pad);p.ty=clamp(p.ty,use&&paused?Math.min(floor,46*scale+6):upper,lower);
   if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;p.crowdedSince=null;return p;}
   const stopped=Math.hypot(p.tx-p.x,p.ty-p.y)<2;
   if(use&&stopped){
