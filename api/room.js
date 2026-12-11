@@ -1,0 +1,51 @@
+'use strict';
+const {timingSafeEqual}=require('node:crypto');
+const E=require('../engine');
+const MAX=250000, TTL=60*60*24*30;
+function equal(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
+function projection(s,now=Date.now()){
+ const settings={...E.initial().settings,...s.settings,ttsEnabled:false};
+ const viewers=Object.values(s.viewers||{}).filter(v=>v.active&&!v.hidden&&now-v.lastSeen<(settings.avatarTimeout||180000)&&E.allowed({settings},v,'avatar')).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,Math.min(100,settings.limit||24));
+ return {revision:s.revision,atlas:s.atlas||'',settings:{avatar:['all'],bubble:['all'],ttsEnabled:false,scale:settings.scale,limit:settings.limit,showNickname:settings.showNickname,showUsername:settings.showUsername,avatarTimeout:settings.avatarTimeout},viewers:Object.fromEntries(viewers.map(v=>[v.id,{id:v.id,username:v.username,name:settings.showNickname?v.name:'',level:v.level,base:v.base,gender:v.gender,outfit:v.outfit,roles:[],active:true,hidden:false,lastSeen:v.lastSeen,action:v.action,actionAt:v.actionAt,bubble:E.allowed({settings},v,'bubble')?v.bubble:'',bubbleAt:v.bubbleAt}]))};
+}
+function validate(s){
+ if(!s||typeof s!=='object'||Array.isArray(s)||!s.viewers||typeof s.viewers!=='object'||Array.isArray(s.viewers)||!s.settings||typeof s.settings!=='object')return false;
+ if(Object.keys(s.viewers).length>1000||!Number.isSafeInteger(s.revision)||s.revision<0)return false;
+ if(typeof s.atlas!=='string'||s.atlas.length>150000||s.atlas&&!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s.atlas))return false;
+ for(const [id,v] of Object.entries(s.viewers)){if(!v||id!==v.id||id.length>100||['__proto__','prototype','constructor'].includes(id)||typeof v.username!=='string'||v.username.length>40||typeof v.name!=='string'||v.name.length>32||!Array.isArray(v.roles)||v.roles.some(r=>!E.roles.includes(r)||r==='all')||!Number.isInteger(v.base)||v.base<0||v.base>29||!Number.isInteger(v.outfit)||v.outfit<0||v.outfit>60||!Number.isSafeInteger(v.level)||v.level<1||!Number.isFinite(v.lastSeen)||typeof v.bubble!=='string'||v.bubble.length>140)return false}
+ for(const k of ['avatar','bubble'])if(!Array.isArray(s.settings[k])||s.settings[k].some(r=>!E.roles.includes(r)))return false;
+ return Number.isInteger(s.settings.limit)&&s.settings.limit>=1&&s.settings.limit<=100&&Number.isFinite(s.settings.scale)&&s.settings.scale>=.5&&s.settings.scale<=2;
+}
+async function redis(command){
+ const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
+ const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(4500)});
+ if(!response.ok)throw Error('storage unavailable');const value=await response.json();if(value.error)throw Error('storage command failed');return value.result;
+}
+const KEY='viewer-euy:alpha:room:v1';
+const CAS="local current=redis.call('GET',KEYS[1]); if (current or '') ~= ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]); return 1";
+async function handler(req,res){
+ res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ const out=(status,data)=>res.status(status).json(data);
+ const admin=process.env.VIEWER_EUY_ADMIN_KEY,reader=process.env.VIEWER_EUY_OVERLAY_KEY;
+ const configured=admin&&reader&&admin.length>=32&&reader.length>=32&&admin!==reader&&process.env.UPSTASH_REDIS_REST_URL&&process.env.UPSTASH_REDIS_REST_TOKEN;
+ if(req.method==='GET'&&req.query?.health==='1')return out(200,{configured:!!configured,mode:'alpha-demo'});
+ if(!configured)return out(503,{error:'Cloud storage not configured'});
+ const auth=String(req.headers.authorization||'').replace(/^Bearer /,'');
+ const write=equal(auth,admin),read=equal(auth,reader);
+ if(!write&&!read)return out(401,{error:'Unauthorized'});
+ try{
+  const raw=await redis(['GET',KEY]),existing=raw?JSON.parse(raw):null;
+  if(req.method==='GET'){if(write)return out(200,{version:existing?.version||0,state:existing?.state||null});return out(200,{version:existing?.version||0,state:existing?projection(existing.state):null});}
+  if(req.method!=='POST'){res.setHeader('Allow','GET, POST');return out(405,{error:'Method not allowed'});}
+  if(!write)return out(403,{error:'Read-only overlay'});
+  const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+  if(!body||JSON.stringify(body).length>MAX||!validate(body.state)||!Number.isSafeInteger(body.version))return out(400,{error:'Invalid snapshot'});
+  if(body.version!==(existing?.version||0))return out(409,{error:'Version conflict',version:existing?.version||0});
+  body.state.settings.ttsEnabled=false;
+  const next={version:body.version+1,state:body.state};
+  const ok=await redis(['EVAL',CAS,1,KEY,raw||'',JSON.stringify(next),TTL]);
+  if(ok!==1)return out(409,{error:'Version conflict'});
+  return out(200,{version:next.version});
+ }catch{return out(503,{error:'Cloud sync unavailable'});}
+}
+module.exports=handler;module.exports.projection=projection;module.exports.validate=validate;
