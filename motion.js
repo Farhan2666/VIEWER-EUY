@@ -14,7 +14,7 @@ function createMotion(){
   return "neutral";
  }
  const cycle=(t,fps,n)=>Math.floor(Math.max(0,t)*fps)%n;
- const frames={idle:8,walk:16,dance:24,coins:24,hearts:16,gift:16,peek:24,levelup:16,chat:12,wave:16,jump:16,cheer:24,clap:16,spin:24,sit:8,sleep:8};
+ const frames={idle:8,walk:16,dance:24,coins:24,hearts:16,gift:16,peek:24,levelup:16,chat:12,wave:16,jump:16,cheer:24,clap:16,spin:24,sit:8,sleep:8,panic:24};
  function pose(action,t,phase=0){
   let n=frames[action]||8, f=cycle(t+(action==="idle"?phase:0),action==="idle"?6:action==="walk"?16:12,n),q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={frame:f,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
   if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
@@ -25,6 +25,7 @@ function createMotion(){
   else if(action==="levelup"){Object.assign(p,{bob:5*Math.abs(s),armL:-4-2*s,armR:-4+2*s,head:s});}
   else if(action==="wave"){Object.assign(p,{armR:-5-3*s,armL:0,bob:.6*Math.abs(s),head:.2*s});}
   else if(action==="jump"){Object.assign(p,{bob:9*Math.abs(s),armL:-3*Math.abs(s),armR:-3*Math.abs(s),legL:1.2*s,legR:-1.2*s});}
+  else if(action==="panic"){Object.assign(p,{legL:4*s,legR:-4*s,armL:-6-2*s,armR:-6+2*s,bob:2*Math.abs(s),hip:2*s,head:.4*k});}
   else if(action==="cheer"){Object.assign(p,{bob:7*Math.abs(s),armL:-7-2*k,armR:-7+2*k,hip:1.4*s});}
   else if(action==="clap"){Object.assign(p,{armL:-4-3*Math.abs(s),armR:-4-3*Math.abs(s),bob:1.5*Math.abs(s)});}
   else if(action==="spin"){Object.assign(p,{hip:2*s,bob:3*Math.abs(s),armL:-3,armR:-3,turn:["front","right","back","left"][Math.floor(f/6)%4]});}
