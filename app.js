@@ -56,8 +56,8 @@
    part(half,legY,tw-half,th-legY,-12+half*ux+r*.65,-44+legY*uy-Math.max(0,-r)*.6);
    ctx.save();ctx.translate(hip,sy);if(side)ctx.scale(.84,1);
    part(arm,split,tw-2*arm,legY-split,-12+arm*ux,bodyTop);
-   part(0,split,arm,legY-split,-12+p.armL*.25,bodyTop+p.armL);
-   part(tw-arm,split,arm,legY-split,12-arm*ux-p.armR*.25,bodyTop+p.armR);
+   const limb=(sx,angle,sideSign,lift)=>{const px=sideSign<0?-12+arm*ux:12-arm*ux,py=bodyTop+2;ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.translate(-px,-py);part(sx,split,arm,legY-split,sideSign<0?-12:12-arm*ux,bodyTop+Math.min(0,lift*.18));ctx.restore();};
+   limb(0,-p.armL*.12,-1,p.armL);limb(tw-arm,p.armR*.12,1,p.armR);
    if(back){ctx.fillStyle=fi.hairColor;ctx.fillRect(-4,bodyTop,8,3);}
    if(outfit>=40){ctx.fillStyle="#f1c65f";ctx.fillRect(-7,bodyTop+1,3,2);ctx.fillRect(4,bodyTop+1,3,2);}ctx.restore();
   }
@@ -84,7 +84,7 @@
  }
  function paintBubble(m,box,anchor){
   const {x,y,w,h}=box;let ax=anchor.x,ay=anchor.y,tail=M.clamp(ax,x+7,x+w-7);
-  ctx.save();ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(tail,y+h);ctx.lineTo(ax,ay);ctx.stroke();
+  ctx.save();
   ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.fill();ctx.beginPath();ctx.moveTo(tail-4,y+h-1);ctx.lineTo(tail+4,y+h-1);ctx.lineTo(tail,y+h+5);ctx.fill();
   ctx.font="600 12px system-ui";ctx.fillStyle="#202131";ctx.textAlign="center";ctx.textBaseline="middle";m.lines.forEach((line,i)=>ctx.fillText(line,x+w/2,y+12+i*15));ctx.restore();
  }
@@ -103,7 +103,7 @@
    const box=M.placeBubble({anchorX:anchor.x,anchorY:anchor.y,w:size.w,h:size.h,previous:m.box},occupied,w,h,state.settings.spacing??6);
    if(!box)continue;if(!m.shown)m.shown=epoch;m.box=box;occupied.push(box);output.push({m:{...m,lines:size.lines},box,anchor});
   }
-  for(const a of output)paintBubble(a.m,a.box,a.anchor);
+  for(const a of output){ctx.save();ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(M.clamp(a.anchor.x,a.box.x+7,a.box.x+a.box.w-7),a.box.y+a.box.h);ctx.lineTo(a.anchor.x,a.anchor.y);ctx.stroke();ctx.restore();}for(const a of output)paintBubble(a.m,a.box,a.anchor);
   return {shown:output.length,waiting:Math.max(0,messages.size-output.length)};
  }
  function fitLabel(t,width,size){ctx.font="700 "+size+"px system-ui";let a=Array.from(t);if(ctx.measureText(t).width<=width)return t;while(a.length&&ctx.measureText(a.join("")+"…").width>width)a.pop();return a.join("")+"…";}
@@ -119,7 +119,7 @@
    if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false});
    const p=positions.get(v.id),age=Math.max(0,(epoch-v.actionAt)/1000),reaction=age<4&&["chat","gift","dance","coins","peek","levelup","hearts"].includes(v.action),t=now/1000;
    M.advance(p,dt,t,w,h,scale,reaction);
-   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:t,p.phase);
+   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);
    let mood="neutral";if(state.settings.expressions!==false){if(reaction&&["gift","dance","coins","peek","levelup"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
    draw.push({v,x:p.x,y:p.y,pose,dir,action,mood,age,scale});
   }
