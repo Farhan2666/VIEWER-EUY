@@ -34,6 +34,16 @@ function createMotion(){
   else{Object.assign(p,{bob:.65*(1+k),head:.25*s,blink:Math.floor((t+phase)*6)%31<2});}
   return p;
  }
+ // Start a recent reaction once on the external overlay, without replaying each poll.
+ function reactionAge(v,p,epoch,remote=false){
+  const at=Number(v.actionAt)||0,age=Math.max(0,(epoch-at)/1000);
+  if(!remote)return age;
+  if(p.reactionStamp!==at||p.reactionAction!==v.action){
+   p.reactionStamp=at;p.reactionAction=v.action;
+   p.reactionStart=at>0&&age<=5?epoch:at;
+  }
+  return Math.max(0,(epoch-(p.reactionStart||0))/1000);
+ }
  function spaceValue(value){return clamp(Number.isFinite(Number(value))&&value!=null?Number(value):55,0,100)}
  function crowdArea(w,h,scale,count=1,spacing=55){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35;
@@ -123,7 +133,7 @@ function createMotion(){
  }return items;
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {separate,moods,mood,pose,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ return {separate,moods,mood,pose,reactionAge,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;
