@@ -1,6 +1,6 @@
 'use strict';
 (function start(){
- const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,$=id=>document.getElementById(id), key="viewer-euy:demo:v2";
+ const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,$=id=>document.getElementById(id), key="viewer-euy:demo:v2";
  const overlay=new URLSearchParams(location.search).get("overlay")==="1";
  const remoteToken=overlay?new URLSearchParams(location.hash.slice(1)).get("key")||"":"";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
@@ -25,24 +25,29 @@
  const colors=["#9d5257","#4074a6","#8b8a91","#c06250","#b9894a","#547d55","#4e90bb","#c48f47","#aa8769","#88619d","#568dc8","#b95055","#bf954f","#438d9b","#9296a5"];
  const hair=["#75513f","#373344","#ccc7d7","#9c3448","#d2ad56","#383344","#709fcf","#3b3246","#5d443c","#363142","#e1d8e5","#72523c","#433741","#498a94","#363346"];
  function sprite(v,headOnly=false,bodyOnly=false,pose=M.pose("idle",0),dir="front",mood="neutral"){
-  const id=v.base%30,i=id%15,skin="#f2c69e",outline="#1a1824",outfit=v.outfit??id;
+  const id=v.base%30,i=id%15,skin="#f2c69e",outline="#1a1824",outfit=v.outfit??id,acc=W.selectedAccessory(v);
   
   const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const col=outfit<30?colors[outfit%15]:outfit===60?"#d6a94a":colors[(outfit-30+4)%15],h=hair[i],female=v.gender==="female";
   if(atlasReady){
-   const tw=atlas.naturalWidth/15,th=atlas.naturalHeight/2,key=id+":"+outfit+":"+nativeReady;
+   const tw=atlas.naturalWidth/15,th=atlas.naturalHeight/2,key=id+":"+outfit+":"+nativeReady+":"+v.gender+":"+(dir==="back");
    let tile=tiles.get(key);
    if(!tile){
     tile=document.createElement("canvas");tile.width=24;tile.height=44;
     const tc=tile.getContext("2d",{willReadFrequently:true});tc.imageSmoothingEnabled=false;
     tc.drawImage(atlas,id%15*tw,Math.floor(id/15)*th,tw,th,0,0,24,44);
-    // Restore native face pixels from the exact approved source; never patch arbitrary imported art.
-    if(!state.atlas&&nativeReady){tc.clearRect(0,14,24,12);tc.drawImage(nativeFaces,(id%15)*24,Math.floor(id/15)*12,24,12,0,14,24,12);}
-    if(outfit!==id){const im=tc.getImageData(0,0,24,44),d=im.data,rgb=col.match(/\w\w/g).map(x=>parseInt(x,16));for(let yy=28;yy<42;yy++)for(let xx=3;xx<21;xx++){let p=(yy*24+xx)*4,l=(d[p]+d[p+1]+d[p+2])/3;if(d[p+3]<128||l<42||d[p]>180&&d[p+1]>125&&d[p+2]>95)continue;for(let k=0;k<3;k++)d[p+k]=Math.min(255,Math.round(rgb[k]*(.5+l/255)));}tc.putImageData(im,0,0);}
+    // Merge the native face band without erasing existing opaque hair and skin.
+    if(!state.atlas&&nativeReady)tc.drawImage(nativeFaces,(id%15)*24,Math.floor(id/15)*12,24,12,0,14,24,12);
+    let im=tc.getImageData(0,0,24,44);im.data.set(W.seal(im.data));tc.putImageData(im,0,0);
+    const body=W.bounds(im.data,24,44,27,37),cx=Math.max(8,Math.min(15,body?.cx??12));
+    if(outfit>=30)W.costume(tc,outfit,cx,v.gender,dir==="back");
+    else if(outfit!==id){const im=tc.getImageData(0,0,24,44),d=im.data,rgb=col.match(/\w\w/g).map(x=>parseInt(x,16));for(let yy=28;yy<36;yy++)for(let xx=3;xx<21;xx++){let p=(yy*24+xx)*4,l=(d[p]+d[p+1]+d[p+2])/3;if(d[p+3]<128||l<42||d[p]>180&&d[p+1]>125&&d[p+2]>95)continue;for(let k=0;k<3;k++)d[p+k]=Math.min(255,Math.round(rgb[k]*(.5+l/255)));}tc.putImageData(im,0,0);}
+    im=tc.getImageData(0,0,24,44);im.data.set(W.seal(im.data));tc.putImageData(im,0,0);
+    tile.bodyCenter=cx;
     tiles.set(key,tile);if(tiles.size>500)tiles.delete(tiles.keys().next().value);
    }
    const frame=expressionTile(tile,id,mood,dir,pose);
-   drawParts(frame,pose,dir,headOnly,bodyOnly,outfit);return;
+   drawParts(frame,pose,dir,headOnly,bodyOnly,outfit,acc,tile.bodyCenter??12);return;
   }
   if(!headOnly){r(-6,-12,5,10,outline);r(1,-12,5,10,outline);r(-7,-4,6,4,outline);r(1,-4,6,4,outline);r(-5,-10,4,6,"#686173");r(1,-10,4,6,"#686173");r(-8,-23,16,13,outline);r(-7,-22,14,10,col);r(-10,-21,3,10,outline);r(7,-21,3,10,outline);r(-9,-20,2,6,col);r(7,-20,2,6,col);r(-9,-14,2,2,skin);r(7,-14,2,2,skin);r(-2,-22,4,7,"#e5d8ca");if(outfit>=30){r(-7,-23,4,3,"#f0d080");r(3,-23,4,3,"#f0d080");r(-7,-13,14,2,"#e3b85e");}if(female){r(-7,-13,14,4,col);r(-8,-10,16,2,outline);}}
   if(bodyOnly)return;
@@ -61,30 +66,25 @@
   const source=tile.getContext("2d").getImageData(0,0,24,44),out=F.pixels(source.data,id,mood,view,blink,talk);
   const frame=document.createElement("canvas");frame.width=24;frame.height=44;frame.getContext("2d").putImageData(new ImageData(out,24,44),0,0);variants.set(key,frame);return frame;
  }
- function drawParts(tile,p,dir,headOnly,bodyOnly,outfit){
+ function drawParts(tile,p,dir,headOnly,bodyOnly,outfit,acc=0,cx=12){
   // All directions retain the same head footprint. Torso/head share the same pivot.
   const split=26,legY=36,bodyTop=-44+split,upperX=Math.round(p.hip*.55),upperY=-Math.round(p.bob);
   const part=(x,y,w,h,dx,dy,dw=w,dh=h)=>{if(w>0&&h>0)ctx.drawImage(tile,x,y,w,h,Math.round(dx),Math.round(dy),dw,dh);};
   ctx.save();if(dir==="left")ctx.scale(-1,1);
   if(!headOnly){
-   const legL=Math.max(-2,Math.min(2,p.legL*.55)),legR=Math.max(-2,Math.min(2,p.legR*.55));
-   part(0,legY,12,44-legY,-12+legL+upperX,-8+upperY-Math.max(0,-legL)*.5);
-   part(12,legY,12,44-legY,legR+upperX,-8+upperY-Math.max(0,-legR)*.5);
-   // Keep the clothing, hair ends, shoulder line and neck intact, rather than cutting them into floating rectangles.
-   part(0,split,24,legY-split+1,-12+upperX,bodyTop+upperY);
-   // Small anchored hand gestures below the head. No stretching of hair or face.
-   for(const [sx,ax,sign] of [[2,p.armL,-1],[18,p.armR,1]]){
-    if(!p.gesture||Math.abs(ax)<2)continue;
-    const sy=30,sw=4,sh=5,px=(sign<0?-8:8)+upperX,py=-14+upperY;
-    ctx.save();ctx.translate(px,py);ctx.rotate(sign*ax*.075);ctx.translate(-px,-py);
-    part(sx,sy,sw,sh,(sign<0?-10:6)+upperX,-14+upperY+Math.min(0,ax*.2));ctx.restore();
-   }
+   // Torso and legs share a solid overlap at the hip; no detached rectangles or gaps.
+   const l=Math.round(Math.max(0,-p.legL*.48)),r=Math.round(Math.max(0,-p.legR*.48)),mid=Math.max(8,Math.min(16,cx));
+   part(0,legY-2,mid,44-legY+2,-12+upperX,-10+upperY-l);
+   part(mid,legY-2,24-mid,44-legY+2,-12+mid+upperX,-10+upperY-r);
+   part(0,split,24,legY-split+2,-12+upperX,bodyTop+upperY);
+   const kind=Math.floor((acc-1)/5);if(acc&&[0,2,7].includes(kind)){ctx.save();ctx.translate(upperX,upperY);W.accessory(ctx,acc,cx-12,-44,dir==="back");ctx.restore();}
+   if(p.gesture&&Math.abs(p.armR)>3){ctx.save();ctx.translate(upperX+cx-12+6,upperY-13);ctx.rotate(p.armR*.10);ctx.fillStyle="#28212b";ctx.fillRect(-1,-1,4,8);ctx.fillStyle="#e7bc97";ctx.fillRect(0,5,2,2);ctx.fillStyle="#78839d";ctx.fillRect(0,0,2,5);ctx.restore();}
   }
   if(!bodyOnly){
    ctx.save();ctx.translate(upperX,upperY);
    // Only the special peek reaction can grow the head; ordinary movement never changes width.
    const z=Math.max(1,Math.min(1.65,p.headScale||1));ctx.translate(0,bodyTop);ctx.scale(z,z);ctx.translate(0,-bodyTop);
-   part(0,0,24,split,-12,-44);ctx.restore();
+   part(0,0,24,split,-12,-44);if(acc&&![0,2,7].includes(Math.floor((acc-1)/5)))W.accessory(ctx,acc,cx-12,-44,dir==="back");ctx.restore();
   }
   ctx.restore();
  }
@@ -130,10 +130,10 @@
   for(const id of positions.keys())if(!ids.has(id))positions.delete(id);
   for(const v of visible){
    if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false});
-   const p=positions.get(v.id),age=Math.max(0,(epoch-v.actionAt)/1000),reaction=age<4&&["chat","gift","dance","coins","peek","levelup","hearts"].includes(v.action),t=now/1000;
+   const p=positions.get(v.id),age=Math.max(0,(epoch-v.actionAt)/1000),reaction=age<4&&["chat","gift","dance","coins","peek","levelup","hearts","wave","jump"].includes(v.action),t=now/1000;
    M.advance(p,dt,t,w,h,scale,reaction);
    const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;pose.gesture=reaction;
-   let mood="neutral";if(state.settings.expressions!==false){if(reaction&&["gift","dance","coins","peek","levelup"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
+   let mood="neutral";if(state.settings.expressions!==false){if(reaction&&["gift","dance","coins","peek","levelup","wave","jump"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
    draw.push({v,x:p.x,y:p.y,pose,dir,action,mood,age,scale});
   }
   draw.sort((a,b)=>a.y-b.y);
@@ -147,19 +147,22 @@
   const stats=drawBubbles(draw,w,h,epoch);
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu";if($("capacity").textContent!==label)$("capacity").textContent=label;}
  }last=now;requestAnimationFrame(frame);}
- function renderTable(){if(overlay)return;const tbody=$("viewers");tbody.replaceChildren();for(let v of Object.values(state.viewers).sort((a,b)=>b.level-a.level)){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");cell().textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(id<30?"Basic "+(id+1):id===60?"Gift outfit":"Level "+((id-29)*10),String(id)));outfit.value=String(v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;publish()}};cell().append(outfit);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
+ function renderTable(){if(overlay)return;const tbody=$("viewers");tbody.replaceChildren();const search=$("viewerSearch").value.trim().toLowerCase();for(let v of Object.values(state.viewers).filter(v=>!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search)).sort((a,b)=>b.level-a.level)){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");cell().textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;const old=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=old>=30&&E.outfits(v).includes(old)?old:v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(W.outfitName(id),String(id)));outfit.value=String(v.outfit>34&&v.outfit<60?34:v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;publish()}};cell().append(outfit);let accessory=document.createElement("select");accessory.add(new Option("Otomatis","0"));accessory.add(new Option("Nonaktif","-1"));for(let n=1;n<=W.accessoryLevel(v);n++)accessory.add(new Option(W.accessoryName(n),String(n)));accessory.value=String(v.accessory??0);accessory.onchange=()=>{v.accessory=Number(accessory.value);publish()};cell().append(accessory);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
  const roleNames={all:"Semua",follower:"Follower",friend:"Teman",moderator:"Moderator",subscriber:"Subscriber",trusted:"Pilihan streamer"};
  function renderSettings(){if(overlay)return;const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;}
  function event(type,extra={}){let username=E.clean($("user").value,40).replace(/^@/,"");if(!username){status("Masukkan username.");return}let role=$("role").value;let r=E.apply(state,{type,id:"demo:"+username.toLowerCase(),username,roles:role?[role]:[],message:$("msg").value,...extra});if(r.ignored){status("Viewer sudah keluar. Tekan Masuk untuk kembali.");return;}let ok=publish(r.speech,r.viewer);if(ok)status("Event simulasi: "+type);}
  if(!overlay){
   $("cloudConnect").onclick=connectCloud;$("cloudPush").onclick=()=>{if(!cloud.key){cloudStatus("Hubungkan cloud dulu.");return;}queueCloud()};$("cloudDisconnect").onclick=()=>{cloud.key="";clearTimeout(cloud.timer);cloud.pending=false;cloudStatus("Cloud terputus.")};$("cloudCopy").onclick=async()=>{let token=$("overlayKey").value.trim();if(token.length<32){cloudStatus("Masukkan overlay key minimal 32 karakter.");return;}const u=new URL("?overlay=1",location.href);u.hash=new URLSearchParams({key:token}).toString();try{await navigator.clipboard.writeText(u.href);cloudStatus("Link overlay cloud disalin. Jangan bagikan ke publik.");}catch{cloudStatus("Clipboard gagal; gunakan browser yang mendukung clipboard.");}};
   const labels=document.createElement("div");labels.innerHTML='<label><input id="nickname" type="checkbox"> Tampilkan julukan avatar (opsional)</label><label><input id="username" type="checkbox"> Tampilkan username TikTok</label>'; $("permissions").after(labels);
-  for(let [label,type,extra] of [["Masuk","join",{}],["Komentar","chat",{}],["Senang 😊","chat",{message:"Aku senang 😊"}],["Love ❤️","chat",{message:"Love ❤️"}],["Kaget 😱","chat",{message:"Kaget 😱"}],["Ngantuk 😴","chat",{message:"Ngantuk 😴"}],["Sedih 😢","chat",{message:"Aku sedih 😢"}],["Tertawa 😂","chat",{message:"Wkwk 😂"}],["Marah 😡","chat",{message:"Kesal 😡"}],["Tap ×20","like",{count:20}],["Gift kecil","gift",{coins:1}],["Dance","gift",{coins:30}],["Hujan koin","gift",{coins:100}],["Kepala besar","gift",{coins:1000}],["Follow","follow",{}],["Keluar","leave",{}]]){let b=document.createElement("button");b.textContent=label;b.onclick=()=>event(type,extra);$("events").append(b)}
+  for(let [label,type,extra] of [["Masuk","join",{}],["Komentar","chat",{}],["Senang 😊","chat",{message:"Aku senang 😊"}],["Love ❤️","chat",{message:"Love ❤️"}],["Kaget 😱","chat",{message:"Kaget 😱"}],["Ngantuk 😴","chat",{message:"Ngantuk 😴"}],["Sedih 😢","chat",{message:"Aku sedih 😢"}],["Tertawa 😂","chat",{message:"Wkwk 😂"}],["Marah 😡","chat",{message:"Kesal 😡"}],["Tap ×20","like",{count:20}],["Gift kecil","gift",{coins:1}],["Dance","gift",{coins:30}],["Lambaikan tangan","chat",{message:"!wave"}],["Lompat","chat",{message:"!jump"}],["Hujan koin","gift",{coins:100}],["Kepala besar","gift",{coins:1000}],["Follow","follow",{}],["Keluar","leave",{}]]){let b=document.createElement("button");b.textContent=label;b.onclick=()=>event(type,extra);$("events").append(b)}
   $("seed").onclick=()=>{["rizkygaming","nabila","dimas","adit","luna","bima","kiki","hana"].forEach((username,i)=>E.apply(state,{id:"demo:"+username,type:"join",username,roles:["follower"]}));publish();};
   $("crowd").onclick=()=>{for(let i=0;i<30;i++){const username="pixel"+String(i+1).padStart(2,"0");const v=E.apply(state,{id:"demo:"+username,type:"join",username,roles:["follower"]}).viewer;v.base=i;v.gender=i<15?"male":"female";v.outfit=i;}publish();status("30 avatar demo dibuat; kapasitas tampilan mengikuti layar.");};
   $("chatCrowd").onclick=()=>{for(let i=0;i<12;i++){const username="chat"+String(i+1).padStart(2,"0"),id="demo:"+username;E.apply(state,{id,type:"join",username,roles:["follower"]});E.apply(state,{id,type:"chat",username,roles:["follower"],message:["Halo bang! 😊","Wkwk lucu 😂","Aku sedih 😢","Mabar yuk!","Semangat! ❤️","GG banget!"][i%6]});}publish();status("12 komentar demo — bubble yang belum muat menunggu.");};
   const link=()=>new URL("?overlay=1",location.href).href;$("open").onclick=()=>window.open(link(),"_blank","noopener");$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(link());status("Link demo disalin")}catch{status(link())}};
   for(let [id,k,parse] of [["blockedWords","blockedWords",x=>x.value.split(",").map(w=>E.clean(w,40)).filter(Boolean).slice(0,100)],["giftReward","giftRewardCoins",x=>Math.max(1,Math.min(100000,Math.floor(Number(x.value)||100)))],["scale","scale",x=>Math.max(.5,Math.min(2,Number(x.value)||1))],["limit","limit",x=>Math.max(1,Math.min(100,Math.floor(Number(x.value)||24)))],["spacing","spacing",x=>Math.max(0,Math.min(40,Number(x.value)||0))],["expressions","expressions",x=>x.checked],["nickname","showNickname",x=>x.checked],["username","showUsername",x=>x.checked]])$(id).onchange=()=>{state.settings[k]=parse($(id));publish()};
+  $("viewerSearch").oninput=renderTable;
+  $("clearDemo").onclick=()=>{for(const [id,v] of Object.entries(state.viewers))if(id.startsWith("demo:"))E.apply(state,{id,type:"leave"});publish();status("Semua avatar demo disembunyikan; level tetap tersimpan.");};
+  $("levelPreview").onclick=()=>{for(let i=0;i<12;i++){const gender=i<6?"male":"female",lv=[1,10,20,30,40,50][i%6],username="style_"+(gender==="male"?"m":"f")+"_"+lv,id="demo:"+username;const v=E.apply(state,{id,type:"join",username,roles:["follower"]}).viewer;v.base=gender==="male"?1:15;v.gender=gender;v.xp=12*(lv-1)**2;v.level=lv;v.outfit=lv===1?v.base:29+lv/10;v.accessory=0;v.action="idle";}publish();status("12 avatar demo dengan level 1–50. Data viewer lain tidak diubah.");};
   $("resetAtlas").onclick=()=>{state.atlas="";$("atlas").value="";atlasSource="";syncAtlas();publish();status("30 avatar bawaan dan ekspresi pixel aktif.");};
   $("atlas").onchange=()=>{const file=$("atlas").files[0];if(!file||file.type!=="image/png"||file.size>1000000){status("Pilih atlas PNG maksimal 1 MB");return}let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{if(im.width!==360||im.height!==88){status("Atlas harus 360 × 88");return}state.atlas=reader.result;if(publish())status("Atlas 30 karakter dimuat")};im.onerror=()=>status("PNG tidak valid");im.src=reader.result};reader.readAsDataURL(file)};
   renderSettings();renderTable();
