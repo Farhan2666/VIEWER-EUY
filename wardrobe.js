@@ -20,6 +20,22 @@ function createWardrobe(){
   if(w===24&&h===44)for(let y=7;y<=35;y++){let prev=-1;for(let x=0;x<w;x++){let p=(y*w+x)*4;if(out[p+3]===255){if(prev>=0&&x-prev>=2&&x-prev<=4){for(let j=prev+1;j<x;j++){const k=(y*w+j)*4;if(out[k+3]===0&&((y>0&&out[k-w*4+3]===255)||(y<h-1&&out[k+w*4+3]===255))){out.set(nearest(j,y),k);out[k+3]=255;}}}prev=x;}}}
   return out;
  }
+ // Reconstruct a continuous opaque core, including wide cracks that connect to the exterior.
+ function solidCore(input,w=24,h=44){
+  const out=seal(input,w,h);if(w!==24||h!==44)return out;
+  const rows=[];for(let y=0;y<h;y++){let lo=w,hi=-1;for(let x=0;x<w;x++)if(out[(y*w+x)*4+3]){lo=Math.min(lo,x);hi=Math.max(hi,x)}rows.push({lo,hi});}
+  const head=rows.slice(8,26).filter(r=>r.hi-r.lo>=5),body=rows.slice(26,36).filter(r=>r.hi-r.lo>=3);if(!head.length||!body.length)return out;
+  const median=a=>a.sort((a,b)=>a-b)[Math.floor(a.length/2)],hc=median(head.map(r=>Math.round((r.lo+r.hi)/2))),bc=median(body.map(r=>Math.round((r.lo+r.hi)/2)));
+  for(let y=9;y<=36;y++){
+   const r=rows[y],center=y<26?hc:bc,half=y<26?3:y<29?2:3;
+   let left=Math.max(0,Math.min(r.hi>=r.lo?r.lo+1:center-half,center-half)),right=Math.min(w-1,Math.max(r.hi>=r.lo?r.hi-1:center+half,center+half));
+   for(let x=left;x<=right;x++){let p=(y*w+x)*4;if(out[p+3])continue;let best=null,dist=Infinity;
+    for(let yy=Math.max(0,y-4);yy<=Math.min(h-1,y+4);yy++)for(let xx=Math.max(0,x-5);xx<=Math.min(w-1,x+5);xx++){let k=(yy*w+xx)*4,d=Math.abs(yy-y)*2+Math.abs(xx-x);if(input[k+3]>=128&&d<dist){best=input.slice(k,k+3);dist=d;}}
+    out.set(best||[42,32,48],p);out[p+3]=255;
+   }
+  }
+  return out;
+ }
  function bounds(data,w=24,h=44,y0=0,y1=h){let x0=w,x1=-1,a=h,b=-1;for(let y=y0;y<Math.min(h,y1);y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>=128){x0=Math.min(x0,x);x1=Math.max(x1,x);a=Math.min(a,y);b=Math.max(b,y)}return x1<0?null:{x0,x1,y0:a,y1:b,cx:Math.round((x0+x1)/2)}}
  function costume(ctx,id,cx,gender,back=false){
   const k=tier(id);if(!k)return;const female=gender==="female",ink="#231e2b",gold="#e5bc65",white="#f4e6d6",p=tiers[k]?.color||"#b04768";
@@ -44,7 +60,7 @@ function createWardrobe(){
   else if(k===8){r(-6,1,13,5,ink);for(let x of [-5,0,5])r(x,-1,2,5,col);r(-5,4,11,1,"#eac56d")}
   else if(k===9){r(-7,-3,15,2,ink);r(-6,-3,13,1,col);r(-8,-2,2,2,col);r(7,-2,2,2,col)}
  }
- return {tiers,tier,outfitName,accessoryLevel,selectedAccessory,accessoryName,seal,bounds,costume,accessory};
+ return {tiers,tier,outfitName,accessoryLevel,selectedAccessory,accessoryName,seal,solidCore,bounds,costume,accessory};
 }
 const ViewerWardrobe=createWardrobe();
 if(typeof module!=='undefined')module.exports=ViewerWardrobe;
