@@ -14,19 +14,42 @@ function createMotion(){
   return "neutral";
  }
  const cycle=(t,fps,n)=>Math.floor(Math.max(0,t)*fps)%n;
- const walk=[[-3,2,0],[-2,3,1],[0,1,2],[2,-1,1],[3,-2,0],[2,-3,1],[0,-1,2],[-2,1,1]];
- const dance=[[-3,1,0],[-4,2,2],[-2,4,4],[0,3,6],[3,1,3],[4,-2,1],[2,-4,3],[0,-3,6],[-3,2,4],[-4,1,2],[1,3,1],[0,0,0]];
+ const frames={idle:8,walk:16,dance:24,coins:24,hearts:16,gift:16,peek:24,levelup:16,chat:12};
  function pose(action,t,phase=0){
-  let f=0,p={frame:0,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
-  if(action==="walk"){f=cycle(t,10,8);let a=walk[f];Object.assign(p,{frame:f,legL:a[0],legR:a[1],armL:a[1],armR:a[0],bob:a[2]});}
-  else if(action==="dance"||action==="coins"){f=cycle(t,12,12);let a=dance[f];Object.assign(p,{frame:f,legL:a[0],legR:a[1],armL:-4-a[2],armR:-4-a[2]+(f%2)*3,bob:a[2],hip:a[0],head:a[1]*.3});}
-  else if(action==="hearts"){f=cycle(t,10,8);let a=[0,2,4,2,0,-2,-4,-2][f];Object.assign(p,{frame:f,hip:a,head:-a*.35,armL:-Math.abs(a),armR:-Math.abs(a),legL:a>0?1:0,legR:a<0?1:0,bob:Math.abs(a)*.2});}
-  else if(action==="gift"){f=cycle(t,8,8);let a=[0,2,5,7,7,5,3,0][f];Object.assign(p,{frame:f,armL:-a,armR:-a,bob:[0,1,2,3,2,1,0,0][f]});}
-  else if(action==="peek"){f=Math.min(7,Math.floor(t*8));let a=[1,1.12,1.28,1.48,1.72,1.72,1.4,1.1][f];if(t>3)a=1+Math.max(0,4-t)*.7;Object.assign(p,{frame:f,headScale:a,bob:1,armL:-2,armR:-2});}
-  else if(action==="levelup"){f=cycle(t,10,8);Object.assign(p,{frame:f,bob:[0,2,4,6,4,2,1,0][f],armL:-5,armR:-5});}
-  else if(action==="chat"){f=cycle(t,8,6);Object.assign(p,{frame:f,bob:[0,1,0,1,2,0][f],armR:[0,-1,-3,-2,-1,0][f]});}
-  else{f=cycle(t+phase,4,4);Object.assign(p,{frame:f,bob:[0,1,1,0][f],blink:Math.floor((t+phase)*5)%23===0});}
+  let n=frames[action]||8, f=cycle(t+(action==="idle"?phase:0),action==="idle"?6:action==="walk"?16:12,n),q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={frame:f,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
+  if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
+  else if(action==="dance"||action==="coins"){Object.assign(p,{legL:4*s,legR:-3*k,armL:-4-3*s,armR:-4+3*s,bob:4*Math.abs(Math.sin(2*q)),hip:3*s,head:-1.2*s});}
+  else if(action==="hearts"){Object.assign(p,{hip:3.5*s,head:-1.1*s,armL:-1.5-1.4*k,armR:-1.5+1.4*k,legL:1.2*Math.max(0,s),legR:1.2*Math.max(0,-s),bob:.8*Math.abs(s)});}
+  else if(action==="gift"){let lift=Math.sin(Math.PI*f/(n-1));Object.assign(p,{armL:-6*lift,armR:-6*lift,bob:2*lift,head:.7*s});}
+  else if(action==="peek"){f=Math.min(23,Math.floor(Math.max(0,t)*8));let z=Math.min(1,f/6,(23-f)/6);Object.assign(p,{frame:f,headScale:1+.65*(z*z*(3-2*z)),armL:-2*z,armR:-2*z,bob:z});}
+  else if(action==="levelup"){Object.assign(p,{bob:5*Math.abs(s),armL:-4-2*s,armR:-4+2*s,head:s});}
+  else if(action==="chat"){Object.assign(p,{bob:.8*Math.abs(s),armR:-2.5*Math.max(0,s),head:.65*s});}
+  else{Object.assign(p,{bob:.65*(1+k),head:.25*s,blink:Math.floor((t+phase)*6)%31<2});}
   return p;
+ }
+ function advance(p,dt,now,w,h,scale,paused=false,random=Math.random){
+  const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35,top=Math.max(46*scale+6,floor-Math.min(120,h*.24));
+  const span=Math.min(w-2*pad,Math.max(115,w*.48)),left=(w-span)/2,right=(w+span)/2;
+  if(!p.ready){p.x=clamp(w/2+(random()-.5)*span*.6,pad,w-pad);p.y=clamp(floor-random()*Math.max(0,floor-top),Math.min(top,floor),floor);p.tx=p.x;p.ty=p.y;p.until=now+.35+random();p.ready=true;p.dir="front";p.walking=false;}
+  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,Math.min(top,floor),floor);
+  if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;return p;}
+  if(now>=p.until&&Math.hypot(p.tx-p.x,p.ty-p.y)<2){p.tx=left+random()*Math.max(0,right-left);p.ty=Math.min(top,floor)+random()*Math.max(0,floor-top);p.until=Infinity;}
+  let dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
+  if(d<2){p.walking=false;if(!Number.isFinite(p.until))p.until=now+1+random()*3;return p;}
+  const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5)),step=Math.min(d,dt*speed);
+  p.x+=dx/d*step;p.y+=dy/d*step;p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
+ }
+ const overlaps=(a,b,gap=0)=>a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;
+ function placeBubble(item,occupied,w,h,gap=6){
+  if(item.w>w-8||item.h>h-8)return null;
+  const maxX=w-item.w-4,maxY=h-item.h-4,limit=Math.min(maxY,item.anchorY-item.h-8);
+  if(limit<4)return null;
+  const x0=clamp(item.anchorX-item.w/2,4,maxX),y0=clamp(limit,4,maxY);
+  const candidates=[];if(item.previous&&item.previous.y<=limit)candidates.push([item.previous.x,item.previous.y]);
+  for(let y=y0;y>=4;y-=item.h+gap+2){for(let dx of [0,-item.w-gap,item.w+gap,-2*(item.w+gap),2*(item.w+gap)])candidates.push([clamp(x0+dx,4,maxX),y]);}
+  for(let y=4;y<=limit;y+=item.h+gap+2)for(let x=4;x<=maxX;x+=item.w+gap+2)candidates.push([x,y]);
+  for(let [x,y] of candidates){x=clamp(x,4,maxX);y=clamp(y,4,maxY);let box={x,y,w:item.w,h:item.h};if(y<=limit&&!occupied.some(b=>overlaps(box,b,gap)))return box;}
+  return null;
  }
  function layout(w,h,count,requested=1,space=12,maxRows=3){
   if(w<56||h<100||count<1)return {slots:[],scale:1,capacity:0,cols:0,rows:0};
@@ -40,7 +63,7 @@ function createMotion(){
   return {slots,scale:s,capacity,cols,rows:usedRows};
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {moods,mood,pose,layout,direction,clamp};
+ return {moods,mood,pose,frames,layout,direction,clamp,advance,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;
