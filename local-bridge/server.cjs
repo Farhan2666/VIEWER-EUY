@@ -1,0 +1,39 @@
+'use strict';
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../api/room');
+const root=path.resolve(__dirname,'..'),port=17851,origin='http://127.0.0.1:'+port;
+const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','app.js','README.md']);
+async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
+async function main(){
+ const {TikTokLiveConnection}=await import('tiktok-live-connector');
+ const bridge=createBridge({makeConnection:host=>new TikTokLiveConnection(host,{processInitialData:false,fetchRoomInfoOnConnect:true,enableExtendedGiftInfo:false,authenticateWs:false,useMobile:false})});
+ let state=null,version=0;
+ const server=http.createServer(async(req,res)=>{
+  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+  const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
+  if(req.headers.host!=='127.0.0.1:'+port)return json(403,{error:'Gunakan alamat localhost yang diberikan'});
+  if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-viewer-local']!=='1'))return json(403,{error:'Akses lokal saja'});
+  try{
+   const u=new URL(req.url,origin);
+   if(u.pathname==='/local/connect'&&req.method==='POST')return json(200,bridge.start((await read(req)).username));
+   if(u.pathname==='/local/disconnect'&&req.method==='POST')return json(200,{ok:bridge.disconnect((await read(req)).generation)});
+   if(u.pathname==='/local/events'&&req.method==='GET')return json(200,bridge.read(Number(u.searchParams.get('generation')),Number(u.searchParams.get('after'))));
+   if(u.pathname==='/local/room'){
+    if(req.method==='GET')return json(200,{version,state:state?(u.searchParams.get('dashboard')==='1'?state:projection(state)):null});
+    const d=await read(req);
+    if(!d||!validate(d.state)||!Number.isSafeInteger(d.version))return json(400,{error:'Snapshot tidak valid'});
+    if(d.version!==version)return json(409,{error:'Dashboard lain telah mengubah data. Muat ulang.'});
+    state=d.state;state.settings.ttsEnabled=false;return json(200,{version:++version});
+   }
+   if(u.pathname==='/'&&req.method==='GET'&&!u.search){res.writeHead(302,{Location:'/?demo=1&local=1'});return res.end();}
+   const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
+   if(req.method!=='GET'||!staticFiles.has(file))return json(404,{error:'Tidak ditemukan'});
+   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain; charset=utf-8'});
+   fs.createReadStream(path.join(root,file)).on('error',()=>res.destroy()).pipe(res);
+  }catch(e){if(!res.headersSent)json(400,{error:'Permintaan lokal gagal'});else res.destroy();}
+ });
+ server.listen(port,'127.0.0.1',()=>console.log('Viewer Euy Local: '+origin));
+ server.on('error',e=>{console.error('Server lokal gagal: '+e.code);process.exitCode=1;});
+ process.on('SIGINT',()=>{bridge.disconnect();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();});
+}
+main().catch(()=>{console.error('Gagal memuat TikTok-Live-Connector. Jalankan npm install di local-bridge.');process.exitCode=1;});
