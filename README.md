@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.2
+# Viewer Euy — Web Alpha 0.3
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -19,8 +19,14 @@ UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, VIEWER_EUY_ADMIN_KEY, VIEWER_E
 The two access keys must be distinct, random, and at least 32 characters. Never commit them to GitHub. Connect from the dashboard with admin key; copy the read-only overlay URL with the other key. Keep overlay URLs private. The admin key lives in memory only. Existing cloud data replaces local state on connect. Explicitly sync the initial demo.
 The API uses authenticated GET/POST and compare-and-set, returns a filtered overlay projection, and keeps the latest snapshot for 30 days after each write. This is a single-streamer demo, not multi-tenant production storage. The overlay polls every 3 seconds. No live TikTok roles/events are verified by this simulator. Cloud remains disabled if credentials are absent.
 
+## Animation 0.3
+- Procedural multi-frame pose composition from the approved base atlas (all 30 characters), not individually hand-drawn direction sheets. Four approximate views, idle pauses, eight walk/tap/gift phases, twelve dance phases, and progressive big-head zoom.
+- Keyword/emoji expressions: happy, sad, angry, surprise, love, laugh, sleepy. Does not infer the viewer's actual emotional state.
+- Non-overlapping clipped avatar cells and bounded bubble/label text. Extra avatars may be omitted if the viewport lacks capacity. The dashboard displays actual visible count and offers a 30-character crowd demo.
+- Full art quality, rear/profile sprite artwork, and visual OBS validation remain pending.
+
 ## Tests
-node --test engine.test.js
+node --test engine.test.js motion.test.js
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
