@@ -21,7 +21,7 @@ function createEngine(){
   if(e.type==="join")v.departed=false;
   v.active=true;v.lastSeen=now;v.action="idle";
   switch(e.type){
-   case "join":if(cooldown("join",86400000))xp=10;v.action="walk";break;
+   case "join":if(cooldown("join",86400000))xp=10;v.action="walk";P.meet(s,v,now);break;
    case "follow":if(!v.followReward){xp=20;v.followReward=true;}v.action="hearts";break;
    case "chat":{
     if(!message)break;
@@ -30,7 +30,7 @@ function createEngine(){
     else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];}
     else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){let n=Number(command[1])-1;if(outfits(v).includes(n))v.outfit=n;}
     else if(command[0]==="!accessory"){const max=Math.min(50,v.level);if(command[1]==="auto")v.accessory=0;else if(command[1]==="off")v.accessory=-1;else if(/^\d+$/.test(command[1]||"")){const n=Number(command[1]);if(n<=max)v.accessory=n;}else v.accessory=(v.accessory>0?v.accessory%max:0)+1;}
-    else if(["!cheer","!clap","!spin","!sit","!sleep"].includes(command[0]))v.action=command[0].slice(1);
+    else if(["!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=command[0].slice(1);
     else if(command[0]==="!wave")v.action="wave";
     else if(command[0]==="!jump")v.action="jump";
     else if(command[0]==="!hide")v.hidden=true;
