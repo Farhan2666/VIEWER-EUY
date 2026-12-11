@@ -41,3 +41,22 @@ test('external overlay starts a fresh action once and skips stale events',()=>{
  A.equal(M.reactionAge(v,{},t+3000,false),3);
  A.equal(M.reactionAge({action:'hearts',actionAt:t+8000},p,t+8500,true),0);
 });
+
+test('decoded event wrappers, explicit non-join actions and historical frames are filtered',()=>{
+ const s=E.initial(),user={id:'101',uniqueId:'viewer',followInfo:{followStatus:1}};
+ const batch={messages:[
+  {method:'WebcastChatMessage',decodedData:{user,comment:'Halo',common:{msgId:'new'}}},
+  {type:'WebcastMemberMessage',data:{user,action:2}},
+  {type:'WebcastChatMessage',data:{decodedData:{user,comment:'history',isHistory:true}}}
+ ]};
+ const events=L.normalize(batch,host,t);A.equal(events.length,1);A.equal(events[0].message,'Halo');A.equal(L.apply(E,s,events,t),1);A.equal(projection(s,t).viewers[id].bubble,'Halo');
+});
+test('duplicate replay does not revert explicit follower role or trigger pixel animation twice',()=>{
+ const s=E.initial();const follower={...u,followInfo:{followStatus:1}},unfollowed={...u,followInfo:{followStatus:0}};
+ const first={type:'WebcastChatMessage',data:{user:follower,comment:'Hi',common:{msgId:'old'}}};
+ A.equal(L.apply(E,s,L.normalize(first,host,t),t),1);
+ emit(s,'WebcastChatMessage',{comment:'Next',common:{msgId:'next'}},t+100,unfollowed);
+ const before=s.revision;
+ A.equal(L.apply(E,s,L.normalize(first,host,t+200),t+200),0);
+ A.equal(s.revision,before);A.equal(s.viewers[id].roles.includes('follower'),false);A.equal(Object.keys(projection(s,t+200).viewers).length,0);
+});
