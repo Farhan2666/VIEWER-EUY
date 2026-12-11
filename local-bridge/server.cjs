@@ -4,7 +4,7 @@ const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../a
 const {localSnapshot}=require('../live');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
-const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','app.js','README.md']);
+const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','app.js','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
