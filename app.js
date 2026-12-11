@@ -178,7 +178,7 @@
   for(const id of positions.keys())if(!ids.has(id))positions.delete(id);
   for(const v of visible){
    if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false});
-   const p=positions.get(v.id),eventAge=Math.max(0,(epoch-v.actionAt)/1000),celebrating=!!party&&(party.hostId===v.id||partyIds.includes(v.id)),age=celebrating?(epoch-party.startedAt)/1000:eventAge,reaction=celebrating||eventAge<4&&["chat","gift","dance","coins","peek","levelup","hearts","wave","jump","cheer","clap","spin","sit","sleep","panic"].includes(v.action),t=now/1000;
+   const p=positions.get(v.id),eventAge=M.reactionAge(v,p,epoch,!!remoteToken),celebrating=!!party&&(party.hostId===v.id||partyIds.includes(v.id)),age=celebrating?(epoch-party.startedAt)/1000:eventAge,reaction=celebrating||eventAge<4&&["chat","gift","dance","coins","peek","levelup","hearts","wave","jump","cheer","clap","spin","sit","sleep","panic"].includes(v.action),t=now/1000;
    const first=!p.ready;
    const neighbors=visible.filter(a=>a.id!==v.id).map(a=>positions.get(a.id)).filter(a=>a?.ready);
    if(p.wasCelebrating&&!celebrating){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
