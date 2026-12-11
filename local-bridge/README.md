@@ -19,3 +19,8 @@ Local progress is saved only for LIVE viewers identified as following the stream
 If the connector rejects the connection, verify the streamer is live, the dependency installed successfully, and upstream signing availability. Do not attempt to bypass provider limits. Reconnect manually after disconnection. The local demo can be tested without a live stream using http://127.0.0.1:17851/?overlay=1&test=1&local=1 (not real LIVE).
 
 Tests: npm test in local-bridge (mock connector only). Dependency lockfile and browser/real-live verification remain pending.
+
+## Local 0.9 Beta 3 animation upgrade (development)
+- Presentation-only action queue: consecutive chat/likes coalesce, priority reactions can interrupt lower-priority actions, and at most three recent distinct reactions wait. Snapshot polling may still coalesce events before rendering.
+- Chat and likes no longer stop walking. Blended poses, independent foot lift/stride, braking and direction hysteresis reduce abrupt movement. Built-in avatars use articulated original-palette arms, torso, legs and head; custom atlases retain their legacy rendering.
+- Original character identities, outfits, XP, follower storage, connector and overlay protocol stay unchanged. This is an articulated procedural renderer, not a hand-drawn directional sprite sheet. Actual LIVE Studio visual and performance verification remains pending.

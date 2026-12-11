@@ -59,6 +59,48 @@ function createMotion(){
   }
   return Math.max(0,(epoch-(p.reactionStart||0))/1000);
  }
+ // Presentation-only state: never changes XP, viewer identity, or connector events.
+function visualReaction(v,p,epoch){
+ const specs={chat:[1.25,1,false],hearts:[1.15,1,false],wave:[1.35,2,false],gift:[1.7,3,true],dance:[2.7,3,true],coins:[2.7,4,true],peek:[3,5,true],levelup:[2,3,true],jump:[1,3,true],cheer:[1.7,3,true],clap:[1.5,2,true],spin:[2,3,true],sit:[2.1,2,true],sleep:[2.7,2,true],panic:[1.6,3,true]};
+ const r=p.visualReaction??={stamp:-1,seen:null,current:null,queue:[]};
+ const stamp=Number(v.actionAt)||0,action=v.action,info=Object.hasOwn(specs,action)?specs[action]:null;
+ const begin=e=>({...e,start:epoch,end:epoch+e.duration*1000});
+ if(r.current&&epoch>=r.current.end)r.current=null;
+ r.queue=r.queue.filter(e=>epoch-e.stamp<=4000);
+ if(stamp!==r.stamp||action!==r.seen){
+  r.stamp=stamp;r.seen=action;
+  if(info&&stamp>0&&epoch-stamp<=5000){
+   const next={action,stamp,duration:info[0],priority:info[1],blocksWalk:info[2]};
+   if(!r.current&&r.queue.length===0)r.current=begin(next);
+   else if(r.current&&next.priority>r.current.priority)r.current=begin(next);
+   else if(next.priority>1&&r.current?.action!==action&&!r.queue.some(e=>e.action===action)){
+    r.queue.push(next);r.queue.sort((a,b)=>b.priority-a.priority||a.stamp-b.stamp);r.queue.length=Math.min(3,r.queue.length);
+   }
+  }
+ }
+ if(!r.current&&r.queue.length)r.current=begin(r.queue.shift());
+ return r.current?{action:r.current.action,age:Math.max(0,(epoch-r.current.start)/1000),blocksWalk:r.current.blocksWalk}:null;
+}
+function locomotionPose(target,walk,action){
+ if(walk){
+  target.legL=walk.legL;target.legR=walk.legR;
+  target.bob=walk.bob+target.bob*.25;target.hip=walk.hip;
+  if(action!=="wave")target.armL=walk.armL+target.armL*.65;else target.armL=walk.armL;
+  if(action!=="wave"&&action!=="chat")target.armR=walk.armR+target.armR*.65;
+ }
+ return target;
+}
+function blendPose(p,target,action,dt,walking=false){
+ const out=p.renderedPose??={};
+ const channels=["legL","legR","armL","armR","bob","hip","head","headScale","strideL","strideR","air","sittingBlend"];
+ const stride=walking||action==="walk";
+ const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:["jump","cheer","levelup","dance","coins"].includes(action)?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
+ const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))*(p.renderAction===action?27:15));
+ for(const channel of channels){const fallback=channel==="headScale"?1:0;const value=Number.isFinite(desired[channel])?desired[channel]:fallback;out[channel]=Number.isFinite(out[channel])?out[channel]+(value-out[channel])*blend:value;}
+ p.renderAction=action;out.frame=target.frame;out.turn=target.turn;out.blink=!!target.blink;out.talk=!!target.talk;
+ out.gesture=!!target.gesture||Math.abs(out.armL)>.2||Math.abs(out.armR)>.2;out.sitting=out.sittingBlend>.5;
+ return out;
+}
  function spaceValue(value){return clamp(Number.isFinite(Number(value))&&value!=null?Number(value):55,0,100)}
  function crowdArea(w,h,scale,count=1,spacing=55){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35;
@@ -126,14 +168,14 @@ function createMotion(){
   let dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
   if(d<2){p.walking=false;if(!Number.isFinite(p.until))p.until=now+1+random()*3;return p;}
   p.crowdedSince=null;p.crowdCheckAt=now;
-  const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5));
+  const speed=Math.min(48,Math.sqrt(2*78*Math.max(0,d-1)))*Math.max(.7,Math.min(scale,1.5));
   p.walkSpeed=(p.walking?p.walkSpeed??speed:0);p.walkSpeed+=(speed-p.walkSpeed)*Math.min(1,dt*9);
   const step=Math.min(d,dt*p.walkSpeed);
-  p.x+=dx/d*step;p.y+=dy/d*step;p.gait=(p.gait||0)+step/Math.max(8,22*scale);p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
+  p.x+=dx/d*step;p.y+=dy/d*step;p.gait=(p.gait||0)+step/Math.max(8,26*scale);p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
  }
  function idleSocial(random=Math.random){
   let pair=null,nextAt=0;
-  const idle=item=>item&&!item.fixed&&!item.p.walking;
+  const idle=item=>item&&!item.fixed&&!item.socialBusy&&!item.p.walking;
   return function scene(items,now,scale,party){
    if(pair){
     const first=items.find(item=>item.p===pair.first),second=items.find(item=>item.p===pair.second);
@@ -197,8 +239,8 @@ function createMotion(){
  else{const step=(dy<0?-1:1)*oy*strength;if(!a.fixed)a.y=clamp(a.y-step,top,bottom);if(!b.fixed)b.y=clamp(b.y+step,top,bottom);}
  }return items;
  }
- function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {separate,moods,mood,pose,reactionAge,frames,layout,direction,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*(["left","right"].includes(old)?0.95:1.38))return dx<0?"left":"right";return dy<0?"back":"front";}
+ return {separate,moods,mood,pose,reactionAge,visualReaction,locomotionPose,blendPose,frames,layout,direction,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;

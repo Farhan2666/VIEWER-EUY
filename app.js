@@ -110,7 +110,34 @@
   const source=tile.getContext("2d").getImageData(0,0,24,44),out=F.pixels(source.data,id,mood,view,blink,talk);
   const frame=document.createElement("canvas");frame.width=24;frame.height=44;frame.getContext("2d").putImageData(new ImageData(out,24,44),0,0);variants.set(key,frame);return frame;
  }
+ // Articulated rendering from the original palette. Custom atlases retain the legacy renderer.
  function drawParts(tile,p,dir,headOnly,bodyOnly,outfit,acc=0,cx=12){
+  if(state.atlas||headOnly||bodyOnly)return drawLegacyParts(tile,p,dir,headOnly,bodyOnly,outfit,acc,cx);
+  const split=26,legY=36,mid=Math.max(8,Math.min(16,cx)),left=Math.max(3,mid-5),right=Math.min(21,mid+5);
+  const hip=(p.hip||0)*.55,bob=-(p.bob||0),air=-(p.air||0),sit=p.sittingBlend||0;
+  const side=dir==="left"||dir==="right",stride=side?1:.35;
+  const part=(x,y,w,h,dx,dy)=>{if(w>0&&h>0)ctx.drawImage(tile,x,y,w,h,dx,dy,w,h);};
+  ctx.save();if(dir==="left")ctx.scale(-1,1);
+  // Each foot has its own planted position and lift; the body bobs independently.
+  const footL=Math.max(0,-(p.legL||0)*.62)+2*sit,footR=Math.max(0,-(p.legR||0)*.62)+2*sit;
+  part(0,legY-3,mid,44-legY+3,-12+hip+(p.strideL||0)*stride,-11+air-footL);
+  part(mid,legY-3,24-mid,44-legY+3,-12+mid+hip+(p.strideR||0)*stride,-11+air-footR);
+  // Keep the central torso solid and overlap the shoulders and hips to avoid seams.
+  part(0,split-1,24,4,-12+hip,split-45+bob);
+  part(left,split+2,right-left,legY-split,left-12+hip,split-42+bob);
+  for(const [x,width,sideSign,arm,pivot] of [[0,left,-1,p.armL,left-1],[right,24-right,1,p.armR,right+1]]){
+   const y=split+2,angle=Math.max(-1.35,Math.min(1.35,sideSign*(arm||0)*.19));
+   ctx.save();ctx.translate(hip+pivot-12,bob+y-44);ctx.rotate(angle);
+   part(x,y,width,legY-y+1,x-pivot,0);ctx.restore();
+  }
+  // Head is articulated separately while sharing the neck pivot; only peek changes scale.
+  const z=Math.max(1,Math.min(1.65,p.headScale||1));
+  ctx.save();ctx.translate(hip+(p.head||0)*.22,bob+split-44);ctx.rotate(Math.max(-.065,Math.min(.065,(p.head||0)*.035)));ctx.scale(z,z);
+  part(0,0,24,split+2,-12,-split);ctx.restore();
+  if(acc){ctx.save();ctx.translate(hip,bob);W.accessory(ctx,acc,cx-12,-44,dir==="back");ctx.restore();}
+  ctx.restore();
+ }
+ function drawLegacyParts(tile,p,dir,headOnly,bodyOnly,outfit,acc=0,cx=12){
   // All directions retain the same head footprint. Torso/head share the same pivot.
   const split=26,legY=36,bodyTop=-44+split,upperX=p.hip*.55,upperY=-p.bob;
   const part=(x,y,w,h,dx,dy)=>ctx.drawImage(tile,x,y,w,h,dx,dy,w,h);
@@ -251,20 +278,21 @@
   const particles=party?.tier==="big"&&(partyConfig.balloonsEnabled||partyConfig.confettiEnabled)?P.particles(partyAge,w,h,party.startedAt):null;
   if(party)partyBackdrop(party,w,h,scale,partyAge,partyConfig,particles);
   for(const v of visible){
-   const p=positions.get(v.id),eventAge=M.reactionAge(v,p,epoch,!!remoteToken),celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=celebrating?partyAge:eventAge,reaction=celebrating||eventAge<4&&reactionActions.has(v.action);
+   const p=positions.get(v.id),visual=M.visualReaction(v,p,epoch),eventAge=visual?.age||0,celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=celebrating?partyAge:eventAge,reaction=celebrating||!!visual,blocksWalk=celebrating||!!visual?.blocksWalk;
    const first=!p.ready;
    if(p.wasCelebrating&&!celebrating){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
    p.wasCelebrating=celebrating;
-   M.advance(p,dt,t,w,h,scale,reaction||t<(p.socialUntil||0),Math.random,celebrating?null:crowd);
+   M.advance(p,dt,t,w,h,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);
    if(first&&state.settings.familiarityEnabled&&!celebrating){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
-   if(!celebrating&&reaction&&v.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
+   if(!celebrating&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
    if(celebrating)P.move(p,P.target(party,v.id,partyIds,w,h,scale,age),dt,t);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
-   const action=celebration||(reaction?v.action:p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle");
-   const pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=pose.turn||(reaction?"front":p.dir);
+   const action=celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
+   const pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=pose.turn||(blocksWalk?"front":p.dir);
+   if(visual&&!blocksWalk&&p.walking)M.locomotionPose(pose,M.pose("walk",p.gait||0,0,p.walkPose??={}),action);
    pose.talk=action==="chat"&&Math.floor(pose.frame/6)%2===0;pose.gesture=reaction||action==="walk";pose.sitting=action==="sit"||action==="sleep";
    let mood="neutral";if(state.settings.expressions!==false){if(celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
-   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,fixed:reaction});
+   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,fixed:blocksWalk,socialBusy:reaction});
   }
   const scene=ambientSocial(draw,t,scale,party);
   if(scene){
@@ -282,7 +310,7 @@
   if(!party&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id);p.x=a.x;p.y=a.y;}}
   draw.sort((a,b)=>a.y-b.y);
   for(const a of draw){
-   const {v,x,y,pose,dir,action,mood,age}=a;
+   const {v,x,y,dir,action,mood,age}=a,pose=M.blendPose(a.p,a.pose,action,dt,a.p.walking&&!a.fixed);
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(scale,scale);sprite(v,false,false,pose,dir,mood);ctx.restore();
    effects(action,x,y,age,scale);
    let ly=y+8;if(state.settings.showNickname&&v.name){text(fitLabel(v.name,105,10),x,ly,10);ly+=11;}
