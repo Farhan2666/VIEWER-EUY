@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.6
+# Viewer Euy — Web Alpha 0.7
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -41,8 +41,15 @@ The API uses authenticated GET/POST and compare-and-set, returns a filtered over
 - Independent male/female outfit gallery, 12-viewer level simulator, viewer search, and hide-all-demo control. Cloud projection carries accessory selection.
 - TTS remains disabled. No actual TikTok LIVE/OBS integration validation or complete hand-drawn directional art yet.
 
+## Gift Party and sprite integrity 0.7
+- Stronger opaque head/torso core repair for built-in artwork. Contiguous upper sprite rendering removes most head/torso slicing seams. Exterior overlay remains transparent. Custom atlas uses conservative hole repair. This is procedural repair, not a complete replacement of all source art.
+- Eligible visible avatars gather around a gift sender and celebrate together; small/medium/big default thresholds are 1/100/1000 coins. Duration defaults to 4.5/7/10 seconds; repeated gifts from the same host can extend the event up to 18 seconds. A new host replaces the active celebration. Leave cancels the host's party and removes departed participants. No fake viewer activity or additional XP for gift combos.
+- Adjustable minimum party/big-party coins, participant count, confetti, balloons, spotlight, combo display, soft disco lighting and level titles. Party can be stopped manually. Big gift test is simulated. All particles are generated deterministically, bounded to 90 confetti and 9 balloons; chat bubbles render last.
+- New commands: !cheer, !clap, !spin, !sit, !sleep, !panic. Idle rest poses and dual-arm gestures. Optional familiarity based on co-attendance on distinct days (not proof of real friendship); disabled by default, bounded per viewer, deleted when switched off.
+- Cloud read-only projection includes filtered active party and appearance settings. Live TikTok ingestion, actual Redis setup and visual OBS/browser verification are still pending. TTS remains disabled.
+
 ## Tests
-node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js
+node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
