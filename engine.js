@@ -49,7 +49,7 @@ function createEngine(){
   }
   let prev=v.level;v.xp+=Math.max(0,xp);v.level=level(v.xp);
   if(Math.floor(v.level/10)>Math.floor(prev/10)&&prev<50){v.outfit=outfits(v).filter(x=>x<60).at(-1);v.action="levelup";}
-  else if(v.level>prev&&v.level<=50){v.action="levelup";}
+  else if(v.level>prev&&v.level<=50&&v.action==="idle"){v.action="levelup";}
   if(v.level>prev&&v.level<=50)v.accessory=0;
   if(["gift","dance","coins","peek","levelup","wave","jump"].includes(v.action)){v.mood="happy";v.moodAt=now;}else if(v.action==="hearts"){v.mood="love";v.moodAt=now;}
   v.actionAt=now;s.revision++;return {viewer:v,speech};
