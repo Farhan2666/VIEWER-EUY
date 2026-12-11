@@ -20,6 +20,7 @@
  function liveStatus(info){
   const descriptions={connecting:"Menghubungkan…","socket-open":"Socket terbuka; menunggu event LIVE asli.",receiving:"Event LIVE diterima",retry:"Koneksi terputus/offline; mencoba lagi",closed:"Koneksi dihentikan",stopped:"Terputus","socket-error":"Gangguan jaringan",error:"Gagal membuka koneksi"};
   liveStatusText=(descriptions[info.status]||info.status)+(info.code?" • kode "+info.code:"")+" • "+liveAccepted+" event diterapkan";
+  if(info.status==="closed"&&info.code===4005){for(const v of Object.values(state.viewers))if(v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;publish();}
   if(!overlay)$("liveStatus").textContent=liveStatusText;
   else if(directHost){const el=$("liveOverlayStatus");el.textContent=liveStatusText;el.hidden=info.status==="receiving";}
  }
@@ -30,10 +31,10 @@
   liveHost=L.creator(host);liveAccepted=0;
   // Keep historical progress, but never display simulated viewers during a live session.
   for(const v of Object.values(state.viewers))if(v.id.startsWith("demo:")||!v.id.startsWith("live:"+liveHost+":"))v.active=false;
-  state.party=null;
+  state.party=null;publish();
   try{liveConnection=L.connect({host:liveHost,jwt,onStatus:liveStatus,onEvents:events=>{const n=L.apply(E,state,events);liveAccepted+=n;if(n&&liveFlush==null)liveFlush=setTimeout(flushLive,180);}});}catch{liveStatus({status:"error"});}
  }
- function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}if(liveFlush!=null)flushLive();}
+ function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}for(const v of Object.values(state.viewers))if(liveHost&&v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;flushLive();liveHost="";}
  function cloudStatus(s){if(!overlay)$("cloudStatus").textContent=s;}
  async function requestCloud(token,method="GET",data){const r=await fetch("/api/room",{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(6500)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
  function queueCloud(){if(!cloud.key)return;cloud.pending=true;clearTimeout(cloud.timer);cloud.timer=setTimeout(flushCloud,350);}
