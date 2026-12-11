@@ -1,7 +1,7 @@
 'use strict';
 function createEngine(){
  const roles=["all","follower","friend","moderator","subscriber","trusted"];
- const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000};
+ const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:12,maxRows:3,expressions:true};
  const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
@@ -35,7 +35,7 @@ function createEngine(){
       const spoken=message;
       if(allowed(s,v,"bubble")&&!v.hidden){v.bubble=spoken;v.bubbleAt=now;}
 
-      v.action="chat";
+      v.action="chat";v.moodAt=now;
     }break;}
    case "like":{let n=Math.max(0,Math.min(10000,Math.floor(Number(e.count)||1)));v.likes=Math.min(400,v.likes+n);let units=Math.floor(v.likes/20);if(units>0&&cooldown("like",10000)){xp=Math.min(5,units);v.likes-=xp*20;}v.action="hearts";break;}
    case "gift":{let coins=Math.max(0,Math.min(100000,Math.floor(Number(e.coins)||0)));let day=new Date(now).toISOString().slice(0,10);if(v.giftDay!==day){v.giftDay=day;v.giftXP=0;}xp=coins>0?Math.max(0,Math.min(50-v.giftXP,Math.max(1,Math.floor(Math.sqrt(coins))))):0;v.giftXP+=xp;v.action=["gift","dance","coins","peek"].includes(e.reaction)?e.reaction:coins>=1000?"peek":coins>=100?"coins":coins>=20?"dance":"gift";if(coins>=(s.settings.giftRewardCoins??100)&&!v.giftOutfits.includes(60))v.giftOutfits.push(60);break;}
@@ -44,6 +44,7 @@ function createEngine(){
   }
   let prev=v.level;v.xp+=Math.max(0,xp);v.level=level(v.xp);
   if(Math.floor(v.level/10)>Math.floor(prev/10)){v.outfit=outfits(v).filter(x=>x<60).at(-1);v.action="levelup";}
+  if(["gift","dance","coins","peek","levelup"].includes(v.action)){v.mood="happy";v.moodAt=now;}else if(v.action==="hearts"){v.mood="love";v.moodAt=now;}
   v.actionAt=now;s.revision++;return {viewer:v,speech};
  }
  return {roles,initial,clean,level,allowed,outfits,apply};
