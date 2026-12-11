@@ -1,20 +1,39 @@
 'use strict';
 (function start(){
- const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,$=id=>document.getElementById(id), key="viewer-euy:demo:v2";
+ const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=new URLSearchParams(location.search).get("overlay")==="1";
- const remoteToken=overlay?new URLSearchParams(location.hash.slice(1)).get("key")||"":"";
+ const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||"":"";
+ const overlayTest=overlay&&new URLSearchParams(location.search).get("test")==="1"&&!directHost&&!remoteToken;
+ if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
- state=remoteToken?E.initial():load();state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
- const channel=!remoteToken&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:"",version:0,busy:false,pending:false,timer:null};
+ state=remoteToken||overlayTest?E.initial():load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
+ const channel=!remoteToken&&!directHost&&!overlayTest&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:"",version:0,busy:false,pending:false,timer:null};
  const canvas=overlay?$("world"):$("preview");let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
- const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now();
+ const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0;
  if(overlay)document.body.classList.add("overlay");
  function syncAtlas(){const src=state.atlas||VIEWER_ATLAS;if(src===atlasSource)return;atlasSource=src;atlasReady=false;atlas=new Image();atlas.onload=()=>{atlasReady=(atlas.naturalWidth===360&&atlas.naturalHeight===88)||(atlas.naturalWidth===180&&atlas.naturalHeight===44);tiles.clear();galleryDirty=true;};atlas.onerror=()=>{atlasReady=false};atlas.src=src;}
  function status(s){if(!overlay)$("status").textContent=s;}
  function publish(speech="",viewer=null){state.revision=(state.revision||0)+1;let ok=true;try{localStorage.setItem(key,JSON.stringify(state))}catch{ok=false;status("Penyimpanan gagal; perubahan hanya di memori.");}channel?.postMessage({state,speech,viewer,nonce:crypto.randomUUID()});syncAtlas();if(!overlay){renderTable();queueCloud();}return ok;}
  function receive(data){if(data.state&&data.state.revision>=(state.revision||0)){state=data.state;syncAtlas();if(!overlay){renderTable();renderSettings();}}state.settings.ttsEnabled=false;}
- channel?.addEventListener("message",e=>receive(e.data));window.addEventListener("storage",e=>{if(e.key===key&&!remoteToken){state=load();syncAtlas();if(!overlay){renderTable();renderSettings();}}});
+ channel?.addEventListener("message",e=>receive(e.data));window.addEventListener("storage",e=>{if(e.key===key&&!remoteToken&&!directHost&&!overlayTest){state=load();syncAtlas();if(!overlay){renderTable();renderSettings();}}});
 
+ function liveStatus(info){
+  const descriptions={connecting:"Menghubungkan…","socket-open":"Socket terbuka; menunggu event LIVE asli.",receiving:"Event LIVE diterima",retry:"Koneksi terputus/offline; mencoba lagi",closed:"Koneksi dihentikan",stopped:"Terputus","socket-error":"Gangguan jaringan",error:"Gagal membuka koneksi"};
+  liveStatusText=(descriptions[info.status]||info.status)+(info.code?" • kode "+info.code:"")+" • "+liveAccepted+" event diterapkan";
+  if(!overlay)$("liveStatus").textContent=liveStatusText;
+  else if(directHost){const el=$("liveOverlayStatus");el.textContent=liveStatusText;el.hidden=info.status==="receiving";}
+ }
+ function flushLive(){if(liveFlush!=null){clearTimeout(liveFlush);liveFlush=null;}publish();}
+ function startLive(host,jwt){
+  if(!L.validCreator(host)||jwt.length<20||jwt.length>4096){if(!overlay)$("liveStatus").textContent="Masukkan username dan JWT yang valid.";return;}
+  if(liveConnection)liveConnection.stop();
+  liveHost=L.creator(host);liveAccepted=0;
+  // Keep historical progress, but never display simulated viewers during a live session.
+  for(const v of Object.values(state.viewers))if(v.id.startsWith("demo:")||!v.id.startsWith("live:"+liveHost+":"))v.active=false;
+  state.party=null;
+  try{liveConnection=L.connect({host:liveHost,jwt,onStatus:liveStatus,onEvents:events=>{const n=L.apply(E,state,events);liveAccepted+=n;if(n&&liveFlush==null)liveFlush=setTimeout(flushLive,180);}});}catch{liveStatus({status:"error"});}
+ }
+ function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}if(liveFlush!=null)flushLive();}
  function cloudStatus(s){if(!overlay)$("cloudStatus").textContent=s;}
  async function requestCloud(token,method="GET",data){const r=await fetch("/api/room",{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(6500)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
  function queueCloud(){if(!cloud.key)return;cloud.pending=true;clearTimeout(cloud.timer);cloud.timer=setTimeout(flushCloud,350);}
@@ -146,6 +165,7 @@
   ctx.fillStyle="#30263b";ctx.beginPath();ctx.roundRect((w-width)/2,5,width,23,8);ctx.fill();ctx.fillStyle="#ffdc85";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,w/2,16);ctx.restore();
  }
  function frame(now){
+ if(overlayTest&&(!testAt||now-testAt>14000)){testAt=now||1;const epoch=Date.now();for(let i=0;i<8;i++){const id="test:"+i;E.apply(state,{id,username:"test_"+(i+1),type:"join",roles:["follower"]},epoch);}E.apply(state,{id:"test:0",type:"gift",coins:1000},epoch);E.apply(state,{id:"test:1",type:"chat",message:"Overlay test ✓"},epoch);}
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2),dt=Math.min(.05,Math.max(0,(now-last)/1000));
  if(w>50&&h>85){
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
@@ -185,6 +205,10 @@
  function renderSettings(){if(overlay)return;const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
  function event(type,extra={}){let username=E.clean($("user").value,40).replace(/^@/,"");if(!username){status("Masukkan username.");return}let role=$("role").value;let r=E.apply(state,{type,id:"demo:"+username.toLowerCase(),username,roles:role?[role]:[],message:$("msg").value,...extra});if(r.ignored){status("Viewer sudah keluar. Tekan Masuk untuk kembali.");return;}let ok=publish(r.speech,r.viewer);if(ok)status("Event simulasi: "+type);}
  if(!overlay){
+  $("liveConnect").onclick=()=>{const host=L.creator($("liveHost").value),jwt=$("liveJWT").value.trim();startLive(host,jwt);$("liveJWT").value="";};
+  $("liveDisconnect").onclick=stopLive;
+  $("liveCopy").onclick=async()=>{const host=L.creator($("liveHost").value),jwt=$("liveJWT").value.trim();if(!L.validCreator(host)||jwt.length<20||jwt.length>4096){$("liveStatus").textContent="Masukkan username dan JWT terbatas sebelum membuat link.";return;}const u=new URL("?overlay=1",location.href);u.hash=new URLSearchParams({live:host,jwt,settings:JSON.stringify(L.settings(state.settings))}).toString();try{await navigator.clipboard.writeText(u.href);$("liveStatus").textContent="Link pribadi disalin. Jangan bagikan; masukkan langsung ke LIVE Studio."; $("liveJWT").value="";}catch{$("liveStatus").textContent="Clipboard gagal. Gunakan browser yang mendukung clipboard."; }};
+  $("studioTest").onclick=async()=>{const u=new URL("?overlay=1&test=1",location.href);try{await navigator.clipboard.writeText(u.href);$("liveStatus").textContent="Link uji Studio disalin (simulator, tanpa token).";}catch{$("liveStatus").textContent=u.href;}};
   $("cloudConnect").onclick=connectCloud;$("cloudPush").onclick=()=>{if(!cloud.key){cloudStatus("Hubungkan cloud dulu.");return;}queueCloud()};$("cloudDisconnect").onclick=()=>{cloud.key="";clearTimeout(cloud.timer);cloud.pending=false;cloudStatus("Cloud terputus.")};$("cloudCopy").onclick=async()=>{let token=$("overlayKey").value.trim();if(token.length<32){cloudStatus("Masukkan overlay key minimal 32 karakter.");return;}const u=new URL("?overlay=1",location.href);u.hash=new URLSearchParams({key:token}).toString();try{await navigator.clipboard.writeText(u.href);cloudStatus("Link overlay cloud disalin. Jangan bagikan ke publik.");}catch{cloudStatus("Clipboard gagal; gunakan browser yang mendukung clipboard.");}};
   const labels=document.createElement("div");labels.innerHTML='<label><input id="nickname" type="checkbox"> Tampilkan julukan avatar (opsional)</label><label><input id="username" type="checkbox"> Tampilkan username TikTok</label>'; $("permissions").after(labels);
   for(let [label,type,extra] of [["Masuk","join",{}],["Komentar","chat",{}],["Senang 😊","chat",{message:"Aku senang 😊"}],["Love ❤️","chat",{message:"Love ❤️"}],["Kaget 😱","chat",{message:"Kaget 😱"}],["Ngantuk 😴","chat",{message:"Ngantuk 😴"}],["Sedih 😢","chat",{message:"Aku sedih 😢"}],["Tertawa 😂","chat",{message:"Wkwk 😂"}],["Marah 😡","chat",{message:"Kesal 😡"}],["Tap ×20","like",{count:20}],["Gift kecil","gift",{coins:1}],["Dance","gift",{coins:30}],["Lambaikan tangan","chat",{message:"!wave"}],["Lompat","chat",{message:"!jump"}],["Sorak","chat",{message:"!cheer"}],["Tepuk tangan","chat",{message:"!clap"}],["Putar","chat",{message:"!spin"}],["Duduk","chat",{message:"!sit"}],["Tidur","chat",{message:"!sleep"}],["Panik lucu","chat",{message:"!panic"}],["Hujan koin","gift",{coins:100}],["Kepala besar","gift",{coins:1000}],["Follow","follow",{}],["Keluar","leave",{}]]){let b=document.createElement("button");b.textContent=label;b.onclick=()=>event(type,extra);$("events").append(b)}
@@ -203,5 +227,5 @@
   $("atlas").onchange=()=>{const file=$("atlas").files[0];if(!file||file.type!=="image/png"||file.size>1000000){status("Pilih atlas PNG maksimal 1 MB");return}let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{if(im.width!==360||im.height!==88){status("Atlas harus 360 × 88");return}state.atlas=reader.result;if(publish())status("Atlas 30 karakter dimuat")};im.onerror=()=>status("PNG tidak valid");im.src=reader.result};reader.readAsDataURL(file)};
   renderSettings();renderTable();
  }
- syncAtlas();if(remoteToken)pollOverlay();requestAnimationFrame(frame);
+ syncAtlas();if(remoteToken)pollOverlay();if(directHost){$("liveOverlayStatus").hidden=false;startLive(directHost,directJWT);}requestAnimationFrame(frame);
 })();
