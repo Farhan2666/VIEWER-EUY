@@ -440,7 +440,7 @@
   }
   if(party)partyFront(party,w,partyConfig,particles);
   const stats=drawBubbles(draw,w,h,epoch);
-  if(announcement){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}else if(musicFrame?.playing&&musicFrame.title){text(fitLabel("Now playing: "+musicFrame.title+(musicFrame.by?" • @"+musicFrame.by.replace(/^@/,""):""),Math.max(60,w-30),12),w/2,18,12,"#d5c9f0");}
+  if(announcement){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu"+(party?" · Pesta "+party.tier:"");if($("capacity").textContent!==label)$("capacity").textContent=label;}
   paintCount++;if(cfg.renderQuality==="auto")budget=V.frameBudget(budget,performance.now()-started,gap,now);
  }if(!overlay&&galleryDirty)renderGallery();last=now;requestAnimationFrame(frame);}

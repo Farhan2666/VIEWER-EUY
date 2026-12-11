@@ -69,7 +69,13 @@ function createMusic({file,now=Date.now,fetcher=fetch}={}){
  }
  function ingestBeat(b){const t=now();beat={at:t,energy:clamp(b.energy,0,1),bass:clamp(b.bass,0,1),period:clamp(b.period,300,1000),lastBeatAt:t-clamp(b.beatAge,0,10000),confidence:clamp(b.confidence,0,1)};}
  function frame(){const fresh=connected(),playing=settings.enabled&&fresh&&client.playing&&!client.ad;const b=playing&&beat&&now()-beat.at<1100?beat:null;return {playing,connected:fresh,settings:{autoClub:settings.autoClub,dance:settings.dance,lights:settings.lights},title:playing?client.title||current?.title||'YouTube':'',by:current?.by||'',beat:b,capture:fresh&&client.capture===true};}
+ function playlist(){
+  const online=connected(),enabled=settings.enabled,matching=!!(current&&online&&client.videoId===current.id);
+  const state=!enabled?'disabled':!online?'offline':!current?'idle':mode==='pause'?'paused':client.ad?'ad':matching&&client.playing?'playing':'loading';
+  const visible=t=>({title:clean(t.title),by:clean(t.by,40)});
+  return {enabled,state,current:enabled&&current?visible(current):null,queue:enabled?queue.slice(0,5).map(visible):[],total:enabled?queue.length:0};
+ }
  function status(){pruneSearch();return {revision:rev,settings,queue:queue.map(track),current:current&&track(current),mode,connected:connected(),capture:connected()&&client.capture,error:storageError||client?.error||'',message:lastMessage,hasKey:!!key,searchReady:connected()&&client.searchReady===true,pending:pending+searchJobs.length};}
- return {configure,pair,authorized,request,ingest,control,sync,ingestBeat,frame,status};
+ return {configure,pair,authorized,request,ingest,control,sync,ingestBeat,frame,playlist,status};
 }
 module.exports={createMusic,videoId,config};

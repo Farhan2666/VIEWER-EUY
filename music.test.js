@@ -30,3 +30,13 @@ test('title search times out and clear cancels outstanding work',async()=>{
  let n=10000;const m=createMusic({now:()=>n});m.configure({enabled:true});m.sync({player:{},searchReady:true});A.equal(await m.request('Song'),true);const j=m.sync({player:{},searchReady:true}).search;n+=21000;A.equal(m.sync({player:{},searchReady:true}).search,null);A.equal(m.status().pending,0);
  await m.request('Other');const j2=m.sync({player:{},searchReady:true}).search;m.control('clear');m.sync({player:{},searchReady:true,searchResult:{id:j2.id,videoId:a,title:'Other'}});A.equal(m.status().current,null);A.equal(m.status().queue.length,0);
 });
+
+test('separate playlist projection reflects real player state, limits queue and exposes no secrets',async()=>{
+ let t=10000;const m=createMusic({now:()=>t});A.deepEqual(m.playlist(),{enabled:false,state:'disabled',current:null,queue:[],total:0});
+ m.configure({enabled:true,apiKey:'x'.repeat(32)});const secret=m.pair();A.equal(m.playlist().state,'offline');m.sync({player:{},searchReady:true});A.equal(m.playlist().state,'idle');
+ await m.request(url(a),'alice');let cmd=m.sync({player:{videoId:b,playing:true}});A.equal(m.playlist().state,'loading');A.equal(cmd.videoId,a);
+ m.sync({applied:cmd.seq,player:{videoId:a,playing:true,title:'Track A'}});A.equal(m.playlist().state,'playing');A.deepEqual(m.playlist().current,{title:'Track A',by:'alice'});
+ for(let i=0;i<7;i++)await m.request(url('abcdefghij'+i),'viewer');
+ const p=m.playlist();A.equal(p.queue.length,5);A.equal(p.total,7);A.deepEqual(Object.keys(p).sort(),['current','enabled','queue','state','total']);A.ok(!JSON.stringify(p).includes(secret));A.ok(!JSON.stringify(p).includes('x'.repeat(32)));
+ m.sync({player:{videoId:a,playing:true,ad:true}});A.equal(m.playlist().state,'ad');m.control('pause');A.equal(m.playlist().state,'paused');t+=4000;A.equal(m.playlist().state,'offline');m.configure({enabled:false});A.equal(m.playlist().current,null);A.equal(m.playlist().queue.length,0);
+});

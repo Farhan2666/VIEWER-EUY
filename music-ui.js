@@ -20,6 +20,12 @@ const ViewerMusicUI=(()=>{
    const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance']])$(id).checked=s.settings[key];$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
    const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,lights:Number($('musicLights').value),scope:$('musicScope').value});
    for(const id of ['musicEnabled','musicAutoClub','musicDance','musicLights','musicScope'])$(id).onchange=update;
+   const playlistUrl=(demo=false)=>{const u=new URL('/playlist.html',location.origin);u.searchParams.set('rows',$('playlistRows').value);if(demo)u.searchParams.set('demo','1');return u.href;};
+   const updatePlaylistLink=()=>{$('playlistUrl').value=playlistUrl();};
+   $('playlistRows').onchange=updatePlaylistLink;updatePlaylistLink();
+   $('playlistCopy').onclick=async()=>{try{await navigator.clipboard.writeText(playlistUrl());message('Link playlist disalin. Tambahkan sebagai sumber terpisah.');}catch{$('playlistUrl').focus();$('playlistUrl').select();message('Salin link playlist yang dipilih dengan Ctrl+C.');}};
+   $('playlistOpen').onclick=()=>window.open(playlistUrl(),'_blank','noopener');
+   $('playlistPreview').onclick=()=>window.open(playlistUrl(true),'_blank','noopener');
    $('musicSaveKey').onclick=async()=>{await action('config',{apiKey:$('musicKey').value.trim()});$('musicKey').value='';};
    $('musicPair').onclick=async()=>{const s=await action('pair',{});if(s){$('musicPairCode').value=s.port+':'+s.token;try{await navigator.clipboard.writeText($('musicPairCode').value);}catch{}message('Masukkan kode ini pada ekstensi di tab YouTube khusus.');}};
    $('musicAdd').onclick=async()=>{const q=$('musicQuery').value.trim();if(q){const s=await action('request',{query:q});if(s?.ok)$('musicQuery').value='';}};

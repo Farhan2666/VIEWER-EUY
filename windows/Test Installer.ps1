@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.11') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.12') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -82,6 +82,13 @@ try {
     if ($page.Content -notmatch 'musicTools' -or $page.Content -notmatch 'value="rooftop"') { throw 'Music dashboard missing.' }
     if (!(Test-Path -LiteralPath (Join-Path $root 'app\brave-extension\manifest.json'))) { throw 'Music extension missing.' }
     if ((Invoke-RestMethod "$url/local/music/status" -TimeoutSec 5).settings.enabled) { throw 'Music must be disabled by default.' }
+    if ($page.Content -notmatch 'playlistCopy' -or $page.Content -notmatch 'playlistPreview') { throw 'Playlist dashboard controls missing.' }
+    $playlistPage = Invoke-WebRequest "$url/playlist.html?rows=3" -UseBasicParsing
+    if ($playlistPage.Content -notmatch 'playlist-overlay.js' -or $playlistPage.Content -match 'id="world"') { throw 'Standalone playlist page missing.' }
+    $playlistData = Invoke-RestMethod "$url/local/music/playlist" -TimeoutSec 5
+    if ($playlistData.enabled -or $playlistData.state -ne 'disabled' -or $playlistData.total -ne 0) { throw 'Disabled playlist projection invalid.' }
+    & $node --check (Join-Path $root 'app\playlist-overlay.js')
+    if ($LASTEXITCODE) { throw 'Playlist script syntax invalid.' }
     $deny = $false
     try { Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'='http://example.invalid'} | Out-Null }
     catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $deny=$true } }

@@ -4,7 +4,7 @@ const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../a
 const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs'),{createMusic}=require('./music.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
-const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md']);
+const staticFiles=new Set(['index.html','playlist.html','playlist-overlay.js','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
@@ -23,7 +23,7 @@ async function main(){
    if(shuttingDown)return json(503,{error:'Server sedang dihentikan'});
    if(u.pathname.startsWith('/local/music/')){
     const op=u.pathname.slice('/local/music/'.length);
-    if(req.method==='GET'){if(op==='status')return json(200,music.status());if(op==='frame')return json(200,music.frame());return json(404,{error:'Tidak ditemukan'});}
+    if(req.method==='GET'){if(op==='status')return json(200,music.status());if(op==='frame')return json(200,music.frame());if(op==='playlist')return json(200,music.playlist());return json(404,{error:'Tidak ditemukan'});}
     if(op==='client'||op==='beat'){if(!musicClient)return json(403,{error:'Pairing musik tidak valid'});const data=await read(req);if(op==='client')return json(200,music.sync(data));music.ingestBeat(data);return json(200,{ok:true});}
     const data=await read(req);
     if(op==='pair')return json(200,{token:music.pair(),port});

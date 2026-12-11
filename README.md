@@ -1,28 +1,32 @@
-# Viewer Euy — 0.9.0 Beta 11
+# Viewer Euy — 0.9.0 Beta 12
 
 Interactive pixel-avatar livestream overlay for TikTok LIVE, with a local Windows application and an experimental hosted web version.
 
-## Beta 11 — simpler song requests (development)
+## Beta 12 — independent playlist overlay
+
+On the local dashboard, open Music & Rooftop Club, enable music, choose the number of upcoming tracks (0, 1, 3, or 5), and click **Salin link playlist**. Add that URL as a separate Link source in TikTok LIVE Studio or Browser Source in OBS. The default local URL is `http://127.0.0.1:17851/playlist.html?rows=3`; use the copied URL if your port differs. Start with a 420 × 320 px source for three tracks; use a taller source for five. The overlay is read-only, transparent outside its compact dark panel, and has no avatar canvas or audio output. It updates from the same local music queue approximately once per second, displays the requester and actual player state, and hides when music is disabled or the server is unavailable. **Preview contoh** opens explicitly labeled sample data without changing the live queue. The old Now playing text is removed from the avatar overlay; beat-driven poses, club lighting and host messages remain. Browser/Studio appearance still requires manual validation.
+
+## Beta 11 — simpler song requests
 
 Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no link or API key required. Brave opens a temporary inactive YouTube search tab and queues the first eligible video, without interrupting the current track. Host can use `!skip`. Search may fail if YouTube changes its page or requires consent; try a more specific title or enter a link manually. Beta 11 real-browser validation is still required.
 
 ## Previous verified release (Windows desktop)
 
-- **Version:** 0.9.0 Beta 10 (experimental prerelease, December 11, 2026).
-- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.10/Viewer-Euy-Windows-x64-beta10.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.10) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
+- **Version:** 0.9.0 Beta 11 (experimental prerelease; installer and regression checks passed).
+- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.11/Viewer-Euy-Windows-x64-beta11.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.11) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
 - Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
 - Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
-- The Beta 10 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
+- The Beta 11 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
 
 ## Hosted web edition
 
 - [Web app](https://viewer-euy.vercel.app/) · [Demo without login](https://viewer-euy.vercel.app/?demo=1).
-- The shared source is at Beta 10; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
+- The shared source is at Beta 12; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
 - Do not enter primary TikTok credentials. Hosted LIVE integration uses scoped Euler Stream credentials and remains experimental.
 
 ## Historical web Alpha 0.8.1 documentation
 
-The following sections retain the older web setup, simulator instructions and development notes. Some historical limitations predate the 0.9 account and local-runtime features; they are not a complete description of Beta 10.
+The following sections retain the older web setup, simulator instructions and development notes. Some historical limitations predate the 0.9 account and local-runtime features; they are not a complete description of Beta 12.
 
 ## LIVE Studio beta (0.8)
 1. Visual-only Studio test: add https://viewer-euy.vercel.app/?overlay=1&test=1 as a Link source. It runs a self-contained isolated simulator with party and chat; it is not real LIVE activity and does not persist data.

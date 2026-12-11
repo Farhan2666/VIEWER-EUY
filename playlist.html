@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Viewer Euy • Playlist Overlay</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;background:transparent;color:#f6f4fb;font-family:system-ui,"Segoe UI",sans-serif}body{padding:8px;overflow:hidden}[hidden]{display:none!important}
+.panel{width:min(100%,520px);border:1px solid rgba(180,164,230,.27);border-radius:16px;background:rgba(21,19,32,.90);padding:14px 16px;box-shadow:0 3px 12px #0003}
+.head,.next-head,.current,.item,.foot{display:flex;align-items:center;gap:10px}.head,.next-head{justify-content:space-between}.brand{font-size:10px;letter-spacing:2px;color:#c4bbdf;font-weight:750}.state{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:#d9d1ef;white-space:nowrap}.dot{width:6px;height:6px;border-radius:50%;background:#a39ab7}.playing .dot{background:#82dbc3}
+.current{margin:12px 0}.symbol{flex:0 0 44px;height:44px;background:linear-gradient(145deg,#6550a7,#353052);border-radius:10px;display:grid;place-items:center;position:relative}.symbol svg{width:23px;height:23px;color:#e8deff}.song{min-width:0;flex:1}.title,.row-title,.by{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.title{font-size:18px;font-weight:750;line-height:1.25}.by{font-size:11px;color:#c2b8d7;margin-top:3px}.bars{display:flex;align-items:center;gap:3px;height:22px;margin-left:auto;flex:none}.bars i{width:3px;height:6px;background:#ab94ef;border-radius:2px}.playing .bars i{animation:level 1s ease-in-out infinite alternate}.bars i:nth-child(2){animation-delay:-.5s}.bars i:nth-child(3){animation-delay:-.8s}.bars i:nth-child(4){animation-delay:-.3s}@keyframes level{from{height:5px}to{height:20px}}@media(prefers-reduced-motion:reduce){.playing .bars i{animation:none;height:12px}}
+.next-head{border-top:1px solid #ffffff1d;padding-top:10px;font-size:10px;color:#bab0cf;text-transform:uppercase;letter-spacing:1px;font-weight:650}ol{padding:0;margin:5px 0 0;list-style:none}.item{min-height:32px;padding:5px 0;border-bottom:1px solid #ffffff0b}.number{color:#a99dc7;font-size:11px;min-width:18px;font-variant-numeric:tabular-nums}.row-title{font-size:12px;font-weight:650}.item .by{font-size:10px;margin-top:1px}.more,.empty{font-size:11px;color:#bfb5d3;padding:5px 0}.foot{justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:10px;color:#bfb5d3}.command{font-size:11px;color:#eee6ff;font-weight:700;background:#ffffff12;padding:3px 7px;border-radius:5px}#demoLabel{color:#f2d9a0;font-size:10px;letter-spacing:1px}
+@media(max-width:250px){body{padding:4px}.panel{padding:10px}.title{font-size:14px}.symbol{flex-basis:32px;height:32px}.bars{display:none}.brand{letter-spacing:.6px}}
+</style>
+</head>
+<body>
+<main class="panel" id="panel" hidden>
+<div class="head"><span class="brand">VIEWER EUY / MUSIC</span><span class="state"><span class="dot"></span><span id="state">MENUNGGU</span></span></div>
+<div class="current"><div class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18c0 1.4-1.6 2.5-3.5 2.5S2 19.4 2 18s1.6-2.5 3.5-2.5S9 16.6 9 18Zm12-2c0 1.4-1.6 2.5-3.5 2.5S14 17.4 14 16s1.6-2.5 3.5-2.5S21 14.6 21 16Z"/></svg></div><div class="song"><div class="title" id="title"></div><div class="by" id="by"></div></div><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+<section id="queueSection"><div class="next-head"><span>Selanjutnya</span><span id="count"></span></div><ol id="queue"></ol><div class="empty" id="empty" hidden>Belum ada antrean</div><div class="more" id="more" hidden></div></section>
+<div class="foot"><span>Request lagu</span><span class="command">!play judul lagu</span><span id="demoLabel" hidden>DEMO</span></div>
+</main>
+<script src="playlist-overlay.js"></script>
+</body></html>
