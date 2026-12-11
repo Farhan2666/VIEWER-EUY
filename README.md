@@ -1,6 +1,24 @@
-# Viewer Euy — Web Alpha 0.8.1
+# Viewer Euy — 0.9.0 Beta 10
 
-Pixel-avatar livestream overlay with experimental Euler Stream LIVE adapter. End-to-end real-stream verification remains pending.
+Interactive pixel-avatar livestream overlay for TikTok LIVE, with a local Windows application and an experimental hosted web version.
+
+## Latest release (Windows desktop)
+
+- **Version:** 0.9.0 Beta 10 (experimental prerelease, December 11, 2026).
+- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.10/Viewer-Euy-Windows-x64-beta10.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.10) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
+- Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
+- Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
+- The Beta 10 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
+
+## Hosted web edition
+
+- [Web app](https://viewer-euy.vercel.app/) · [Demo without login](https://viewer-euy.vercel.app/?demo=1).
+- The shared source is at Beta 10; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
+- Do not enter primary TikTok credentials. Hosted LIVE integration uses scoped Euler Stream credentials and remains experimental.
+
+## Historical web Alpha 0.8.1 documentation
+
+The following sections retain the older web setup, simulator instructions and development notes. Some historical limitations predate the 0.9 account and local-runtime features; they are not a complete description of Beta 10.
 
 ## LIVE Studio beta (0.8)
 1. Visual-only Studio test: add https://viewer-euy.vercel.app/?overlay=1&test=1 as a Link source. It runs a self-contained isolated simulator with party and chat; it is not real LIVE activity and does not persist data.
