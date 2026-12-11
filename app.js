@@ -98,7 +98,7 @@
    part(mid,legY-2,24-mid,44-legY+2,-12+mid+upperX,-10+upperY-r);
    if(headOnly||p.headScale>1.001)part(0,split-1,24,legY-split+3,-12+upperX,bodyTop+upperY-1);else part(0,0,24,legY+2,-12+upperX,-44+upperY);
    const kind=Math.floor((acc-1)/5);if(acc&&[0,2,7].includes(kind)){ctx.save();ctx.translate(upperX,upperY);W.accessory(ctx,acc,cx-12,-44,dir==="back");ctx.restore();}
-   if(p.gesture){for(const [arm,side] of [[p.armL,-1],[p.armR,1]]){if(Math.abs(arm)<=3)continue;ctx.save();ctx.translate(upperX+cx-12+side*5,upperY-14);ctx.rotate(side*arm*.25);ctx.fillStyle="#28212b";ctx.fillRect(-1,-1,4,8);ctx.fillStyle="#e7bc97";ctx.fillRect(0,5,2,2);ctx.fillStyle="#78839d";ctx.fillRect(0,0,2,5);ctx.restore();}}
+   if(p.gesture){for(const [arm,side] of [[p.armL,-1],[p.armR,1]]){if(Math.abs(arm)<=1.2)continue;ctx.save();ctx.translate(upperX+cx-12+side*5,upperY-14);ctx.rotate(side*arm*.25);ctx.fillStyle="#28212b";ctx.fillRect(-1,-1,4,8);ctx.fillStyle="#e7bc97";ctx.fillRect(0,5,2,2);ctx.fillStyle="#78839d";ctx.fillRect(0,0,2,5);ctx.restore();}}
   }
   if(!bodyOnly){
    ctx.save();ctx.translate(upperX,upperY);
@@ -137,7 +137,7 @@
    const key=v.bubbleAt+":"+v.bubble;if(seenMessages.get(v.id)===key)continue;
    seenMessages.set(v.id,key);messages.set(v.id,{id:v.id,at:v.bubbleAt,text:v.bubble,shown:0,box:null});
   }
-  const occupied=[],output=[];
+  const occupied=draw.map(a=>({x:a.x-15*a.scale,y:a.y-44*a.scale*(a.pose.headScale||1)-4,w:30*a.scale,h:44*a.scale*(a.pose.headScale||1)+35})),output=[];
   for(const m of [...messages.values()].sort((a,b)=>Number(!!b.shown)-Number(!!a.shown)||a.at-b.at)){
    if(m.shown&&epoch-m.shown>=6500||epoch-m.at>30000){messages.delete(m.id);continue;}
    const a=anchors.get(m.id);if(!a)continue;const size=measureBubble(m.text,w),anchor={x:a.x,y:a.y-44*a.scale*(a.pose.headScale||1)-5};
@@ -185,10 +185,11 @@
    if(!celebrating&&reaction&&v.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
    if(celebrating)P.move(p,P.target(party,v.id,partyIds,w,h,scale,age),dt,t);
    const celebration=party?.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):["cheer","dance","clap","jump"][Math.max(0,partyIds.indexOf(v.id))%4];
-   const action=celebrating?celebration:reaction?v.action:p.walking?"walk":!reaction&&Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle";let dir=reaction?"front":p.dir;const pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;pose.gesture=reaction;pose.sitting=action==="sit"||action==="sleep";if(pose.turn)dir=pose.turn;
+   const action=celebrating?celebration:reaction?v.action:p.walking?"walk":!reaction&&Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle";let dir=reaction?"front":p.dir;const pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;pose.gesture=reaction||action==="walk";pose.sitting=action==="sit"||action==="sleep";if(pose.turn)dir=pose.turn;
    let mood="neutral";if(state.settings.expressions!==false){if(celebrating||reaction&&["gift","dance","coins","peek","levelup","wave","jump","cheer","clap","spin"].includes(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
    draw.push({v,x:p.x,y:p.y,pose,dir,action,mood,age,scale});
   }
+  if(!party&&state.settings.avatarSpacing>0){M.separate(draw,w,h,scale,state.settings.avatarSpacing);for(const a of draw){const p=positions.get(a.v.id);p.x=a.x;p.y=a.y;}}
   draw.sort((a,b)=>a.y-b.y);
   for(const a of draw){
    const {v,x,y,pose,dir,action,mood,age}=a;
