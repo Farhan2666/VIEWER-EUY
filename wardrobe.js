@@ -16,6 +16,8 @@ function createWardrobe(){
   for(let i=0;i<q.length;i++){const k=q[i],x=k%w,y=Math.floor(k/w);push(x-1,y);push(x+1,y);push(x,y-1);push(x,y+1)}
   const nearest=(x,y)=>{for(let r=1;r<=5;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;let a=x+dx,b=y+dy;if(a>=0&&a<w&&b>=0&&b<h&&input[(b*w+a)*4+3]>=128)return input.slice((b*w+a)*4,(b*w+a)*4+3)}return [40,32,42]};
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x,p=k*4;if(input[p+3]>=128){out[p+3]=255;continue}if(!outside[k]){out.set(nearest(x,y),p);out[p+3]=255}else{out[p+3]=0}}
+  // Bridge small interior gaps within the head/torso, even if a narrow crack touches the outside. Preserve the shoe gap.
+  if(w===24&&h===44)for(let y=7;y<=35;y++){let prev=-1;for(let x=0;x<w;x++){let p=(y*w+x)*4;if(out[p+3]===255){if(prev>=0&&x-prev>=2&&x-prev<=4){for(let j=prev+1;j<x;j++){const k=(y*w+j)*4;if(out[k+3]===0&&((y>0&&out[k-w*4+3]===255)||(y<h-1&&out[k+w*4+3]===255))){out.set(nearest(j,y),k);out[k+3]=255;}}}prev=x;}}}
   return out;
  }
  function bounds(data,w=24,h=44,y0=0,y1=h){let x0=w,x1=-1,a=h,b=-1;for(let y=y0;y<Math.min(h,y1);y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>=128){x0=Math.min(x0,x);x1=Math.max(x1,x);a=Math.min(a,y);b=Math.max(b,y)}return x1<0?null:{x0,x1,y0:a,y1:b,cx:Math.round((x0+x1)/2)}}
