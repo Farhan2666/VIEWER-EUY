@@ -1,8 +1,7 @@
-# Viewer Euy Music Bridge (experimental)
-1. Install Viewer Euy Beta 10. Open its local dashboard and enable song requests.
-2. Open brave://extensions, enable Developer mode, choose Load unpacked, and select the installed app/brave-extension folder (not a ZIP).
-3. Open one dedicated https://www.youtube.com/ tab. Turn off YouTube autoplay in the player. Pin the extension if desired.
-4. Create a pairing code in Viewer Euy Music. Click the extension on the dedicated tab and paste the code. Click Connect + analyze tab audio, or choose control only.
-5. Add a YouTube video URL. For title/artist search, enter your own YouTube Data API key in Viewer Euy; it stays in server memory until shutdown. If autoplay is blocked, press Play on the YouTube tab. No audio is uploaded or recorded.
-6. If audio capture is lost after navigation, reconnect the extension on the same tab. Use the disconnect button to stop capture. Re-pair after server restart.
-The extension uses Chromium 116+ offscreen tab capture. Brave compatibility must be tested. Requests cannot guarantee ad-free playback. Ads remain under the normal player; no skip/ad blocking logic is implemented. Use only tracks you are authorized to broadcast. Automatic end detection is experimental and may need manual Skip. No official TikTok music licensing is provided.
+# Viewer Euy Music Bridge 0.2.0 (experimental)
+1. Install Viewer Euy Beta 11 and open its local dashboard. Enable song requests.
+2. Open brave://extensions, enable Developer mode and Load unpacked from the installed app/brave-extension folder. If already installed, click Reload on the extension card.
+3. Open one dedicated https://www.youtube.com/ tab, turn off autoplay, then create and paste the pairing code. Click Connect + analyze tab audio or control only.
+4. Viewers comment `!play song title artist`. A temporary inactive YouTube search tab finds the first eligible normal video and closes; the playback tab stays separate. No API key needed. The dashboard also accepts a title or direct video link; `!skip` is host-only.
+5. Search requires YouTube to load normally. If consent, search layout changes or unavailable videos cause failure, try another title or a direct link. The optional API key is a fallback for older extensions. No ads are skipped, no audio is recorded, no audio is uploaded. Only use tracks you are authorized to broadcast.
+6. If capture is lost after navigation, reconnect in the dedicated YouTube tab. Re-pair after server restart. Real Brave browser search, playback, automatic end detection, and capture continuity remain experimental.

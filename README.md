@@ -1,8 +1,12 @@
-# Viewer Euy — 0.9.0 Beta 10
+# Viewer Euy — 0.9.0 Beta 11
 
 Interactive pixel-avatar livestream overlay for TikTok LIVE, with a local Windows application and an experimental hosted web version.
 
-## Latest release (Windows desktop)
+## Beta 11 — simpler song requests (development)
+
+Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no link or API key required. Brave opens a temporary inactive YouTube search tab and queues the first eligible video, without interrupting the current track. Host can use `!skip`. Search may fail if YouTube changes its page or requires consent; try a more specific title or enter a link manually. Beta 11 real-browser validation is still required.
+
+## Previous verified release (Windows desktop)
 
 - **Version:** 0.9.0 Beta 10 (experimental prerelease, December 11, 2026).
 - [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.10/Viewer-Euy-Windows-x64-beta10.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.10) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).

@@ -11,7 +11,22 @@ test('queue, pairing, playback and ad-safe end events',async()=>{
 });
 test('requests respect role, cooldown, reserved commands and search cache',async()=>{
  let t=10000,calls=0;const m=createMusic({now:()=>t,fetcher:async()=>{calls++;return {ok:true,json:async()=>({items:[{id:{videoId:a},snippet:{title:'Song',liveBroadcastContent:'none'}}]})};}});m.configure({enabled:true,scope:'follower',apiKey:'x'.repeat(32)});
- const e={id:'u',username:'u',type:'chat',roles:['follower']};m.ingest({...e,message:'!dance'});A.equal(calls,0);m.ingest({...e,roles:[],message:'!Bernadya'});A.equal(calls,0);m.ingest({...e,message:'!Bernadya'});m.ingest({...e,message:'!song another'});await new Promise(r=>setImmediate(r));A.equal(calls,1);A.equal(m.status().queue.length,1);t+=31000;await m.request('Bernadya');A.equal(calls,1);
+ const e={id:'u',username:'u',type:'chat',roles:['follower']};m.ingest({...e,message:'!dance'});A.equal(calls,0);m.ingest({...e,roles:[],message:'!play Bernadya'});A.equal(calls,0);m.ingest({...e,message:'!play Bernadya'});m.ingest({...e,message:'!play another'});await new Promise(r=>setImmediate(r));A.equal(calls,1);A.equal(m.status().queue.length,1);t+=31000;await m.request('Bernadya');A.equal(calls,1);
 });
 test('music persistence is independent of avatar data and does not store key or beat',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'viewer-music-')),file=path.join(dir,'music.json');try{const m=createMusic({file});m.configure({enabled:true,apiKey:'x'.repeat(32),lights:99});await m.request(url(a));const data=fs.readFileSync(file,'utf8');A.ok(!data.includes('x'.repeat(32)));const n=createMusic({file});A.equal(n.status().queue[0].id,a);A.equal(n.status().settings.lights,60);A.equal(n.status().hasKey,false);}finally{fs.rmSync(dir,{recursive:true,force:true});}});
 test('beat analyzer and poses are bounded, no fabricated rhythm in silence',()=>{const tracker=createBeatTracker(),bins=new Uint8Array(512);for(let i=0;i<20;i++)tracker.sample(bins,48000,1024,i*25);const s=tracker.sample(bins,48000,1024,600);A.equal(s.energy,0);A.equal(s.confidence,0);for(let i=0;i<10;i++){const p=MV.pose({},{phase:.5,energy:1,bass:1,locked:true},i);A.ok(Number.isFinite(p.bob)&&p.bob<=6);}A.ok(W.maps.rooftop.props.some(p=>p.type==='dj'));});
+
+test('Brave title search needs no key, preserves current playback and validates response ID',async()=>{
+ let n=10000;const m=createMusic({now:()=>n});m.configure({enabled:true,scope:'follower'});m.pair();m.sync({player:{},searchReady:true});
+ await m.request(url(a),'Host');let cmd=m.sync({player:{videoId:a,playing:true},searchReady:true});A.equal(cmd.videoId,a);
+ const e={id:'u',username:'Viewer',type:'chat',roles:['follower']};
+ m.ingest({...e,message:'!dance'});m.ingest({...e,message:'!Bernadya'});m.ingest({...e,message:'!play Noah Separuh Aku'});
+ cmd=m.sync({player:{videoId:a,playing:true},searchReady:true});A.equal(cmd.search.query,'Noah Separuh Aku');A.equal(m.status().hasKey,false);A.equal(cmd.videoId,a);
+ const job=cmd.search;cmd=m.sync({player:{videoId:a,playing:true},searchReady:true,searchResult:{id:'wrong',videoId:b,title:'Separuh Aku'}});A.equal(cmd.search.id,job.id);A.equal(m.status().queue.length,0);
+ cmd=m.sync({player:{videoId:a,playing:true},searchReady:true,searchResult:{id:job.id,videoId:b,title:'Separuh Aku'}});A.equal(cmd.search,null);A.equal(cmd.videoId,a);A.equal(m.status().queue[0].id,b);A.equal(m.status().queue[0].by,'Viewer');
+ m.sync({player:{},searchReady:true,searchResult:{id:job.id,videoId:b,title:'Duplicate'}});A.equal(m.status().queue.length,1);
+});
+test('title search times out and clear cancels outstanding work',async()=>{
+ let n=10000;const m=createMusic({now:()=>n});m.configure({enabled:true});m.sync({player:{},searchReady:true});A.equal(await m.request('Song'),true);const j=m.sync({player:{},searchReady:true}).search;n+=21000;A.equal(m.sync({player:{},searchReady:true}).search,null);A.equal(m.status().pending,0);
+ await m.request('Other');const j2=m.sync({player:{},searchReady:true}).search;m.control('clear');m.sync({player:{},searchReady:true,searchResult:{id:j2.id,videoId:a,title:'Other'}});A.equal(m.status().current,null);A.equal(m.status().queue.length,0);
+});

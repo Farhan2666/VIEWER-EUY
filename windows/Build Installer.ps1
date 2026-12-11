@@ -30,14 +30,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'brave-extension') -Destination $appRoot -Recurse -Force
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 10 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 11 - Windows x64'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
         'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'
         'Atur level manual di Viewer Manager. Progres baru disimpan di folder Viewer Euy.data di samping folder instalasi.'
         'Untuk memigrasikan data Beta 8, pertama buka dengan browser dan port lama sebelum mengganti alamat.'
         'Music beta: aktifkan di dashboard, pasang ekstensi app/brave-extension di brave://extensions, lalu pairing pada satu tab YouTube.'
-        'Link YouTube langsung tidak butuh API key; pencarian judul memakai YouTube Data API key sendiri. Rooftop Club dan beat analyzer lokal.'
+        'Reload ekstensi 0.2.0 lalu pairing. Viewer komentar !play judul lagu tanpa link atau API key. Rooftop Club dan beat analyzer lokal.'
         'Tiga dunia lama: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'
         '10 mode animasi gift, uji setiap mode di dashboard; gift streak memiliki reaksi awal tanpa menghitung XP ganda.'
         'Command baru !ssj / !supersaiyan, !kamehameha / !kameha, !normal; aktifkan di dashboard.'

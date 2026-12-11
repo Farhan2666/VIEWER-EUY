@@ -11,15 +11,15 @@ const ViewerMusicUI=(()=>{
    const render=s=>{
     $('musicConnection').textContent=(s.connected?'Brave terhubung':'Brave belum terhubung')+(s.capture?' • audio analyzer aktif':' • beat belum aktif')+(s.error?' • '+s.error:'');
     $('musicMessage').textContent=s.message+(s.pending?' • mencari '+s.pending:'');
-    $('musicKeyState').textContent=s.hasKey?'API key aktif sampai server dimatikan':'Link video bisa dipakai tanpa API key.';
+    $('musicKeyState').textContent=s.searchReady?'Pencarian judul siap (tanpa API key).':s.hasKey?'API key opsional aktif.':'Hubungkan ekstensi versi 0.2.0 untuk mencari judul tanpa API key.';
     const signature=JSON.stringify([s.current,s.queue,s.mode]);if(signature===revision)return;revision=signature;
     $('musicNow').textContent=s.current?s.current.title+' — '+s.current.by+' ('+s.mode+')':'Belum ada lagu dalam antrean';
     const list=$('musicQueue');list.replaceChildren();s.queue.forEach((song,i)=>{const li=document.createElement('li'),b=document.createElement('button');li.textContent=song.title+' — '+song.by+' ';b.type='button';b.textContent='Hapus';b.onclick=()=>action('control',{action:'remove',index:i});li.append(b);list.append(li);});
    };
    const action=async(op,data)=>{try{const s=await request(op,data);if(s.settings)render(s);return s;}catch(e){message(e.message);return null;}};
-   const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance'],['musicShorthand','shorthand']])$(id).checked=s.settings[key];$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
-   const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,shorthand:$('musicShorthand').checked,lights:Number($('musicLights').value),scope:$('musicScope').value});
-   for(const id of ['musicEnabled','musicAutoClub','musicDance','musicShorthand','musicLights','musicScope'])$(id).onchange=update;
+   const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance']])$(id).checked=s.settings[key];$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
+   const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,lights:Number($('musicLights').value),scope:$('musicScope').value});
+   for(const id of ['musicEnabled','musicAutoClub','musicDance','musicLights','musicScope'])$(id).onchange=update;
    $('musicSaveKey').onclick=async()=>{await action('config',{apiKey:$('musicKey').value.trim()});$('musicKey').value='';};
    $('musicPair').onclick=async()=>{const s=await action('pair',{});if(s){$('musicPairCode').value=s.port+':'+s.token;try{await navigator.clipboard.writeText($('musicPairCode').value);}catch{}message('Masukkan kode ini pada ekstensi di tab YouTube khusus.');}};
    $('musicAdd').onclick=async()=>{const q=$('musicQuery').value.trim();if(q){const s=await action('request',{query:q});if(s?.ok)$('musicQuery').value='';}};

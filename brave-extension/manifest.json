@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Viewer Euy Music Bridge",
-  "version": "0.1.0",
-  "description": "Connects a dedicated YouTube tab to your local Viewer Euy and analyzes audio with permission.",
+  "version": "0.2.0",
+  "description": "Connects a dedicated YouTube tab, searches requested song titles, and analyzes audio with permission.",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
