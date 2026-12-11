@@ -1,12 +1,12 @@
 'use strict';
 (function start(){
- const E=ViewerEngine,M=ViewerMotion,$=id=>document.getElementById(id), key="viewer-euy:demo:v2";
+ const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,$=id=>document.getElementById(id), key="viewer-euy:demo:v2";
  const overlay=new URLSearchParams(location.search).get("overlay")==="1";
  const remoteToken=overlay?new URLSearchParams(location.hash.slice(1)).get("key")||"":"";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
  state=remoteToken?E.initial():load();state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;
  const channel=!remoteToken&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:"",version:0,busy:false,pending:false,timer:null};
- const canvas=overlay?$("world"):$("preview"),ctx=canvas.getContext("2d");let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();
+ const canvas=overlay?$("world"):$("preview"),ctx=canvas.getContext("2d");let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();};nativeFaces.src=VIEWER_FACE_ATLAS;
  const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now();
  if(overlay)document.body.classList.add("overlay");
  function syncAtlas(){const src=state.atlas||VIEWER_ATLAS;if(src===atlasSource)return;atlasSource=src;atlasReady=false;atlas=new Image();atlas.onload=()=>{atlasReady=(atlas.naturalWidth===360&&atlas.naturalHeight===88)||(atlas.naturalWidth===180&&atlas.naturalHeight===44);tiles.clear()};atlas.onerror=()=>{atlasReady=false};atlas.src=src;}
@@ -29,7 +29,21 @@
   
   const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
   const col=outfit<30?colors[outfit%15]:outfit===60?"#d6a94a":colors[(outfit-30+4)%15],h=hair[i],female=v.gender==="female";
-  if(atlasReady){let tw=atlas.naturalWidth/15,th=atlas.naturalHeight/2,split=Math.round(th*.55);let key=id+":"+outfit;let tile=tiles.get(key);if(!tile){tile=document.createElement("canvas");tile.width=tw;tile.height=th;let tc=tile.getContext("2d");tc.drawImage(atlas,id%15*tw,Math.floor(id/15)*th,tw,th,0,0,tw,th);if(outfit!==id){const im=tc.getImageData(0,0,tw,th),d=im.data,rgb=col.match(/\w\w/g).map(x=>parseInt(x,16));for(let yy=split;yy<th-2;yy++)for(let xx=2;xx<tw-2;xx++){let p=(yy*tw+xx)*4,l=(d[p]+d[p+1]+d[p+2])/3;if(d[p+3]<100||l<42||d[p]>180&&d[p+1]>125&&d[p+2]>95)continue;for(let k=0;k<3;k++)d[p+k]=Math.min(255,Math.round(rgb[k]*(.5+l/255)));}tc.putImageData(im,0,0);}tiles.set(key,tile);if(tiles.size>500)tiles.delete(tiles.keys().next().value);}drawParts(tile,split,pose,dir,mood,headOnly,bodyOnly,outfit);return;}
+  if(atlasReady){
+   const tw=atlas.naturalWidth/15,th=atlas.naturalHeight/2,key=id+":"+outfit+":"+nativeReady;
+   let tile=tiles.get(key);
+   if(!tile){
+    tile=document.createElement("canvas");tile.width=24;tile.height=44;
+    const tc=tile.getContext("2d",{willReadFrequently:true});tc.imageSmoothingEnabled=false;
+    tc.drawImage(atlas,id%15*tw,Math.floor(id/15)*th,tw,th,0,0,24,44);
+    // Restore native face pixels from the exact approved source; never patch arbitrary imported art.
+    if(!state.atlas&&nativeReady){tc.clearRect(0,14,24,12);tc.drawImage(nativeFaces,(id%15)*24,Math.floor(id/15)*12,24,12,0,14,24,12);}
+    if(outfit!==id){const im=tc.getImageData(0,0,24,44),d=im.data,rgb=col.match(/\w\w/g).map(x=>parseInt(x,16));for(let yy=28;yy<42;yy++)for(let xx=3;xx<21;xx++){let p=(yy*24+xx)*4,l=(d[p]+d[p+1]+d[p+2])/3;if(d[p+3]<128||l<42||d[p]>180&&d[p+1]>125&&d[p+2]>95)continue;for(let k=0;k<3;k++)d[p+k]=Math.min(255,Math.round(rgb[k]*(.5+l/255)));}tc.putImageData(im,0,0);}
+    tiles.set(key,tile);if(tiles.size>500)tiles.delete(tiles.keys().next().value);
+   }
+   const frame=expressionTile(tile,id,mood,dir,pose);
+   drawParts(frame,pose,dir,headOnly,bodyOnly,outfit);return;
+  }
   if(!headOnly){r(-6,-12,5,10,outline);r(1,-12,5,10,outline);r(-7,-4,6,4,outline);r(1,-4,6,4,outline);r(-5,-10,4,6,"#686173");r(1,-10,4,6,"#686173");r(-8,-23,16,13,outline);r(-7,-22,14,10,col);r(-10,-21,3,10,outline);r(7,-21,3,10,outline);r(-9,-20,2,6,col);r(7,-20,2,6,col);r(-9,-14,2,2,skin);r(7,-14,2,2,skin);r(-2,-22,4,7,"#e5d8ca");if(outfit>=30){r(-7,-23,4,3,"#f0d080");r(3,-23,4,3,"#f0d080");r(-7,-13,14,2,"#e3b85e");}if(female){r(-7,-13,14,4,col);r(-8,-10,16,2,outline);}}
   if(bodyOnly)return;
   if(female){r(-10,-39,20,21,outline);r(-9,-38,18,19,h)}
@@ -38,42 +52,41 @@
  }
 
  const faceCache=new WeakMap();
- function faceInfo(tile,split){
-  if(faceCache.has(tile))return faceCache.get(tile);let tw=tile.width,th=tile.height,d=tile.getContext("2d").getImageData(0,0,tw,split).data,points=[],hairColor="#494252";
-  for(let y=0;y<split;y++)for(let x=0;x<tw;x++){let p=(y*tw+x)*4,R=d[p],G=d[p+1],B=d[p+2];if(d[p+3]<180)continue;if(R>145&&G>85&&R>G*1.08&&G>B*1.02&&R-B>30)points.push({x,y,R,G,B});else if(y<split*.45&&R+G+B>100&&R+G+B<500)hairColor="rgb("+R+","+G+","+B+")";}
-  let result={hairColor,points};if(points.length){let xs=points.map(p=>p.x),ys=points.map(p=>p.y),p=points[Math.floor(points.length/2)];Object.assign(result,{left:Math.min(...xs)*24/tw-12,right:(Math.max(...xs)+1)*24/tw-12,top:Math.min(...ys)*44/th-44,bottom:(Math.max(...ys)+1)*44/th-44,skin:"rgb("+p.R+","+p.G+","+p.B+")"});}
-  faceCache.set(tile,result);return result;
+ function expressionTile(tile,id,mood,dir,p){
+  if(state.atlas||!nativeReady)return tile;
+  const view=dir==="back"?"back":"front",blink=!!p.blink&&mood==="neutral",talk=!!p.talk&&mood==="neutral";
+  if(view==="front"&&mood==="neutral"&&!blink&&!talk)return tile;
+  let variants=faceCache.get(tile);if(!variants){variants=new Map();faceCache.set(tile,variants);}
+  const key=view+":"+mood+":"+blink+":"+talk;if(variants.has(key))return variants.get(key);
+  const source=tile.getContext("2d").getImageData(0,0,24,44),out=F.pixels(source.data,id,mood,view,blink,talk);
+  const frame=document.createElement("canvas");frame.width=24;frame.height=44;frame.getContext("2d").putImageData(new ImageData(out,24,44),0,0);variants.set(key,frame);return frame;
  }
- function drawParts(tile,split,p,dir,mood,headOnly,bodyOnly,outfit){
-  const tw=tile.width,th=tile.height,ux=24/tw,uy=44/th,sh=split*uy,bodyTop=-44+sh,legY=Math.max(split+1,Math.floor(th*.81)),arm=Math.max(1,Math.round(tw*.22)),half=Math.floor(tw/2);
-  const part=(x,y,w,h,dx,dy,dw=w*ux,dh=h*uy)=>{if(w>0&&h>0)ctx.drawImage(tile,x,y,w,h,Math.round(dx),Math.round(dy),dw,dh);};
-  const fi=faceInfo(tile,split), side=dir==="left"||dir==="right", back=dir==="back", mirror=dir==="left";
-  ctx.save();if(mirror)ctx.scale(-1,1);
+ function drawParts(tile,p,dir,headOnly,bodyOnly,outfit){
+  // All directions retain the same head footprint. Torso/head share the same pivot.
+  const split=26,legY=36,bodyTop=-44+split,upperX=Math.round(p.hip*.55),upperY=-Math.round(p.bob);
+  const part=(x,y,w,h,dx,dy,dw=w,dh=h)=>{if(w>0&&h>0)ctx.drawImage(tile,x,y,w,h,Math.round(dx),Math.round(dy),dw,dh);};
+  ctx.save();if(dir==="left")ctx.scale(-1,1);
   if(!headOnly){
-   // Eight-phase walk and reaction frames use separate leg, torso, and arm regions.
-   let l=p.legL,r=p.legR,hip=p.hip,sy=-p.bob;
-   part(0,legY,half,th-legY,-12+l*.65,-44+legY*uy-Math.max(0,-l)*.6);
-   part(half,legY,tw-half,th-legY,-12+half*ux+r*.65,-44+legY*uy-Math.max(0,-r)*.6);
-   ctx.save();ctx.translate(hip,sy);if(side)ctx.scale(.84,1);
-   part(arm,split,tw-2*arm,legY-split,-12+arm*ux,bodyTop);
-   const limb=(sx,angle,sideSign,lift)=>{const px=sideSign<0?-12+arm*ux:12-arm*ux,py=bodyTop+2;ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.translate(-px,-py);part(sx,split,arm,legY-split,sideSign<0?-12:12-arm*ux,bodyTop+Math.min(0,lift*.18));ctx.restore();};
-   limb(0,-p.armL*.12,-1,p.armL);limb(tw-arm,p.armR*.12,1,p.armR);
-   if(back){ctx.fillStyle=fi.hairColor;ctx.fillRect(-4,bodyTop,8,3);}
-   if(outfit>=40){ctx.fillStyle="#f1c65f";ctx.fillRect(-7,bodyTop+1,3,2);ctx.fillRect(4,bodyTop+1,3,2);}ctx.restore();
+   const legL=Math.max(-2,Math.min(2,p.legL*.55)),legR=Math.max(-2,Math.min(2,p.legR*.55));
+   part(0,legY,12,44-legY,-12+legL+upperX,-8+upperY-Math.max(0,-legL)*.5);
+   part(12,legY,12,44-legY,legR+upperX,-8+upperY-Math.max(0,-legR)*.5);
+   // Keep the clothing, hair ends, shoulder line and neck intact, rather than cutting them into floating rectangles.
+   part(0,split,24,legY-split+1,-12+upperX,bodyTop+upperY);
+   // Small anchored hand gestures below the head. No stretching of hair or face.
+   for(const [sx,ax,sign] of [[2,p.armL,-1],[18,p.armR,1]]){
+    if(Math.abs(ax)<2)continue;
+    const sy=30,sw=4,sh=5,px=(sign<0?-8:8)+upperX,py=-14+upperY;
+    ctx.save();ctx.translate(px,py);ctx.rotate(sign*ax*.075);ctx.translate(-px,-py);
+    part(sx,sy,sw,sh,(sign<0?-10:6)+upperX,-14+upperY+Math.min(0,ax*.2));ctx.restore();
+   }
   }
   if(!bodyOnly){
-   ctx.save();ctx.translate(Math.round(p.hip+p.head),-Math.round(p.bob));let zoom=p.headScale||1;ctx.translate(0,bodyTop);ctx.scale(zoom*(side?.86:1),zoom);ctx.translate(0,-bodyTop);
-   part(0,0,tw,split,-12,-44);
-   if(fi.points.length&&back){ctx.fillStyle=fi.hairColor;ctx.fillRect(Math.floor(fi.left),Math.floor(fi.top),Math.ceil(fi.right-fi.left),Math.ceil(fi.bottom-fi.top));for(let q of fi.points)ctx.fillRect(Math.floor(q.x*ux-12),Math.floor(q.y*uy-44),Math.ceil(ux),Math.ceil(uy));}
-   else if(fi.points.length&&(mood!=="neutral"||side||p.blink)){
-    let left=fi.left,right=fi.right,top=fi.top,bottom=fi.bottom,w=right-left,h=bottom-top;if(w>=5&&h>=4){
-     let cx=(left+right)/2,eyeY=Math.round(top+h*.43),mouthY=Math.round(bottom-2),ex=Math.max(2,Math.floor(w*.22));ctx.fillStyle=fi.skin;ctx.fillRect(Math.round(left+1),eyeY-1,Math.max(1,Math.floor(w-2)),Math.max(2,mouthY-eyeY+2));ctx.fillStyle="#272331";
-     let eyes=side?[Math.round(cx+ex)]:[Math.round(cx-ex),Math.round(cx+ex)];
-     for(let x of eyes){if(["happy","laugh","love"].includes(mood)){ctx.fillRect(x-1,eyeY,3,1);ctx.fillRect(x,eyeY-1,1,1);}else if(mood==="sad"||mood==="sleepy"||p.blink){ctx.fillRect(x-1,eyeY,3,1);if(mood==="sad"){ctx.fillStyle="#70d7ff";ctx.fillRect(x,eyeY+1,1,3);ctx.fillStyle="#272331";}}else if(mood==="angry"){ctx.fillRect(x,eyeY,1,3);ctx.fillRect(x+(x<cx?1:-1),eyeY-1,1,1);}else{ctx.fillRect(x,eyeY-1,2,3);}}
-     ctx.fillStyle=mood==="sad"?"#85546a":"#ae4e59";if(["happy","laugh","love"].includes(mood)){ctx.fillRect(Math.round(cx)-2,mouthY-1,4,2);ctx.fillStyle="#ffb5a4";ctx.fillRect(Math.round(cx)-1,mouthY,2,1);}else if(mood==="surprised"){ctx.fillRect(Math.round(cx)-1,mouthY-2,2,3);}else if(mood==="sad"){ctx.fillRect(Math.round(cx)-1,mouthY-1,2,1);ctx.fillRect(Math.round(cx)-2,mouthY,1,1);ctx.fillRect(Math.round(cx)+1,mouthY,1,1);}else ctx.fillRect(Math.round(cx)-1,mouthY,2,1);
-    }
-   }ctx.restore();
-  }ctx.restore();
+   ctx.save();ctx.translate(upperX,upperY);
+   // Only the special peek reaction can grow the head; ordinary movement never changes width.
+   const z=Math.max(1,Math.min(1.65,p.headScale||1));ctx.translate(0,bodyTop);ctx.scale(z,z);ctx.translate(0,-bodyTop);
+   part(0,0,24,split,-12,-44);ctx.restore();
+  }
+  ctx.restore();
  }
  function text(t,x,y,size=12,color="#fff"){ctx.font="700 "+size+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=3;ctx.strokeStyle="#11131e";ctx.strokeText(t,x,y);ctx.fillStyle=color;ctx.fillText(t,x,y)}
  function measureBubble(t,w){
@@ -119,7 +132,7 @@
    if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false});
    const p=positions.get(v.id),age=Math.max(0,(epoch-v.actionAt)/1000),reaction=age<4&&["chat","gift","dance","coins","peek","levelup","hearts"].includes(v.action),t=now/1000;
    M.advance(p,dt,t,w,h,scale,reaction);
-   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);
+   const action=reaction?v.action:p.walking?"walk":"idle",dir=reaction?"front":p.dir,pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase);pose.talk=action==="chat"&&Math.floor(pose.frame/3)%2===0;
    let mood="neutral";if(state.settings.expressions!==false){if(reaction&&["gift","dance","coins","peek","levelup"].includes(action))mood="happy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble"))mood=M.mood(v.bubble);}
    draw.push({v,x:p.x,y:p.y,pose,dir,action,mood,age,scale});
   }
