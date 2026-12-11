@@ -1,4 +1,4 @@
-# Viewer Euy — Web Alpha 0.4
+# Viewer Euy — Web Alpha 0.5
 
 Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
@@ -28,8 +28,14 @@ The API uses authenticated GET/POST and compare-and-set, returns a filtered over
 - Dashboard includes a simultaneous 12-comment crowd test and adjustable bubble spacing.
 - TTS remains disabled. Visual browser/OBS validation and individually drawn directional frames remain pending.
 
+## Face renderer 0.5
+- Restores the original 24-pixel-wide facial band from the approved 30-character atlas, with palette matching and correct transparency; the remaining body artwork still uses the existing low-resolution atlas normalized to 24x44.
+- Each base has fixed eye and mouth coordinates. Cached expression frames modify only rows 18–24 and preserve the alpha mask, hair above the facial region and overall head silhouette. The normal face remains unchanged. All directions share one fixed head size and a shared torso pivot. Only the special peek reaction scales the head.
+- Adds a full expression simulator, reset-to-default artwork control, and safeguards against painting unrelated imported sprites. Custom atlas files retain their original faces without automatic expressions.
+- Rear view and profile art are still approximations, not separately hand-drawn sprite sheets. Browser/OBS animation quality still requires end-to-end validation.
+
 ## Tests
-node --test engine.test.js motion.test.js
+node --test engine.test.js motion.test.js faces.test.js
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
