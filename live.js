@@ -3,7 +3,7 @@ function createLive(){
  const text=(v,n=140)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const creator=v=>text(v,50).replace(/^@/,"").toLowerCase();
  const validCreator=v=>/^[a-z0-9_.]{2,24}$/.test(creator(v));
- const safeId=v=>typeof v==="string"&&v.length<=80&&/^[a-zA-Z0-9_.:-]+$/.test(v)?v:typeof v==="number"&&Number.isSafeInteger(v)?String(v):"";
+ const safeId=v=>typeof v==="string"&&v.length<=64&&/^[a-zA-Z0-9_.:-]+$/.test(v)?v:typeof v==="number"&&Number.isSafeInteger(v)?String(v):"";
  const truth=v=>v===true||v===1||v==="1"||v==="true";
  const num=(v,min,max)=>Math.max(min,Math.min(max,Math.floor(Number(v)||0)));
  const types={WebcastChatMessage:"chat",WebcastGiftMessage:"gift",WebcastLikeMessage:"like",WebcastMemberMessage:"join",WebcastSocialMessage:"social",WebcastFollowMessage:"follow",WebcastShareMessage:"share",chat:"chat",gift:"gift",like:"like",member:"join",join:"join",follow:"follow",share:"share"};
@@ -25,7 +25,7 @@ function createLive(){
    if(type==="social"){const action=String(d.action??d.displayType??d.common?.displayText?.key??d.common?.describe??"").toLowerCase();if(action==="1"||action.includes("follow"))type="follow";else if(action==="3"||action.includes("share"))type="share";else continue;}
    const rawId=safeId(m.msgId??d.common?.msgId??d.common?.messageId??d.msgId??m.eventId);
    let timestamp=Number(d.common?.createTime??d.createTime??m.timestamp);if(timestamp>0&&timestamp<1e12)timestamp*=1000;if(timestamp>0&&(now-timestamp>120000||timestamp-now>60000))continue;
-   let e={id,username,nickname:text(u.nickname??d.nickname??username,32),type,roles,rolesKnown:follow!=null||u.isModerator!=null||d.isModerator!=null||u.isSubscriber!=null||d.isSubscriber!=null,eventId:rawId?type+":"+rawId:""};
+   let e={id,username,nickname:text(u.nickname??d.nickname??username,32),type,roles,followKnown:follow!=null,moderatorKnown:u.isModerator!=null||d.isModerator!=null,subscriberKnown:u.isSubscriber!=null||d.isSubscriber!=null,eventId:rawId?type+":"+rawId:""};
    if(type==="follow"){e.roles=[...new Set([...roles,"follower"])];}
    if(type==="chat"){e.message=text(d.comment??d.content??d.text,140);if(!e.message)continue;}
    if(type==="like"){e.count=num(d.likeCount??d.count,0,10000);if(!e.count)continue;}
@@ -35,7 +35,7 @@ function createLive(){
     if(gt===1&&!truth(end))continue;
     const diamond=num(d.diamondCount??gift.diamondCount??gift.diamond_count,0,100000),repeat=num(d.repeatCount??d.repeat_count??1,1,100000);
     const group=safeId(d.groupId??d.group_id),giftId=safeId(d.giftId??gift.id??gift.giftId);
-    if(group&&group!=="0"&&giftId)e.eventId="gift:"+group+":"+giftId;
+    if(group&&group!=="0"&&giftId)e.eventId=("gift:"+group+":"+giftId).slice(0,128);
     if(!e.eventId||!diamond)continue;
     e.coins=Math.min(100000,diamond*repeat);
    }
@@ -43,7 +43,7 @@ function createLive(){
   }
   return out;
  }
- function settings(s){let out={};for(const k of ["scale","limit","spacing","avatarSpacing","avatarTimeout","giftRewardCoins","partyMinCoins","bigPartyMinCoins","partyMaxParticipants"]){if(Number.isFinite(s?.[k]))out[k]=s[k]}
+ function settings(s){let out={};for(const k of ["scale","limit","spacing","avatarSpacing","avatarTimeout","giftRewardCoins","partyMinCoins","bigPartyMinCoins","partyMaxParticipants"]){if(Number.isFinite(s?.[k]))out[k]=Math.max(({scale:.5,limit:1,spacing:0,avatarSpacing:0,avatarTimeout:30000,giftRewardCoins:1,partyMinCoins:1,bigPartyMinCoins:1,partyMaxParticipants:1})[k],Math.min(({scale:2,limit:100,spacing:40,avatarSpacing:100,avatarTimeout:600000,giftRewardCoins:100000,partyMinCoins:100000,bigPartyMinCoins:100000,partyMaxParticipants:24})[k],s[k]))}
   for(const k of ["showNickname","showUsername","expressions","partyEnabled","confettiEnabled","balloonsEnabled","spotlightEnabled","comboEnabled","discoEnabled","showTitles"])if(typeof s?.[k]==="boolean")out[k]=s[k];
   for(const k of ["avatar","bubble"])if(Array.isArray(s?.[k]))out[k]=s[k].filter(x=>["all","follower","friend","moderator","subscriber","trusted"].includes(x));
   if(Array.isArray(s?.blockedWords))out.blockedWords=s.blockedWords.filter(x=>typeof x==="string").slice(0,100).map(x=>x.slice(0,40));
@@ -54,7 +54,7 @@ function createLive(){
    if(!e.id.startsWith("live:"))continue;const old=s.viewers[e.id];
    if(Object.keys(s.viewers).length>=1000&&!old){const candidate=Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0];if(!candidate)continue;delete s.viewers[candidate.id];}
    // Roles are additive when a message does not include explicit follow status.
-   let roles=e.rolesKnown?e.roles:[...new Set([...(old?.roles||[]),...e.roles])];
+   let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
    const r=E.apply(s,{...e,roles},now);if(!r.ignored&&!r.duplicate)accepted++;
   }return accepted;
