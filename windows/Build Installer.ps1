@@ -24,14 +24,17 @@ try {
     }
     $appRoot = Join-Path $package 'Paket\app'
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    foreach ($file in @('index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','app.js','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/package.json')) {
+    foreach ($file in @('index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','app.js','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/package.json')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination (Join-Path $appRoot $file) -Force
     }
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 8 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 9 - Windows x64'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
+        'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'
+        'Atur level manual di Viewer Manager. Progres baru disimpan di folder Viewer Euy.data di samping folder instalasi.'
+        'Untuk memigrasikan data Beta 8, pertama buka dengan browser dan port lama sebelum mengganti alamat.'
         'Tiga dunia: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'
         '10 mode animasi gift, uji setiap mode di dashboard; gift streak memiliki reaksi awal tanpa menghitung XP ganda.'
         'Command baru !ssj / !supersaiyan, !kamehameha / !kameha, !normal; aktifkan di dashboard.'

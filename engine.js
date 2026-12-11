@@ -1,14 +1,23 @@
 'use strict';
 function createEngine(){
  const P=typeof module!=='undefined'?require('./party'):ViewerParty;
- const roles=["all","follower","friend","moderator","subscriber","trusted"];
+ const roles=["all","follower","friend","moderator","subscriber","trusted","host"];
  const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults};
- const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null});
+ const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null,announcement:null});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
  const reactionRank={idle:0,walk:0,hearts:1,chat:2,wave:2,jump:2,cheer:2,clap:2,spin:2,sit:2,sleep:2,panic:2,gift:3,dance:3,coins:4,peek:5,levelup:6};
- const allowed=(s,v,k)=>s.settings[k].some(r=>r==="all"||v.roles.includes(r));
+ const allowed=(s,v,k)=>v.roles.includes("host")||s.settings[k].some(r=>r==="all"||v.roles.includes(r));
  const outfits=v=>[...new Set([v.base,...Array.from({length:Math.min(5,Math.floor((v.level||1)/10))},(_,i)=>30+i),...(v.giftOutfits||[])])];
+ function setLevel(s,id,n){
+  const v=Object.hasOwn(s.viewers,id)?s.viewers[id]:null;
+  if(!v||!Number.isSafeInteger(n)||n<1||n>10000)return false;
+  if(v.level!==n||level(v.xp)!==n){v.xp=12*(n-1)**2;v.level=n;}
+  v.progressEdited=true;
+  if(!outfits(v).includes(v.outfit))v.outfit=v.base;
+  if(v.accessory>Math.min(50,n))v.accessory=0;
+  s.revision++;return true;
+ }
  function apply(s,e,now=Date.now()){
   if(!["join","chat","like","gift","gift-preview","follow","share","watch","leave"].includes(e.type))throw Error("Unsupported event");
   const id=clean(e.id||e.username,100);if(!id||["__proto__","constructor","prototype"].includes(id))throw Error("Invalid viewer ID");
@@ -18,6 +27,7 @@ function createEngine(){
   let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="",requestedAction="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
   if(e.type==="leave"){v.active=false;v.departed=true;delete v.giftFx;delete v.powerFx;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
+  if(e.type==="chat"&&v.roles.includes("host")){v.departed=false;v.hidden=false;}
   if(v.departed&&e.type!=="join")return {viewer:v,speech,ignored:true};
   if(e.type==="join")v.departed=false;
   const previousAction=v.action,previousAt=v.actionAt,previousMood=v.mood,previousMoodAt=v.moodAt,previousWasCommand=v.commandAction===true;
@@ -50,6 +60,7 @@ function createEngine(){
       if(allowed(s,v,"bubble")&&!v.hidden){v.bubble=spoken;v.bubbleAt=now;}
 
       v.action="chat";v.moodAt=now;
+      if(v.roles.includes("host")&&s.settings.hostGatherEnabled!==false)s.announcement={hostId:v.id,startedAt:now,endsAt:now+12000};
     }break;}
    case "like":{let n=Math.max(0,Math.min(10000,Math.floor(Number(e.count)||1)));v.likes=Math.min(400,v.likes+n);let units=Math.floor(v.likes/20);if(units>0&&cooldown("like",10000)){xp=Math.min(5,units);v.likes-=xp*20;}v.action="hearts";break;}
    case "gift-preview":P.startGift(s,v,e,now);break;
@@ -71,7 +82,7 @@ function createEngine(){
   else {v.actionAt=now;v.commandAction=!!requestedAction&&v.action===requestedAction;}
   s.revision++;return {viewer:v,speech};
  }
- return {roles,initial,clean,level,allowed,outfits,apply};
+ return {roles,initial,clean,level,allowed,outfits,setLevel,apply};
 }
 const ViewerEngine=createEngine();
 if(typeof module!=='undefined')module.exports=ViewerEngine;

@@ -18,6 +18,7 @@ function createLive(){
    const u=d.user??d.sender??d,username=text(u.uniqueId??u.unique_id??u.username??u.displayId??d.uniqueId,40).replace(/^@/,""),uid=safeId(u.idStr??u.userIdStr??u.userId??u.id??d.userId);
    if(!username||!uid&&!safeId(username))continue;
    const id="live:"+creator(host)+":"+(uid||username.toLowerCase()),roles=[];if(id.length>100)continue;
+   if(creator(username)===creator(host))roles.push("host");
    let follow=u.followInfo?.followStatus??u.followInfo?.followRole??u.followStatus??u.followRole??d.followRole;
    if([1,2,"1","2"].includes(follow))roles.push("follower");
    if([2,"2"].includes(follow))roles.push("friend");
@@ -56,14 +57,14 @@ function createLive(){
   return out;
  }
  function settings(s){const V=typeof module!=='undefined'?require('./environment'):ViewerEnvironment;let out={...V.config(s)};for(const k of ["scale","limit","spacing","avatarSpacing","avatarTimeout","giftRewardCoins","partyMinCoins","bigPartyMinCoins","partyMaxParticipants"]){if(Number.isFinite(s?.[k]))out[k]=Math.max(({scale:.5,limit:1,spacing:0,avatarSpacing:0,avatarTimeout:30000,giftRewardCoins:1,partyMinCoins:1,bigPartyMinCoins:1,partyMaxParticipants:1})[k],Math.min(({scale:2,limit:100,spacing:40,avatarSpacing:100,avatarTimeout:600000,giftRewardCoins:100000,partyMinCoins:100000,bigPartyMinCoins:100000,partyMaxParticipants:24})[k],s[k]))}
-  for(const k of ["showNickname","showUsername","expressions","partyEnabled","confettiEnabled","balloonsEnabled","spotlightEnabled","comboEnabled","discoEnabled","showTitles"])if(typeof s?.[k]==="boolean")out[k]=s[k];
+  for(const k of ["showNickname","showUsername","expressions","partyEnabled","confettiEnabled","balloonsEnabled","spotlightEnabled","comboEnabled","discoEnabled","showTitles","hostGatherEnabled"])if(typeof s?.[k]==="boolean")out[k]=s[k];
   if(typeof s?.showGiftGuests==="boolean")out.showGiftGuests=s.showGiftGuests;if(typeof s?.powerEnabled==="boolean")out.powerEnabled=s.powerEnabled;if(Number.isInteger(s?.giftMode)&&s.giftMode>=-1&&s.giftMode<=9)out.giftMode=s.giftMode;
-  for(const k of ["avatar","bubble"])if(Array.isArray(s?.[k]))out[k]=s[k].filter(x=>["all","follower","friend","moderator","subscriber","trusted"].includes(x));
+  for(const k of ["avatar","bubble"])if(Array.isArray(s?.[k]))out[k]=s[k].filter(x=>["all","follower","friend","moderator","subscriber","trusted","host"].includes(x));
   if(Array.isArray(s?.blockedWords))out.blockedWords=s.blockedWords.filter(x=>typeof x==="string").slice(0,100).map(x=>x.slice(0,40));
   return out;
  }
  const hasFollow=roles=>Array.isArray(roles)&&(roles.includes("follower")||roles.includes("friend"));
- const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles);
+ const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles)||v.roles.includes("host")||v.progressEdited===true;
  function localSnapshot(s){
   const keep=id=>Object.hasOwn(s.viewers,id)&&keepLocalViewer(s.viewers[id]);
   let viewers=s.viewers;
@@ -75,10 +76,11 @@ function createLive(){
   }
   if(viewers===s.viewers)return s;
   const party=s.party&&keep(s.party.hostId)?{...s.party,participants:s.party.participants.filter(keep)}:null;
-  return {...s,viewers,party};
+  return {...s,viewers,party,announcement:s.announcement&&keep(s.announcement.hostId)?s.announcement:null};
  }
  function removeViewer(s,id){
   delete s.viewers[id];
+  if(s.announcement?.hostId===id)s.announcement=null;
   if(s.party?.hostId===id)s.party=null;
   else if(s.party)s.party.participants=s.party.participants.filter(participant=>participant!==id);
  }
@@ -92,7 +94,7 @@ function createLive(){
    // Roles are additive when a message does not include explicit follow status.
    let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
-   const guest=local&&!hasFollow(roles),giftEvent=e.type==="gift"||e.type==="gift-preview";
+   const guest=local&&!hasFollow(roles)&&!roles.includes("host")&&old?.progressEdited!==true,giftEvent=e.type==="gift"||e.type==="gift-preview";
    if(guest){
     if(old&&!temporary.has(e.id))remove(e.id);
     const giftAllowed=s.settings.showGiftGuests!==false&&(giftEvent||old?.giftFx&&now>=old.giftFx.at&&now-old.giftFx.at<10000);
@@ -102,7 +104,7 @@ function createLive(){
    }else temporary?.delete(e.id);
    if(size>=1000&&!Object.hasOwn(s.viewers,e.id)){
     const firstTemporary=[...(temporary??[])].find(id=>id!==e.id);
-    const candidate=firstTemporary||(!guest&&Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0]?.id);
+    const candidate=firstTemporary||(!local&&!guest&&Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0]?.id);
     if(!candidate){temporary?.delete(e.id);continue;}remove(candidate);
    }
    if(!Object.hasOwn(s.viewers,e.id))size++;

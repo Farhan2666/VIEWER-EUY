@@ -1,7 +1,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../api/room');
-const {localSnapshot}=require('../live');
+const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
 const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','app.js','README.md']);
@@ -9,7 +9,8 @@ async function read(req){let size=0,chunks=[];for await(const chunk of req){size
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
  const bridge=createBridge({makeConnection:host=>new TikTokLiveConnection(host,{processInitialData:false,fetchRoomInfoOnConnect:true,enableExtendedGiftInfo:false,authenticateWs:false,useMobile:false})});
- let state=null,version=0,shuttingDown=false;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
+ const progress=createProgressStore(path.join(path.dirname(root)+'.data','progress.json'),validate);const loaded=progress.load();
+ let state=loaded?.state||null,version=loaded?.version||0,shuttingDown=false;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
@@ -38,7 +39,10 @@ async function main(){
     const d=await read(req);
     if(!d||!validate(d.state)||!Number.isSafeInteger(d.version))return json(400,{error:'Snapshot tidak valid'});
     if(d.version!==version)return json(409,{error:'Dashboard lain telah mengubah data. Muat ulang.'});
-    state=d.state;state.settings.ttsEnabled=false;return json(200,{version:++version});
+    const next=d.state;next.settings.ttsEnabled=false;
+    const snapshot=localSnapshot(next),durable={...snapshot,party:null,announcement:null,viewers:Object.fromEntries(Object.entries(snapshot.viewers).map(([id,v])=>[id,{...v,active:false}]))};
+    try{progress.save({version:version+1,state:durable});}catch(e){console.error('Gagal menyimpan progres lokal:',e.code||e.message);return json(503,{error:'Gagal menyimpan progres ke disk; data belum dikonfirmasi.'});}
+    state=next;return json(200,{version:++version});
    }
    if(u.pathname==='/'&&req.method==='GET'&&!u.search){res.writeHead(302,{Location:'/?demo=1&local=1'});return res.end();}
    const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
