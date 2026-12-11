@@ -1,22 +1,26 @@
-# Viewer Euy — Web Alpha
+# Viewer Euy — Web Alpha 0.2
 
-A browser-only simulator of a transparent pixel-avatar livestream overlay. No real TikTok connection yet.
+Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
 
-## Run
-Serve the root with a static HTTP server, or import the GitHub repository into Vercel using framework Other. Open the dashboard, select a simulated username and role, then generate events. The overlay link (?overlay=1) works in another tab of the same browser profile. OBS has its own browser context and is not synchronized by this local demo.
+## Try
+Open the dashboard on Vercel, choose a username and simulated role, then generate events. The local overlay link (?overlay=1) synchronizes within the same browser profile. OBS has a separate browser context; use the optional cloud overlay only after configuring storage.
 
-## Appearance
-- Optional editable avatar nickname, hidden by default.
-- Separate TikTok username, visible by default.
-- Persistent local level and outfit unlocks keyed by viewer ID.
-- Outfit every 10 levels, up to level 300 in this alpha; additional gift outfit.
-- No combat or inventory UI.
-- Avatar, chat bubble and TTS permission gates are independent.
-- TTS uses browser speech synthesis. Voice availability and autoplay are browser-dependent.
-- Approved 30-character atlas: transparent PNG, 360x88, 15 columns x 2 rows of 24x44. Import through dashboard. Renderer has temporary fallback artwork; upgraded outfits and motion still need final assets.
+- 30 approved pixel avatars included as a low-resolution 180x44 PNG atlas (15 columns x 2 rows). Original 360x88 transparent atlas can be imported as an alternative.
+- Optional nickname hidden by default, separate username, level displayed.
+- Outfit unlock every ten levels (up to 30 milestone outfits in this alpha), gift unlock, gender and outfit commands. Outfit visuals are temporary recolors of the base sprites, not complete new costume designs.
+- Join/chat/like/gift, dance, coins, big head and idle reactions.
+- Independent avatar and chat permissions, configurable blocked words, gift reward threshold, XP cooldowns and recent event deduplication.
+- TTS postponed and disabled even with old settings. No combat/inventory UI.
+- Inactive avatars disappear after 3 minutes without an event. This is not proof that a viewer left.
+
+## Optional cloud demo
+Use a Redis REST store from Vercel Marketplace and configure environment variables directly in Vercel:
+UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, VIEWER_EUY_ADMIN_KEY, VIEWER_EUY_OVERLAY_KEY.
+The two access keys must be distinct, random, and at least 32 characters. Never commit them to GitHub. Connect from the dashboard with admin key; copy the read-only overlay URL with the other key. Keep overlay URLs private. The admin key lives in memory only. Existing cloud data replaces local state on connect. Explicitly sync the initial demo.
+The API uses authenticated GET/POST and compare-and-set, returns a filtered overlay projection, and keeps the latest snapshot for 30 days after each write. This is a single-streamer demo, not multi-tenant production storage. The overlay polls every 3 seconds. No live TikTok roles/events are verified by this simulator. Cloud remains disabled if credentials are absent.
 
 ## Tests
-Run node --test engine.test.js.
+node --test engine.test.js
 
-## Production blockers
-An authorized TikTok event adapter, persistent database, streamer authentication, independent overlay synchronization, server-side event validation and deduplication, moderation, and verified watch time. Do not trust simulated roles, watch time or events as actual TikTok data. This is a demo, not a production streaming service.
+## Remaining
+Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
