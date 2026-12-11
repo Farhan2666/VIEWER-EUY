@@ -1,0 +1,80 @@
+param(
+    [Parameter(Mandatory)][string]$InstallerZip,
+    [Parameter(Mandatory)][string]$TestDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$workspace = [IO.Path]::GetFullPath($TestDirectory)
+if (Test-Path -LiteralPath $workspace) { throw "Test directory already exists: $workspace" }
+[IO.Directory]::CreateDirectory($workspace) | Out-Null
+$root = Join-Path $workspace 'Viewer Euy'
+$node = Join-Path $root 'runtime\node.exe'
+$expanded = Join-Path $workspace 'package'
+$fixture = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$oldPort = $env:VIEWER_EUY_PORT
+
+function Stop-TestViewer {
+    Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
+        Where-Object ExecutablePath -eq $node |
+        ForEach-Object {
+            Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+            Wait-Process -Id $_.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
+        }
+}
+
+function Invoke-TestInstall {
+    $script = Join-Path $expanded 'Viewer Euy\Paket\Viewer Euy.ps1'
+    $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Install -Verify -InstallRoot `"$root`""
+    $stdout = Join-Path $workspace 'installer-output.log'
+    $stderr = Join-Path $workspace 'installer-error.log'
+    $installer = Start-Process powershell.exe -ArgumentList $arguments -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    Wait-Process -InputObject $installer -Timeout 180
+    if ($installer.ExitCode) { throw (Get-Content -LiteralPath $stderr -Raw) }
+    return (Get-Content -LiteralPath $stdout -Raw)
+}
+
+try {
+    Expand-Archive -LiteralPath $InstallerZip -DestinationPath $expanded
+    $fixture.Start()
+    $blockedPort = $fixture.LocalEndpoint.Port
+    $env:VIEWER_EUY_PORT = [string]$blockedPort
+    $fresh = Invoke-TestInstall
+    $port = [int](Get-Content -LiteralPath (Join-Path $root 'port.txt'))
+    if ($fresh -notmatch 'Memasang Viewer Euy' -or $port -eq $blockedPort) {
+        throw 'Fresh install did not detect the port conflict.'
+    }
+    $url = "http://127.0.0.1:$port"
+    if ((Invoke-RestMethod "$url/local/health" -TimeoutSec 5).app -ne 'viewer-euy-local') { throw 'Dashboard server is unhealthy.' }
+    if ((Invoke-WebRequest "$url/" -UseBasicParsing -TimeoutSec 5).Content -notmatch 'environmentMode') { throw 'Background controls missing.' }
+    Write-Output 'Passed fresh install and occupied-port fallback.'
+
+    $previousPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
+    # Simulate an existing Beta 4 install, which had neither a version marker nor a saved port.
+    [IO.File]::Delete((Join-Path $root 'version.txt'))
+    [IO.File]::Delete((Join-Path $root 'port.txt'))
+    Set-Content -LiteralPath (Join-Path $root 'test-state.txt') -Value 'keep me'
+    $upgraded = Invoke-TestInstall
+    $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
+    if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.5') { throw 'Installed version is incorrect.' }
+    Write-Output 'Passed upgrade and local state preservation.'
+    $probe = [Net.Sockets.TcpClient]::new()
+    try { $probe.Connect('127.0.0.1', $blockedPort) }
+    finally { $probe.Dispose() }
+
+    Stop-TestViewer
+    $env:VIEWER_EUY_PORT = $null
+    $launcher = Join-Path $root 'Buka Viewer Euy.cmd'
+    $cmd = Start-Process cmd.exe -ArgumentList "/d /c `"`"$launcher`" --verify`"" -WindowStyle Hidden -PassThru
+    Wait-Process -InputObject $cmd -Timeout 30
+    if ($cmd.ExitCode -or (Invoke-RestMethod "$url/local/health" -TimeoutSec 5).app -ne 'viewer-euy-local') {
+        throw 'The launcher did not reopen the saved port.'
+    }
+    Write-Output 'Passed fresh install, occupied-port fallback, upgrade, local state preservation, and reopen on saved port.'
+} finally {
+    $env:VIEWER_EUY_PORT = $oldPort
+    $fixture.Stop()
+    Stop-TestViewer
+}

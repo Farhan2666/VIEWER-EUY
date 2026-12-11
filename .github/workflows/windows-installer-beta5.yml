@@ -1,0 +1,33 @@
+name: Viewer Euy Windows Beta 5
+on:
+  push:
+    branches: ['release/local-0.9-beta.5']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the released Beta 4 base package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.0-local-beta.4 --repo $env:GITHUB_REPOSITORY --pattern Viewer-Euy-Windows-x64.zip --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build and test the Beta 5 Windows package
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64-beta5.zip'
+          & './windows/Build Installer.ps1' -Beta4Zip (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') -OutputZip $zip
+          & './windows/Test Installer.ps1' -InstallerZip $zip -TestDirectory (Join-Path $env:RUNNER_TEMP 'viewer-euy-smoke')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Windows-x64-beta5
+          path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta5.zip
+          if-no-files-found: error
