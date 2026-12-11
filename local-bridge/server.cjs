@@ -1,5 +1,5 @@
 'use strict';
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../api/room');
 const {localSnapshot}=require('../live');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
@@ -9,7 +9,7 @@ async function read(req){let size=0,chunks=[];for await(const chunk of req){size
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
  const bridge=createBridge({makeConnection:host=>new TikTokLiveConnection(host,{processInitialData:false,fetchRoomInfoOnConnect:true,enableExtendedGiftInfo:false,authenticateWs:false,useMobile:false})});
- let state=null,version=0;
+ let state=null,version=0;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
@@ -22,7 +22,13 @@ async function main(){
    if(u.pathname==='/local/disconnect'&&req.method==='POST')return json(200,{ok:bridge.disconnect((await read(req)).generation)});
    if(u.pathname==='/local/events'&&req.method==='GET')return json(200,bridge.read(Number(u.searchParams.get('generation')),Number(u.searchParams.get('after'))));
    if(u.pathname==='/local/room'){
-    if(req.method==='GET')return json(200,{version,state:state?(u.searchParams.get('dashboard')==='1'?localSnapshot(state):projection(state)):null});
+    if(req.method==='GET'){
+     if(u.searchParams.get('dashboard')==='1')return json(200,{version,state:state?localSnapshot(state):null});
+     const cursor=boot+':'+version+':'+Math.floor(Date.now()/2000);
+     if(u.searchParams.get('since')===cursor)return json(200,{version,cursor,unchanged:true});
+     if(cachedCursor!==cursor){cachedCursor=cursor;cachedProjection=state?projection(state):null;}
+     return json(200,{version,cursor,state:cachedProjection});
+    }
     const d=await read(req);
     if(!d||!validate(d.state)||!Number.isSafeInteger(d.version))return json(400,{error:'Snapshot tidak valid'});
     if(d.version!==version)return json(409,{error:'Dashboard lain telah mengubah data. Muat ulang.'});
