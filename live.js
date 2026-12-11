@@ -13,7 +13,7 @@ function createLive(){
   for(const m of list.slice(0,250)){
    if(!m||typeof m!=="object"||m.isHistory||m.data?.isHistory)continue;
    let d=m.data?.decoded??m.data??m.payload??m.message??m,kind=m.type==="event"?m.event:m.type??m.event??m.method??m.messageType;
-   let type=types[kind];if(!type||!d||typeof d!=="object")continue;
+   let type=Object.hasOwn(types,kind)?types[kind]:null;if(!type||!d||typeof d!=="object")continue;
    const u=d.user??d.sender??d,username=text(u.uniqueId??u.unique_id??u.username??u.displayId??d.uniqueId,40).replace(/^@/,""),uid=safeId(u.idStr??u.userIdStr??u.userId??u.id??d.userId);
    if(!username||!uid&&!safeId(username))continue;
    const id="live:"+creator(host)+":"+(uid||username.toLowerCase()),roles=[];
@@ -52,7 +52,7 @@ function createLive(){
  function apply(E,s,events,now=Date.now()){
   let accepted=0;for(const e of events){
    if(!e.id.startsWith("live:"))continue;const old=s.viewers[e.id];
-   if(Object.keys(s.viewers).length>=1000&&!old){const candidate=Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0];if(!candidate)continue;delete s.viewers[candidate.id];}
+   if(Object.keys(s.viewers).length>=1000&&!old){const candidate=Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0];if(!candidate)continue;delete s.viewers[candidate.id];if(s.party?.hostId===candidate.id)s.party=null;else if(s.party)s.party.participants=s.party.participants.filter(id=>id!==candidate.id);}
    // Roles are additive when a message does not include explicit follow status.
    let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
