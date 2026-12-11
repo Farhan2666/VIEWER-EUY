@@ -31,13 +31,13 @@ function createMotion(){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35,top=Math.max(46*scale+6,floor-Math.min(120,h*.24));
   const span=Math.min(w-2*pad,Math.max(115,w*.48)),left=(w-span)/2,right=(w+span)/2;
   if(!p.ready){p.x=clamp(w/2+(random()-.5)*span*.6,pad,w-pad);p.y=clamp(floor-random()*Math.max(0,floor-top),Math.min(top,floor),floor);p.tx=p.x;p.ty=p.y;p.until=now+.35+random();p.ready=true;p.dir="front";p.walking=false;}
-  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,Math.min(top,floor),floor);
+  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,Math.min(top,floor),floor);p.tx=clamp(p.tx,pad,w-pad);p.ty=clamp(p.ty,Math.min(top,floor),floor);
   if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;return p;}
   if(now>=p.until&&Math.hypot(p.tx-p.x,p.ty-p.y)<2){p.tx=left+random()*Math.max(0,right-left);p.ty=Math.min(top,floor)+random()*Math.max(0,floor-top);p.until=Infinity;}
   let dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
   if(d<2){p.walking=false;if(!Number.isFinite(p.until))p.until=now+1+random()*3;return p;}
   const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5)),step=Math.min(d,dt*speed);
-  p.x+=dx/d*step;p.y+=dy/d*step;p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
+  p.x+=dx/d*step;p.y+=dy/d*step;p.gait=(p.gait||0)+step/Math.max(8,22*scale);p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
  }
  const overlaps=(a,b,gap=0)=>a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;
  function placeBubble(item,occupied,w,h,gap=6){
