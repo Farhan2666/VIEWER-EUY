@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.7') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.8') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -78,6 +78,7 @@ try {
     if ($page.Content -notmatch 'giftFxTest' -or (Invoke-WebRequest "$url/motion.js" -UseBasicParsing).Content -notmatch 'giftfx' -or (Invoke-WebRequest "$url/live.js" -UseBasicParsing).Content -notmatch 'gift-preview') { throw 'Beta 7 gift runtime missing.' }
     & $node --check (Join-Path $root 'app\local-bridge\bridge.cjs')
     if ($LASTEXITCODE) { throw 'Packaged bridge syntax invalid.' }
+    if ($page.Content -notmatch 'powerEnabled' -or $page.Content -notmatch '!kamehameha' -or (Invoke-WebRequest "$url/motion.js" -UseBasicParsing).Content -notmatch 'powerPhase') { throw 'Beta 8 power runtime missing.' }
     $deny = $false
     try { Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'='http://example.invalid'} | Out-Null }
     catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $deny=$true } }

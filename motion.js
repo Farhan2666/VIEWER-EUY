@@ -16,13 +16,34 @@ function createMotion(){
  const frames={idle:16,walk:32,dance:48,coins:48,hearts:32,gift:32,peek:48,levelup:32,chat:24,wave:32,jump:32,cheer:48,clap:32,spin:48,sit:16,sleep:16,panic:48,joke:32};
  for(let i=0;i<10;i++)frames["giftfx"+i]=60;
  const isGiftFx=a=>typeof a==="string"&&/^giftfx[0-9]$/.test(a);
- const fps=action=>isGiftFx(action)?59/3.6:action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
+ frames.supersaiyan=129;frames.kamehameha=109;
+ const isPower=a=>a==="supersaiyan"||a==="kamehameha";
+ const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
+ function powerPhase(action,t){
+  t=Math.max(0,t);
+  if(action==="supersaiyan"){
+   const charge=smooth(0,1.65,t),burst=smooth(1.35,1.85,t)*(1-smooth(2.05,2.8,t)),fade=1-smooth(5.2,6.4,t);
+   return {charge,burst,fade,aura:charge*fade,beam:0,orb:0,gold:Math.round(4*smooth(1.35,2.1,t)*fade)/4};
+  }
+  const charge=smooth(.2,2.05,t),fire=smooth(2.05,2.35,t),fade=1-smooth(4.1,5.4,t),beam=fire*fade,orb=charge*(1-fire)*fade;
+  return {charge,burst:fire*(1-smooth(2.4,3,t)),fade,aura:charge*fade,beam,orb,gold:fade};
+ }
+ const fps=action=>isPower(action)?20:isGiftFx(action)?59/3.6:action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
  const poseChannels=["legL","legR","armL","armR","bob","hip","head","headScale"];
  const directions=["front","right","back","left"];
  const noNeighbors=[];
  function keyframe(action,f,n){
   const q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
-  if(isGiftFx(action)){
+  if(isPower(action)){
+   const t=f/20,z=powerPhase(action,t),a=z.aura,ready=z.charge*z.fade,pulse=Math.sin(t*7);
+   if(action==="supersaiyan"){
+    const brace=(1-smooth(1.3,1.9,t))*a,raise=smooth(1.35,2.05,t)*z.fade;
+    Object.assign(p,{legL:1.6*a,legR:-1.6*a,armL:-2*brace-5.7*raise,armR:-2*brace-5.7*raise,bob:-2*brace+(2.8+.6*pulse)*raise+4*z.burst,hip:.32*pulse*a,head:-.9*brace+.5*raise});
+   }else{
+    Object.assign(p,{legL:2.1*ready,legR:-1.7*ready,armL:-6.4*ready+2.1*z.beam,armR:-3.5*ready-3.3*z.beam,bob:-1.8*ready+2.6*z.burst,hip:-2.1*ready+4.1*z.beam,head:-.8*ready+.8*z.beam});
+   }
+  }
+  else if(isGiftFx(action)){
    const u=f/(n-1),mode=Number(action.slice(-1)),r=Math.max(0,Math.min(1,u/.14,(1-u)/.18)),e=r*r*(3-2*r),q=u*Math.PI*2,beat=Math.sin(q*3),hop=Math.sin(q*2)**2;
    switch(mode){
     case 0:Object.assign(p,{armL:-6*e,armR:-6*e,bob:(2+hop)*e,head:.9*Math.sin(q)*e});break;
@@ -60,7 +81,7 @@ function createMotion(){
   if(!Object.hasOwn(sequences,action))action="idle";
   const sequence=sequences[action],n=sequence.length,idle=action==="idle";
   const time=Math.max(0,t+(idle?phase:0)),sample=time*fps(action);
-  const at=action==="peek"||isGiftFx(action)?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
+  const at=action==="peek"||isGiftFx(action)||isPower(action)?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
   const a=sequence[index],b=sequence[(index+1)%n];
   for(const channel of poseChannels)out[channel]=a[channel]+(b[channel]-a[channel])*mix;
   out.frame=index;out.blink=idle?Math.floor(time*6)%31<2:a.blink;out.turn=a.turn;
@@ -111,7 +132,7 @@ function blendPose(p,target,action,dt,walking=false){
  const out=p.renderedPose??={};
  const channels=["legL","legR","armL","armR","bob","hip","head","headScale","strideL","strideR","air","sittingBlend"];
  const stride=walking||action==="walk";
- const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:(isGiftFx(action)||["jump","cheer","levelup","dance","coins"].includes(action))?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
+ const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:(isGiftFx(action)||isPower(action)||["jump","cheer","levelup","dance","coins"].includes(action))?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))*(p.renderAction===action?27:15));
  for(const channel of channels){const fallback=channel==="headScale"?1:0;const value=Number.isFinite(desired[channel])?desired[channel]:fallback;out[channel]=Number.isFinite(out[channel])?out[channel]+(value-out[channel])*blend:value;}
  p.renderAction=action;out.frame=target.frame;out.turn=target.turn;out.blink=!!target.blink;out.talk=!!target.talk;
@@ -257,7 +278,7 @@ function blendPose(p,target,action,dt,walking=false){
  }return items;
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*(["left","right"].includes(old)?0.95:1.38))return dx<0?"left":"right";return dy<0?"back":"front";}
- return {separate,moods,mood,pose,reactionAge,visualReaction,locomotionPose,blendPose,frames,layout,direction,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ return {separate,moods,mood,pose,powerPhase,reactionAge,visualReaction,locomotionPose,blendPose,frames,layout,direction,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;

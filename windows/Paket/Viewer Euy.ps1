@@ -114,6 +114,29 @@ function Assert-ViewerIdle($Listener) {
     }
 }
 
+function Move-ViewerDirectory([string]$Source, [string]$Destination) {
+    # Windows may hold transient handles after stopping Node or scanning extracted files.
+    for ($attempt = 0; $attempt -lt 24; $attempt++) {
+        try { [IO.Directory]::Move($Source, $Destination); return }
+        catch {
+            if (!(Test-Path -LiteralPath $Source) -or (Test-Path -LiteralPath $Destination) -or $attempt -eq 23) { throw }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+}
+
+function Stop-ViewerProcesses([string]$Root) {
+    foreach ($running in @(Get-ViewerProcess $Root)) {
+        $process = Get-Process -Id $running.ProcessId -ErrorAction SilentlyContinue
+        if (!$process) { continue }
+        try {
+            if (!$process.HasExited) { $process.Kill() }
+            if (!$process.WaitForExit(10000)) { throw 'Server Viewer Euy belum berhenti. Tutup aplikasi lalu coba lagi.' }
+        } finally { $process.Dispose() }
+    }
+    if (@(Get-ViewerProcess $Root).Count) { throw 'Server Viewer Euy masih berjalan; instalasi lama tidak diubah.' }
+}
+
 function Install-Viewer([int]$PreferredPort) {
     if ([IO.Path]::GetFileName($root) -ne 'Viewer Euy' -or $root -eq $PSScriptRoot) {
         throw 'Folder tujuan instalasi tidak valid.'
@@ -130,7 +153,7 @@ function Install-Viewer([int]$PreferredPort) {
         }
     }
     if (!(Test-Path -LiteralPath $root) -and (Test-Path -LiteralPath $previous)) {
-        [IO.Directory]::Move($previous, $root)
+        Move-ViewerDirectory $previous $root
     }
     if (Test-Path -LiteralPath $previous) {
         throw "Cadangan instalasi sebelumnya masih ada di $previous. Periksa cadangan itu sebelum mencoba lagi."
@@ -152,23 +175,17 @@ function Install-Viewer([int]$PreferredPort) {
         }
         Copy-ViewerFiles $PSScriptRoot $stage
         Assert-ViewerIdle $listener
-        foreach ($running in @(Get-ViewerProcess $root)) {
-            Stop-Process -Id $running.ProcessId
-            Wait-Process -Id $running.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
-        }
-        if (Test-Path -LiteralPath $root) { [IO.Directory]::Move($root, $previous) }
-        [IO.Directory]::Move($stage, $root)
+        Stop-ViewerProcesses $root
+        if (Test-Path -LiteralPath $root) { Move-ViewerDirectory $root $previous }
+        Move-ViewerDirectory $stage $root
         $swapped = $true
         $url = Start-Viewer $root $PreferredPort
     } catch {
         if ($swapped) {
-            foreach ($running in @(Get-ViewerProcess $root)) {
-                Stop-Process -Id $running.ProcessId -ErrorAction SilentlyContinue
-                Wait-Process -Id $running.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
-            }
-            [IO.Directory]::Move($root, $stage)
+            Stop-ViewerProcesses $root
+            Move-ViewerDirectory $root $stage
         }
-        if (Test-Path -LiteralPath $previous) { [IO.Directory]::Move($previous, $root) }
+        if (Test-Path -LiteralPath $previous) { Move-ViewerDirectory $previous $root }
         if ($listener) {
             try { $null = Start-Viewer $root $PreferredPort }
             catch { Write-Warning "Versi lama dipulihkan tetapi gagal dimulai ulang: $_" }

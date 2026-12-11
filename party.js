@@ -1,11 +1,17 @@
 'use strict';
 function createParty(){
- const defaults={partyEnabled:true,partyMinCoins:1,bigPartyMinCoins:1000,partyMaxParticipants:10,confettiEnabled:true,balloonsEnabled:true,spotlightEnabled:true,comboEnabled:true,discoEnabled:false,showTitles:false,familiarityEnabled:false,showGiftGuests:true,giftMode:-1};
+ const defaults={partyEnabled:true,partyMinCoins:1,bigPartyMinCoins:1000,partyMaxParticipants:10,confettiEnabled:true,balloonsEnabled:true,spotlightEnabled:true,comboEnabled:true,discoEnabled:false,showTitles:false,familiarityEnabled:false,showGiftGuests:true,giftMode:-1,powerEnabled:true};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function config(s){let a=s||{};return {...defaults,...Object.fromEntries(Object.keys(defaults).filter(k=>typeof defaults[k]==="boolean").map(k=>[k,typeof a[k]==="boolean"?a[k]:defaults[k]])),partyMinCoins:clamp(Math.floor(Number(a.partyMinCoins)||1),1,100000),bigPartyMinCoins:clamp(Math.floor(Number(a.bigPartyMinCoins)||1000),1,100000),partyMaxParticipants:clamp(Math.floor(Number(a.partyMaxParticipants)||10),1,24),giftMode:Number.isInteger(a.giftMode)&&a.giftMode>=0&&a.giftMode<10?a.giftMode:-1}}
  const giftModes=["Rose Bloom","Heart Shower","Happy Jump","Groove Dance","Coin Rain","Star Blessing","Magic Orbit","Pixel Fireworks","Crystal Aura","Royal Finale"],giftDuration=3600,giftGuestDuration=10000;
  function validFx(f){return !!f&&Number.isInteger(f.mode)&&f.mode>=0&&f.mode<giftModes.length&&Number.isFinite(f.at);}
  function giftVisual(v,now){const f=v?.giftFx;return validFx(f)&&now>=f.at&&now-f.at<giftDuration?{mode:f.mode,action:"giftfx"+f.mode,age:(now-f.at)/1000}:null;}
+ const powerDurations=Object.freeze({supersaiyan:6400,kamehameha:5400});
+ function powerVisual(s,v,now){
+  const fx=v?.powerFx;if(s.settings.powerEnabled===false||!fx||!Object.hasOwn(powerDurations,fx.action)||!Number.isFinite(fx.at)||v.hidden||v.departed)return null;
+  const age=now-fx.at;if(age<0||age>=powerDurations[fx.action])return null;
+  return {action:fx.action,age:age/1000,gold:fx.action==="supersaiyan"||fx.gold===true};
+ }
  function giftGuest(s,v,now){const f=v?.giftFx;return s.settings.showGiftGuests!==false&&validFx(f)&&now>=f.at&&now-f.at<giftGuestDuration;}
  function startGift(s,v,e,now){
   const old=v.giftFx,key=typeof e.giftKey==="string"?e.giftKey.slice(0,128):e.eventId||"";
@@ -52,7 +58,7 @@ function createParty(){
  function familiarNear(v,positions){if(!Array.isArray(v.familiar))return null;for(const a of v.familiar){const p=positions.get(a.id);if(a.count>=2&&p?.ready)return p}return null}
 
  function particles(age,w,h,seed=0){const colors=["#ff6688","#ffd567","#77d9ff","#a5ef83","#c9a3ff"];const hash=n=>{let x=Math.sin(n*127.1+seed*.00013)*43758.5453;return x-Math.floor(x)};let confetti=[],balloons=[];for(let i=0;i<90;i++){let delay=hash(i+500)*4;if(age<delay)continue;let y=(age-delay)*(.12+hash(i+200)*.13)*h-12;if(y>h+10)continue;confetti.push({x:hash(i)*w+Math.sin(age*2+i)*15,y,angle:age*(1+hash(i+300)*4)+i,size:3+hash(i+100)*5,color:colors[i%5]})}for(let i=0;i<9;i++){let a=age-hash(i+700)*2;if(a<0)continue;let y=h+35-a*(.10+hash(i+800)*.05)*h;if(y<-40)continue;balloons.push({x:(.07+hash(i+600)*.86)*w+Math.sin(a*1.8+i)*9,y,color:colors[i%5]})}return {confetti,balloons}}
- return {defaults,config,eligible,gift,active,target,move,title,meet,familiarNear,particles,giftModes,giftDuration,giftGuestDuration,giftVisual,giftGuest,startGift};
+ return {defaults,config,eligible,gift,active,target,move,title,meet,familiarNear,particles,giftModes,giftDuration,giftGuestDuration,giftVisual,giftGuest,startGift,powerVisual,powerDurations};
 }
 const ViewerParty=createParty();
 if(typeof module!=='undefined')module.exports=ViewerParty;

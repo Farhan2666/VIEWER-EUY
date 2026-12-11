@@ -17,7 +17,7 @@ function createEngine(){
   v.eventIds??=[];if(e.eventId){const eid=clean(e.eventId,128);if(v.eventIds.includes(eid))return {viewer:v,speech:"",duplicate:true};v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();}
   let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="",requestedAction="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
-  if(e.type==="leave"){v.active=false;v.departed=true;delete v.giftFx;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
+  if(e.type==="leave"){v.active=false;v.departed=true;delete v.giftFx;delete v.powerFx;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
   if(v.departed&&e.type!=="join")return {viewer:v,speech,ignored:true};
   if(e.type==="join")v.departed=false;
   const previousAction=v.action,previousAt=v.actionAt,previousMood=v.mood,previousMoodAt=v.moodAt,previousWasCommand=v.commandAction===true;
@@ -33,7 +33,15 @@ function createEngine(){
     else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){const list=outfits(v),index=Number(command[1])-1;const outfit=list[index]??(list.includes(index)?index:undefined);if(outfit!==undefined)v.outfit=outfit;}
     else if(command[0]==="!accessory"){const max=Math.min(50,v.level);if(command[1]==="auto")v.accessory=0;else if(command[1]==="off")v.accessory=-1;else if(/^\d+$/.test(command[1]||"")){const n=Number(command[1]);if(n<=max)v.accessory=n;}else v.accessory=(v.accessory>0?v.accessory%max:0)+1;}
     else if(["!dance","!wave","!jump","!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=requestedAction=command[0].slice(1);
-    else if(command[0]==="!hide")v.hidden=true;
+    else if(["!supersaiyan","!supersaiya","!ssj","!kamehameha","!kameha","!kamehame","!kamerhameha"].includes(command[0])){
+     const action=["!supersaiyan","!supersaiya","!ssj"].includes(command[0])?"supersaiyan":"kamehameha";
+     if(s.settings.powerEnabled!==false&&!v.hidden&&allowed(s,v,"avatar")&&now-(v.last.powerAny??-Infinity)>=1800&&cooldown("power:"+action,12000)){
+      const old=P.powerVisual(s,v,now);v.last.powerAny=now;
+      v.powerFx={action,at:now,gold:action==="supersaiyan"||old?.gold===true};
+     }
+    }
+    else if(command[0]==="!normal"||command[0]==="!poweroff")delete v.powerFx;
+    else if(command[0]==="!hide"){v.hidden=true;delete v.powerFx;}
     else if(command[0]==="!show")v.hidden=false;
     else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
     else if(!message.startsWith("!")){

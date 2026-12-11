@@ -57,7 +57,7 @@ function createLive(){
  }
  function settings(s){const V=typeof module!=='undefined'?require('./environment'):ViewerEnvironment;let out={...V.config(s)};for(const k of ["scale","limit","spacing","avatarSpacing","avatarTimeout","giftRewardCoins","partyMinCoins","bigPartyMinCoins","partyMaxParticipants"]){if(Number.isFinite(s?.[k]))out[k]=Math.max(({scale:.5,limit:1,spacing:0,avatarSpacing:0,avatarTimeout:30000,giftRewardCoins:1,partyMinCoins:1,bigPartyMinCoins:1,partyMaxParticipants:1})[k],Math.min(({scale:2,limit:100,spacing:40,avatarSpacing:100,avatarTimeout:600000,giftRewardCoins:100000,partyMinCoins:100000,bigPartyMinCoins:100000,partyMaxParticipants:24})[k],s[k]))}
   for(const k of ["showNickname","showUsername","expressions","partyEnabled","confettiEnabled","balloonsEnabled","spotlightEnabled","comboEnabled","discoEnabled","showTitles"])if(typeof s?.[k]==="boolean")out[k]=s[k];
-  if(typeof s?.showGiftGuests==="boolean")out.showGiftGuests=s.showGiftGuests;if(Number.isInteger(s?.giftMode)&&s.giftMode>=-1&&s.giftMode<=9)out.giftMode=s.giftMode;
+  if(typeof s?.showGiftGuests==="boolean")out.showGiftGuests=s.showGiftGuests;if(typeof s?.powerEnabled==="boolean")out.powerEnabled=s.powerEnabled;if(Number.isInteger(s?.giftMode)&&s.giftMode>=-1&&s.giftMode<=9)out.giftMode=s.giftMode;
   for(const k of ["avatar","bubble"])if(Array.isArray(s?.[k]))out[k]=s[k].filter(x=>["all","follower","friend","moderator","subscriber","trusted"].includes(x));
   if(Array.isArray(s?.blockedWords))out.blockedWords=s.blockedWords.filter(x=>typeof x==="string").slice(0,100).map(x=>x.slice(0,40));
   return out;
