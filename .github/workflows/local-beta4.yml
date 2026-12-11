@@ -1,0 +1,121 @@
+name: Viewer Euy Windows Beta 4
+on:
+  push:
+    branches: ['release/local-0.9-beta.4']
+permissions:
+  contents: write
+concurrency:
+  group: viewer-euy-local-beta4
+  cancel-in-progress: false
+jobs:
+  verify-and-package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify syntax and regression tests
+        shell: pwsh
+        run: |
+          node --check motion.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check app.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test environment.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Repackage verified Beta 3 distribution
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inputDir = Join-Path $env:RUNNER_TEMP 'viewer-input'
+          $expanded = Join-Path $env:RUNNER_TEMP 'viewer-expanded'
+          $output = Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip'
+          New-Item -ItemType Directory $inputDir,$expanded | Out-Null
+          gh release download v0.9.0-local-beta.3 --repo $env:GITHUB_REPOSITORY --pattern Viewer-Euy-Windows-x64.zip --dir $inputDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Join-Path $inputDir 'Viewer-Euy-Windows-x64.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne '6a4628a6a561f9bf0e144a8ad44edfa4c4d7eb673fa3c1e39e2eff4c7b7ab79a') { throw 'Beta 3 checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $expanded
+          $matches = @(Get-ChildItem -LiteralPath $expanded -Recurse -File -Filter 'motion.js' | Where-Object { (Test-Path (Join-Path $_.DirectoryName 'app.js')) -and (Test-Path (Join-Path $_.DirectoryName 'index.html')) -and (Test-Path (Join-Path $_.DirectoryName 'local-bridge/server.cjs')) })
+          if ($matches.Count -ne 1) { throw 'Cannot uniquely locate Viewer Euy application inside installer' }
+          $appRoot = $matches[0].DirectoryName
+          if (!(Get-ChildItem -LiteralPath $expanded -Recurse -File -Filter 'node.exe' | Select-Object -First 1)) { throw 'Node runtime missing' }
+          if (!(Get-ChildItem -LiteralPath $expanded -Recurse -File -Filter 'Instal Viewer Euy.cmd' | Select-Object -First 1)) { throw 'Installer launcher missing' }
+          foreach ($file in @('app.js','index.html','api/room.js','live.js','local-bridge/server.cjs')) {
+            $env:VIEWER_PATCH_FILE = Join-Path $appRoot $file
+            $env:VIEWER_PATCH_NAME = $file
+            node -e "const fs=require('node:fs'),cp=require('node:child_process');const norm=s=>s.replace(/\r\n/g,'\n').replace(/\n+$/,'');const original=cp.execFileSync('git',['show','0d0f397b82f55e00c7697884bd44dac8b93a1e60:'+process.env.VIEWER_PATCH_NAME],{encoding:'utf8'});if(norm(fs.readFileSync(process.env.VIEWER_PATCH_FILE,'utf8'))!==norm(original))throw Error('Packaged source differs from verified base: '+process.env.VIEWER_PATCH_NAME);"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item -LiteralPath $file -Destination (Join-Path $appRoot $file) -Force
+            if ($file -notlike '*.html') { node --check (Join-Path $appRoot $file) }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Copy-Item -LiteralPath 'environment.js' -Destination (Join-Path $appRoot 'environment.js') -Force
+          node --check (Join-Path $appRoot 'environment.js')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Reject private profile directories and common credential/state files outside dependencies.
+          $private = @(Get-ChildItem -LiteralPath $expanded -Recurse -Force | Where-Object { $_.FullName -notmatch '[\\/]node_modules[\\/]' -and ($_.Name -match '^(\.env(\..+)?|Local Storage|IndexedDB|Cookies|Login Data|User Data|viewer-data\.json|followers\.json|session\.json) System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($expanded,$output,[IO.Compression.CompressionLevel]::Optimal,$false)
+          Get-FileHash $output -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Windows-x64-beta4
+          path: ${{ runner.temp }}/Viewer-Euy-Windows-x64.zip
+          if-no-files-found: error
+      - name: Publish prerelease only after tests and package verification
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.9.0-local-beta.4'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Beta 4 release already exists; refusing overwrite' }
+          $notes = 'Five pixel environments, manual/automatic theme rotation, weather, avatar shadows, adaptive rendering, cached chat bubbles and reduced unchanged snapshot traffic. Upgrade using the ZIP installer as before. CI runs regression tests and packaged bridge smoke tests. Actual TikTok LIVE Studio visuals and FPS still require real hardware testing.'
+          gh release create $tag (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'Viewer Euy Local 0.9.0 Beta 4 - Windows x64' --prerelease --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+) })
+          if ($private.Count -gt 0) { throw 'Unexpected private state in distribution' }
+          $node = (Get-ChildItem -LiteralPath $expanded -Recurse -File -Filter 'node.exe' | Select-Object -First 1).FullName
+          $env:VIEWER_EUY_PORT = '17852'
+          $proc = Start-Process -FilePath $node -ArgumentList ('"' + (Join-Path $appRoot 'local-bridge/server.cjs') + '"') -WorkingDirectory $appRoot -PassThru
+          try {
+            $origin = 'http://127.0.0.1:17852'
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              try { $health = Invoke-RestMethod "$origin/local/health" -TimeoutSec 2; if ($health.app -eq 'viewer-euy-local') { $ready=$true; break } } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$ready) { throw 'Packaged local bridge failed to start' }
+            $fresh = Invoke-RestMethod "$origin/local/room"
+            if ($null -ne $fresh.state -or $fresh.version -ne 0) { throw 'Fresh server contains unexpected viewer state' }
+            $unchanged = Invoke-RestMethod "$origin/local/room?since=$([uri]::EscapeDataString($fresh.cursor))"
+            if (!$unchanged.unchanged -and $unchanged.cursor -eq $fresh.cursor) { throw 'Snapshot cursor mismatch' }
+            $page = Invoke-WebRequest "$origin/?demo=1&local=1"
+            if ($page.Content -notmatch 'environmentMode' -or $page.Content -notmatch 'environment.js') { throw 'Dashboard environment integration missing' }
+            $script = Invoke-WebRequest "$origin/environment.js"
+            if ($script.Content -notmatch 'ViewerEnvironment') { throw 'Environment module unavailable' }
+          } finally { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory($expanded,$output,[IO.Compression.CompressionLevel]::Optimal,$false)
+          Get-FileHash $output -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Windows-x64-beta4
+          path: ${{ runner.temp }}/Viewer-Euy-Windows-x64.zip
+          if-no-files-found: error
+      - name: Publish prerelease only after tests and package verification
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.9.0-local-beta.4'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Beta 4 release already exists; refusing overwrite' }
+          $notes = 'Animation upgrade: smoother transitions, independent limbs, movement during chat/likes, bounded reaction queue. Install or upgrade from the ZIP as in Beta 3. Original connector and follower data format unchanged. Regression tests and package checksum/base-source verification completed by CI. Windows installer execution, visual quality, actual LIVE and FPS have not been verified for this prerelease.'
+          gh release create $tag (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'Viewer Euy Local 0.9.0 Beta 4 - Windows x64' --prerelease --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
