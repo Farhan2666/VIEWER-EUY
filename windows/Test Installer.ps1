@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.9') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.10') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -79,6 +79,9 @@ try {
     & $node --check (Join-Path $root 'app\local-bridge\bridge.cjs')
     if ($LASTEXITCODE) { throw 'Packaged bridge syntax invalid.' }
     if ($page.Content -notmatch 'powerEnabled' -or $page.Content -notmatch '!kamehameha' -or (Invoke-WebRequest "$url/motion.js" -UseBasicParsing).Content -notmatch 'powerPhase') { throw 'Beta 8 power runtime missing.' }
+    if ($page.Content -notmatch 'musicTools' -or $page.Content -notmatch 'value="rooftop"') { throw 'Music dashboard missing.' }
+    if (!(Test-Path -LiteralPath (Join-Path $root 'app\brave-extension\manifest.json'))) { throw 'Music extension missing.' }
+    if ((Invoke-RestMethod "$url/local/music/status" -TimeoutSec 5).settings.enabled) { throw 'Music must be disabled by default.' }
     $deny = $false
     try { Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'='http://example.invalid'} | Out-Null }
     catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $deny=$true } }

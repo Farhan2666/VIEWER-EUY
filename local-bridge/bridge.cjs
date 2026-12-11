@@ -1,6 +1,6 @@
 'use strict';
 const L=require('../live');
-function createBridge({makeConnection,now=Date.now,limit=2000}){
+function createBridge({makeConnection,now=Date.now,limit=2000,onLiveEvent=()=>{}}){
  const emptyGifts=()=>({raw:0,final:0,preview:0,ignored:0});
  let current=null,generation=0,sequence=0,events=[],status='idle',detail='',gifts=emptyGifts();
  function disconnect(expected){
@@ -23,7 +23,7 @@ function createBridge({makeConnection,now=Date.now,limit=2000}){
     if(type==='gift')gifts.raw++;
     try{const normalized=L.normalize({type,data},host,now());if(type==='gift'&&!normalized.length)gifts.ignored++;for(const event of normalized){
      if(event.type==='gift')gifts.final++;else if(event.type==='gift-preview')gifts.preview++;
-     events.push({seq:++sequence,event});if(events.length>limit)events.shift();
+     try{onLiveEvent(event);}catch{}events.push({seq:++sequence,event});if(events.length>limit)events.shift();
     }}catch{if(type==='gift')gifts.ignored++;}
    };
    for(const type of ['chat','gift','like','member','social','follow','share'])conn.on(type,data=>onEvent(type,data));

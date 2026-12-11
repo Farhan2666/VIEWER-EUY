@@ -6,6 +6,7 @@
  const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
+ const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0;
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
  const overlayTest=overlay&&testRequested&&!directHost&&!remoteToken;
  if(localMode)key="viewer-euy:local:v1";if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
@@ -363,8 +364,10 @@
    L.apply(E,state,L.normalize({messages:batch},host,epoch),epoch);
   }
  }
- const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),environment=V.resolve(cfg,epoch);
- if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
+ const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),musicFrame=musicUI?.get(),musicBeat=MV.sample(musicFrame,epoch),environment=V.resolve(cfg,epoch);
+ if(musicFrame?.playing&&musicFrame.settings.autoClub){environment.theme="rooftop";environment.environmentMode="full";}
+ clubEnergy+=( (musicBeat?.energy||0)-clubEnergy)*Math.min(1,dt*2.5);
+ if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
   const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
@@ -376,7 +379,7 @@
   for(const v of visible){ids.add(v.id);if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false,pose:{}});neighbors.push(positions.get(v.id));}
   for(const id of positions.keys())if(!ids.has(id))positions.delete(id);
   const spacing=state.settings.avatarSpacing,ground=!living&&environment.environmentMode!=="off"?V.bounds(w,h,scale):null;
-   if(living)drawLiving.base(ctx,living,epoch/1000,perf,w,h);else drawEnvironment(ctx,w,h,scale,environment,epoch/1000,perf);
+   if(living){drawLiving.base(ctx,living,epoch/1000,perf,w,h);if(living.map.theme==="rooftop")MV.lights(ctx,living,musicFrame?.settings?.lights??25,clubEnergy,t,perf.mode);}else drawEnvironment(ctx,w,h,scale,environment,epoch/1000,perf);
   const crowd=spacing>0?{neighbors,count:visible.length,spacing,area:M.crowdArea(w,h,scale,visible.length,spacing)}:null;
   const layoutKey=announcement?[announcement.hostId,living?.key||"",w,h,scale,...[...ids].sort()].join("|"):"";if(layoutKey!==gatherKey){gatherKey=layoutKey;gatherLayout=announcement?P.announcementTargets(announcement.hostId,[...ids],w,h,scale,living,ground):null;}
   const partyIds=party?party.participants.filter(id=>ids.has(id)):[],partyIndices=new Map(partyIds.map((id,i)=>[id,i]));
@@ -386,11 +389,11 @@
   if(party)partyBackdrop(party,w,h,scale,partyAge,partyConfig,particles);
   for(const v of visible){
    const p=positions.get(v.id),visual=M.visualReaction(v,p,epoch),giftVisual=P.giftVisual(v,epoch),power=P.powerVisual(state,v,epoch),eventAge=visual?.age||0,celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=giftVisual?giftVisual.age:power?power.age:celebrating?partyAge:eventAge,reaction=!!giftVisual||!!power||celebrating||!!visual,blocksWalk=!!giftVisual||!!power||celebrating||!!visual?.blocksWalk;
-   const gathering=!!announcement&&!!gatherLayout?.has(v.id),first=!p.ready;
+   const gathering=!!announcement&&!!gatherLayout?.has(v.id),first=!p.ready,musicDance=!!musicBeat&&musicFrame.settings.dance&&!announcement&&!celebrating&&!giftVisual&&!power&&(!visual||visual.action==="dance");
    if((p.wasCelebrating||p.wasGathering)&&!celebrating&&!gathering){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
    p.wasCelebrating=celebrating;p.wasGathering=gathering;
-   if(living){if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);}
-    else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,gathering||blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
+   if(living){if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);}
+    else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,gathering||musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
     const safeX=p.x,safeY=p.y;
    if(first&&state.settings.familiarityEnabled&&!celebrating&&!gathering){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
    if(!celebrating&&!gathering&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
@@ -398,12 +401,13 @@
    else if(celebrating&&!power){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
     if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
-   const action=gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
+   const action=musicDance?"dance":gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
    const pose=M.pose(action,gathering?(action==="walk"?(p.gait||0):t):reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=gathering?(p.walking?p.dir:v.id===announcement.hostId?"front":(()=>{const host=gatherLayout.get(announcement.hostId),dx=host.x-p.x,dy=host.y-p.y;return Math.abs(dx)>Math.abs(dy)*1.2?(dx<0?"left":"right"):(dy<0?"back":"front");})()):action==="kamehameha"?(p.x<w*.52?"right":"left"):pose.turn||(blocksWalk?"front":p.dir);
-   if(visual&&!blocksWalk&&p.walking)M.locomotionPose(pose,M.pose("walk",p.gait||0,0,p.walkPose??={}),action);
+   if(musicDance)MV.pose(pose,musicBeat,p.musicStyle??=MV.style(v.id));
+   if(!musicDance&&visual&&!blocksWalk&&p.walking)M.locomotionPose(pose,M.pose("walk",p.gait||0,0,p.walkPose??={}),action);
    pose.talk=action==="chat"&&Math.floor(pose.frame/6)%2===0;pose.gesture=gathering?action==="chat"||action==="walk":reaction||action==="walk";pose.sitting=action==="sit"||action==="sleep";
    let mood="neutral";if(state.settings.expressions!==false){if(power&&action===power.action)mood="angry";else if(giftVisual||celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
-   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering,socialBusy:reaction||gathering});
+   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering||musicDance,socialBusy:reaction||gathering||musicDance,musicDance});
   }
   const scene=announcement?null:ambientSocial(draw,t,scale,party);
   if(scene){
@@ -426,7 +430,7 @@
    if(environment.environmentShadow)V.shadow(ctx,x,y,scale,pose.air);
    if(powered.has(v.id))powerBack(a,perf);const gold=a.power?.gold?M.powerPhase(a.power.action,a.power.age).gold:0;
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(scale,scale);sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
-   effects(action,x,y,age,scale);
+   if(!a.musicDance)effects(action,x,y,age,scale);
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);
@@ -436,7 +440,7 @@
   }
   if(party)partyFront(party,w,partyConfig,particles);
   const stats=drawBubbles(draw,w,h,epoch);
-  if(announcement){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
+  if(announcement){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}else if(musicFrame?.playing&&musicFrame.title){text(fitLabel("Now playing: "+musicFrame.title+(musicFrame.by?" • @"+musicFrame.by.replace(/^@/,""):""),Math.max(60,w-30),12),w/2,18,12,"#d5c9f0");}
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu"+(party?" · Pesta "+party.tier:"");if($("capacity").textContent!==label)$("capacity").textContent=label;}
   paintCount++;if(cfg.renderQuality==="auto")budget=V.frameBudget(budget,performance.now()-started,gap,now);
  }if(!overlay&&galleryDirty)renderGallery();last=now;requestAnimationFrame(frame);}

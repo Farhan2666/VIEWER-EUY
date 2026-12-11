@@ -3,7 +3,7 @@
 // share one logical map; the existing avatar atlas and progression are untouched.
 function createLivingWorld(){
  const WIDTH=480,HEIGHT=270,STEP=10,COLS=48,ROWS=27;
- const themes=['garden','palm','battlefield'];
+ const themes=['garden','palm','battlefield','rooftop'];
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const noise=n=>{const v=Math.sin(n*127.1+91.7)*43758.5453;return v-Math.floor(v);};
  const box=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(0,Math.round(w)),Math.max(0,Math.round(h)));};
@@ -34,6 +34,12 @@ function createLivingWorld(){
    for(const [x,y] of [[121,62],[359,62],[117,192],[359,192],[91,105],[399,163],[202,101],[278,168]])add('flowers',x,y,12,6);
    water=[pond(0,172,84,28),pond(396,172,84,28)];
    bridges=[{x:54,y:166,w:30,h:40},{x:396,y:166,w:30,h:40}];
+  }else if(theme==='rooftop'){
+   grass='#34334c';dark='#29283c';light='#414059';
+   add('dj',240,83,26,11);add('speaker',153,83,9,8);add('speaker',327,83,9,8);
+   for(const [x,y] of [[54,106],[426,106],[54,199],[426,199]])add('lounge',x,y,18,10);
+   for(const [x,y] of [[91,73],[389,73],[91,234],[389,234]])add('planter',x,y,11,8);
+   for(const [x,y] of [[110,153],[370,153],[110,216],[370,216]])add('lamp',x,y,4,4);
   }else{
    grass='#4b6947';dark='#344d3b';light='#658050';
    path(24,31,130,78);path(65,75,350,40);path(205,0,70,190);path(45,139,390,40);path(325,167,128,103);path(79,156,44,114);
@@ -139,6 +145,18 @@ function createLivingWorld(){
   walk(p,dt,s,scale);p.walking=false;p.until=now+.6;return p;
  }
  function terrain(c,m){
+  if(m.theme==='rooftop'){
+   box(c,0,0,WIDTH,HEIGHT,'#151c33');
+   for(let i=0;i<20;i++){const x=i*25,y=10+noise(i+91)*23,w=18+noise(i+7)*13;box(c,x,y,w,70-y,'#283149');for(let yy=y+6;yy<62;yy+=7)for(let xx=x+4;xx<x+w-2;xx+=6)if(noise(xx+yy*19)>.48)box(c,xx,yy,2,3,noise(xx+yy)>.6?'#c7a46a':'#617c9e');}
+   box(c,10,37,460,224,'#26263b');box(c,15,42,450,214,'#37364d');
+   for(let y=45;y<255;y+=12)for(let x=17;x<463;x+=12){box(c,x,y,11,11,noise(x+y*7)>.5?'#3e3d55':'#38374f');}
+   box(c,10,35,460,5,'#666b85');box(c,10,257,460,5,'#666b85');box(c,10,36,4,224,'#666b85');box(c,466,36,4,224,'#666b85');
+   box(c,118,103,244,105,'#242438');box(c,122,107,236,97,'#4a4465');
+   for(let j=0;j<5;j++)for(let i=0;i<10;i++)box(c,124+i*23,111+j*18,21,16,['#5a5078','#4b5677','#60506f'][(i+j)%3]);
+   box(c,180,56,120,31,'#26283e');box(c,182,57,116,3,'#7e7d9d');box(c,186,90,108,5,'#615778');
+   for(let i=0;i<20;i++){box(c,20+i*23,39,3,3,i%2?'#e7c48b':'#9b91c0');box(c,20+i*23,254,3,2,'#a7a2c3');}
+   return;
+  }
   box(c,0,0,WIDTH,HEIGHT,m.grass);
   for(let y=0;y<HEIGHT;y+=6)for(let x=0;x<WIDTH;x+=6){
    const n=noise(x*73+y*13);if(n<.28)box(c,x,y,6,6,m.dark);else if(n>.72)box(c,x,y,6,6,m.light);
@@ -171,7 +189,17 @@ function createLivingWorld(){
  function sprite(c,p){
   const x=48,y=58;const shadow=()=>ellipse(c,x,y+1,Math.max(5,p.rx+3),Math.max(3,p.ry*.55),'rgba(20,37,25,.32)');
   shadow();
-  if(p.type==='tree'){
+  if(p.type==='dj'){
+   box(c,x-29,y-23,58,26,'#202035');box(c,x-28,y-25,56,9,'#66607f');box(c,x-25,y-14,50,11,'#49415e');box(c,x-24,y-3,48,3,'#8072aa');
+   for(const dx of [-16,16]){ellipse(c,x+dx,y-21,8,5,'#242338');ellipse(c,x+dx,y-21,3,2,'#b9a6db');}
+   box(c,x-5,y-24,10,7,'#312e45');for(let i=0;i<5;i++)box(c,x-4+i*2,y-22,1,2,'#9cc4bc');
+  }else if(p.type==='speaker'){
+   box(c,x-9,y-29,18,29,'#222239');box(c,x-7,y-27,14,25,'#44445d');for(const dy of [-20,-8]){ellipse(c,x,y+dy,5,5,'#222338');ellipse(c,x,y+dy,2,2,'#777494');}
+  }else if(p.type==='lounge'){
+   box(c,x-19,y-17,38,17,'#25273c');box(c,x-17,y-15,34,7,'#736284');box(c,x-16,y-7,32,7,'#927da3');box(c,x-19,y-11,4,12,'#544660');box(c,x+15,y-11,4,12,'#544660');
+  }else if(p.type==='planter'){
+   box(c,x-11,y-11,22,12,'#64516b');box(c,x-9,y-12,18,3,'#91809d');for(const dx of [-7,0,7]){ellipse(c,x+dx,y-16,7,8,'#3d775f');ellipse(c,x+dx-1,y-18,4,5,'#6f9c79');}
+  }else if(p.type==='tree'){
    box(c,x-4,y-27,9,27,'#654735');box(c,x-2,y-26,3,24,'#a3794b');
    for(const [dx,dy,rx,ry] of [[0,-37,17,16],[-13,-29,13,12],[14,-29,13,12],[0,-22,19,11]]){
     ellipse(c,x+dx,y+dy,rx,ry,'#244e36');ellipse(c,x+dx-1,y+dy-3,rx-2,ry-2,'#3f7742');ellipse(c,x+dx-4,y+dy-6,rx*.6,ry*.5,'#669a4d');
@@ -228,7 +256,7 @@ function createLivingWorld(){
    const item={ground,sprites};cache.set(m.theme,item);return item;
   }
   function base(c,s,t,perf,w,h){
-   const m=s.map,a=get(m);if(s.full)box(c,0,0,w,h,'#263c30');
+   const m=s.map,a=get(m);if(s.full)box(c,0,0,w,h,m.theme==='rooftop'?'#151c33':'#263c30');
    c.save();c.imageSmoothingEnabled=false;c.drawImage(a.ground,s.left,s.top,s.width,s.height);
    c.translate(s.left,s.top);c.scale(s.unit,s.unit);
    for(let i=0;i<Math.min(perf.effects,12);i++)for(const r of m.water){
@@ -258,6 +286,7 @@ function createLivingWorld(){
    c.restore();return cursor;
   }
   function finish(c,s,environment,t,perf){
+   if(s.map.theme==='rooftop')return;
    c.save();c.beginPath();c.rect(s.left,s.top,s.width,s.height);c.clip();c.translate(s.left,s.top);c.scale(s.unit,s.unit);
    const night=environment.time==='night',evening=environment.time==='evening';
    if(night||evening){box(c,0,0,WIDTH,HEIGHT,night?'rgba(21,35,76,.43)':'rgba(126,65,41,.14)');

@@ -1,6 +1,6 @@
 'use strict';
 function createEnvironment(){
- const themes=["garden","palm","battlefield","village","beach","city","snow"],autoThemes=["garden","palm","battlefield"],modes=["off","ground","light","full"],weathers=["auto","clear","rain","snow","fireflies"],qualities=["auto","low","balanced","high"];
+ const themes=["garden","palm","battlefield","rooftop","village","beach","city","snow"],autoThemes=["garden","palm","battlefield"],modes=["off","ground","light","full"],weathers=["auto","clear","rain","snow","fireflies"],qualities=["auto","low","balanced","high"];
  const defaults={environmentMode:"light",environmentTheme:"garden",environmentAuto:true,environmentInterval:5,environmentWeather:"auto",environmentTime:"auto",environmentShadow:true,renderQuality:"auto",previewEnabled:true};
  const pick=(v,a,d)=>a.includes(v)?v:d;
  function config(s){
@@ -35,7 +35,7 @@ function createEnvironment(){
   city:["#788ba6","#394a63","#4f637e","#a3afc3","#29354a","#202c49","#38486b","#ffd487","#4c7181","#637a91"],
   snow:["#e0edf4","#aec6d6","#c6d9e5","#f7ffff","#819dad","#a8c0dc","#d0e0e7","#f4ce91","#527985","#806c68"]
  };
- colors.palm=colors.garden;colors.battlefield=colors.village;
+ colors.palm=colors.garden;colors.battlefield=colors.village;colors.rooftop=colors.city;
  const hash=n=>{const q=Math.sin(n*127.1+91.7)*43758.5453;return q-Math.floor(q);};
  function rect(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(0,Math.round(w)),Math.max(0,Math.round(h)));}
  function prop(c,p,theme,x,y,i){

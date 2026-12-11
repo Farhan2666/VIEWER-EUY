@@ -1,0 +1,32 @@
+'use strict';
+const ViewerMusicUI=(()=>{
+ function start({overlay=false}={}){
+  let frame=null,revision='',pollTimer=null,stopped=false;
+  const $=id=>document.getElementById(id);
+  const request=async(op,data)=>{const r=await fetch('/local/music/'+op,{method:data===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Viewer-Local':'1'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('Music bridge '+r.status);return r.json();};
+  const readFrame=async()=>{try{frame=await request('frame');}catch{frame=null;}if(!stopped)pollTimer=setTimeout(readFrame,frame?.playing?125:650);};void readFrame();
+  if(!overlay){
+   const section=$('musicTools');section.hidden=false;
+   const message=t=>$('musicMessage').textContent=t;
+   const render=s=>{
+    $('musicConnection').textContent=(s.connected?'Brave terhubung':'Brave belum terhubung')+(s.capture?' • audio analyzer aktif':' • beat belum aktif')+(s.error?' • '+s.error:'');
+    $('musicMessage').textContent=s.message+(s.pending?' • mencari '+s.pending:'');
+    $('musicKeyState').textContent=s.hasKey?'API key aktif sampai server dimatikan':'Link video bisa dipakai tanpa API key.';
+    const signature=JSON.stringify([s.current,s.queue,s.mode]);if(signature===revision)return;revision=signature;
+    $('musicNow').textContent=s.current?s.current.title+' — '+s.current.by+' ('+s.mode+')':'Belum ada lagu dalam antrean';
+    const list=$('musicQueue');list.replaceChildren();s.queue.forEach((song,i)=>{const li=document.createElement('li'),b=document.createElement('button');li.textContent=song.title+' — '+song.by+' ';b.type='button';b.textContent='Hapus';b.onclick=()=>action('control',{action:'remove',index:i});li.append(b);list.append(li);});
+   };
+   const action=async(op,data)=>{try{const s=await request(op,data);if(s.settings)render(s);return s;}catch(e){message(e.message);return null;}};
+   const initial=async()=>{const s=await action('status');if(s){for(const [id,key] of [['musicEnabled','enabled'],['musicAutoClub','autoClub'],['musicDance','dance'],['musicShorthand','shorthand']])$(id).checked=s.settings[key];$('musicLights').value=s.settings.lights;$('musicScope').value=s.settings.scope;}};void initial();
+   const update=()=>action('config',{enabled:$('musicEnabled').checked,autoClub:$('musicAutoClub').checked,dance:$('musicDance').checked,shorthand:$('musicShorthand').checked,lights:Number($('musicLights').value),scope:$('musicScope').value});
+   for(const id of ['musicEnabled','musicAutoClub','musicDance','musicShorthand','musicLights','musicScope'])$(id).onchange=update;
+   $('musicSaveKey').onclick=async()=>{await action('config',{apiKey:$('musicKey').value.trim()});$('musicKey').value='';};
+   $('musicPair').onclick=async()=>{const s=await action('pair',{});if(s){$('musicPairCode').value=s.port+':'+s.token;try{await navigator.clipboard.writeText($('musicPairCode').value);}catch{}message('Masukkan kode ini pada ekstensi di tab YouTube khusus.');}};
+   $('musicAdd').onclick=async()=>{const q=$('musicQuery').value.trim();if(q){const s=await action('request',{query:q});if(s?.ok)$('musicQuery').value='';}};
+   for(const [id,a] of [['musicPlay','play'],['musicPause','pause'],['musicSkip','skip'],['musicClear','clear']])$(id).onclick=()=>{if(a!=='clear'||confirm('Hapus seluruh antrean lagu?'))action('control',{action:a});};
+   const refresh=async()=>{if(stopped)return;try{render(await request('status'));}catch{}setTimeout(refresh,1000);};void refresh();
+  }
+  return {get:()=>frame,stop(){stopped=true;clearTimeout(pollTimer);}};
+ }
+ return {start};
+})();

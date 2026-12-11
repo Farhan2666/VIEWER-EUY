@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),A=require('node:assert/strict'),W=require('./living-world'),V=require('./environment'),E=require('./engine'),L=require('./live'),{projection}=require('./api/room');
 test('three original worlds and obstacle-free connected waypoint routes',()=>{
- A.deepEqual(W.themes,['garden','palm','battlefield']);A.ok(W.maps.garden.props.some(p=>p.type==='fountain'&&p.x===240));A.ok(W.maps.palm.props.filter(p=>p.type==='palm').length>=10);
+ A.deepEqual(W.themes,['garden','palm','battlefield','rooftop']);A.ok(W.maps.garden.props.some(p=>p.type==='fountain'&&p.x===240));A.ok(W.maps.palm.props.filter(p=>p.type==='palm').length>=10);
  A.deepEqual(W.maps.battlefield.props.filter(p=>p.type==='base').map(p=>p.team),['blue','red']);
  for(const map of Object.values(W.maps)){
   A.ok(map.nodes.length>300);const start=map.nodes[0];
