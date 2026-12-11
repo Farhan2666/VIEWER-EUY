@@ -11,7 +11,7 @@
  state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
  const channel=!accountMode&&!remoteToken&&!directHost&&!overlayTest&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:accountMode?"account-session":"",version:accountMode?account.row.version:0,busy:false,pending:false,timer:null,failures:0};
  const canvas=overlay?$("world"):$("preview");let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
- const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0;
+ const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0,testStep=-1;
  if(overlay)document.body.classList.add("overlay");
  function syncAtlas(){const src=state.atlas||VIEWER_ATLAS;if(src===atlasSource)return;atlasSource=src;atlasReady=false;atlas=new Image();atlas.onload=()=>{atlasReady=(atlas.naturalWidth===360&&atlas.naturalHeight===88)||(atlas.naturalWidth===180&&atlas.naturalHeight===44);tiles.clear();galleryDirty=true;};atlas.onerror=()=>{atlasReady=false};atlas.src=src;}
  function status(s){if(!overlay)$("status").textContent=s;}
@@ -169,7 +169,23 @@
   ctx.fillStyle="#30263b";ctx.beginPath();ctx.roundRect((w-width)/2,5,width,23,8);ctx.fill();ctx.fillStyle="#ffdc85";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,w/2,16);ctx.restore();
  }
  function frame(now){
- if(overlayTest&&(!testAt||now-testAt>14000)){testAt=now||1;const epoch=Date.now();for(let i=0;i<8;i++){const id="test:"+i;E.apply(state,{id,username:"test_"+(i+1),type:"join",roles:["follower"]},epoch);}E.apply(state,{id:"test:0",type:"gift",coins:1000},epoch);E.apply(state,{id:"test:1",type:"chat",message:"Overlay test ✓"},epoch);}
+ if(overlayTest){
+  if(!testAt)testAt=now||1;
+  const step=Math.floor((now-testAt)/4000);
+  if(step>testStep){
+   testStep=step;const epoch=Date.now(),phase=step%6,cycle=Math.floor(step/6),host="viewer_euy_test";
+   const user=i=>({id:String(100+i),uniqueId:"demo_"+(i+1),nickname:"Demo "+(i+1),followInfo:{followStatus:1}});
+   const event=(type,i,data={})=>({type,data:{user:user(i),common:{msgId:"demo-"+cycle+"-"+phase+"-"+i},...data}});
+   let batch=[];
+   if(phase===0)batch=Array.from({length:8},(_,i)=>event("WebcastMemberMessage",i));
+   if(phase===1)batch=[event("WebcastChatMessage",0,{comment:"Halo streamer!"}),event("WebcastChatMessage",1,{comment:"Wkwkwk 😆"}),event("WebcastSocialMessage",2,{action:1})];
+   if(phase===2)batch=[event("WebcastLikeMessage",0,{count:40}),event("WebcastChatMessage",3,{comment:"!wave"}),event("WebcastChatMessage",4,{comment:"!jump"})];
+   if(phase===3)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1})];
+   if(phase===4)batch=[event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},giftId:"3",groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];
+   if(phase===5)batch=[event("WebcastChatMessage",2,{comment:"!dance"}),event("WebcastChatMessage",3,{comment:"Keren! ❤️"})];
+   L.apply(E,state,L.normalize({messages:batch},host,epoch),epoch);
+  }
+ }
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2),dt=Math.min(.05,Math.max(0,(now-last)/1000));
  if(w>50&&h>85){
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
