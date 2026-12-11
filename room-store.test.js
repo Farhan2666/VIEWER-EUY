@@ -6,3 +6,12 @@ test('initial read, persistent write, and stale version conflict',async()=>{cons
 test('legacy JWT headers and no redirect',async()=>{const f=fake(),s=createRoomStore({url,key:'a.b.c',fetchImpl:f.fetchImpl,timeout:()=>undefined});await s.read();A.equal(f.calls[0].opts.headers.Authorization,'Bearer a.b.c');A.equal(f.calls[0].opts.redirect,'error');});
 test('rejects unsafe URL and publishable key',()=>{for(const u of ['http://example.supabase.co','https://example.com','https://example.supabase.co.evil.test','https://example.supabase.co/path'])A.throws(()=>createRoomStore({url:u,key}));A.throws(()=>createRoomStore({url,key:'sb_publishable_test'}));});
 test('missing seed and storage failures are errors',async()=>{const s=createRoomStore({url,key,fetchImpl:async()=>({ok:true,json:async()=>[]}),timeout:()=>undefined});await A.rejects(s.read());const f=createRoomStore({url,key,fetchImpl:async()=>({ok:false}),timeout:()=>undefined});await A.rejects(f.read());});
+
+test('edge bridge read, CAS and conflict with private server header',async()=>{
+ const {createBridgeStore}=require('./room-store'),key='a'.repeat(64);let row={version:0,state:null},calls=[];
+ const store=createBridgeStore({url,key,timeout:()=>undefined,fetchImpl:async(path,opt)=>{calls.push({path,opt});if(opt.method==='GET')return {ok:true,json:async()=>({...row})};const b=JSON.parse(opt.body);if(b.version!==row.version)return {ok:false,status:409};row={version:b.version+1,state:b.state};return {ok:true,json:async()=>({version:row.version})};}});
+ A.equal((await store.read()).version,0);A.equal(await store.compareAndSet(0,{viewers:{}}),true);A.equal(await store.compareAndSet(0,{viewers:{wrong:1}}),false);A.deepEqual((await store.read()).state,{viewers:{}});A.equal(calls[0].opt.headers['x-viewer-euy-bridge'],key);A.equal(calls[0].opt.redirect,'error');A.equal(calls[0].path,'https://example.supabase.co/functions/v1/viewer-room');
+});
+test('bridge rejects unsafe configuration and malformed upstream responses',async()=>{
+ const {createBridgeStore}=require('./room-store');A.throws(()=>createBridgeStore({url,key:'short'}));A.throws(()=>createBridgeStore({url:'https://example.com',key:'a'.repeat(64)}));const s=createBridgeStore({url,key:'a'.repeat(64),timeout:()=>undefined,fetchImpl:async()=>({ok:true,json:async()=>({version:1})})});await A.rejects(s.read());await A.rejects(s.compareAndSet(1,{}));
+});
