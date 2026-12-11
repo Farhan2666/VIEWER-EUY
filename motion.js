@@ -34,13 +34,57 @@ function createMotion(){
   else{Object.assign(p,{bob:.65*(1+k),head:.25*s,blink:Math.floor((t+phase)*6)%31<2});}
   return p;
  }
- function advance(p,dt,now,w,h,scale,paused=false,random=Math.random){
+ function spaceValue(value){return clamp(Number.isFinite(Number(value))&&value!=null?Number(value):55,0,100)}
+ function crowdArea(w,h,scale,count=1,spacing=55){
+  const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35;
+  const available=Math.max(0,w-2*pad),span=Math.min(available,Math.max(115,Math.min(w*.78,110+Math.max(1,count)*24*scale)));
+  const depth=Math.min(Math.max(40,h*.30),Math.max(55,Math.min(145,35+count*4*scale)));
+  const top=Math.min(floor,Math.max(46*scale+6,floor-depth));
+  const r=(20+spaceValue(spacing)*.27)*scale;
+  const density=Math.min(1,Math.sqrt(Math.max(1,span*(floor-top))/(Math.max(1,count)*r*r*.85)));
+  return {left:(w-span)/2,right:(w+span)/2,top,floor,pad,rx:Math.max(8,r*density),ry:Math.max(6,r*.65*density)};
+ }
+ function crowdCost(x,y,neighbors,area,targets=true){
+  let cost=0;const metric=(a,b)=>Math.hypot((x-a)/area.rx,(y-b)/area.ry);
+  for(const n of neighbors){if(!n?.ready)continue;const d=metric(n.x,n.y);cost+=Math.max(0,1-d)**2*3;
+   if(targets&&n.walking&&Number.isFinite(n.tx)&&Number.isFinite(n.ty))cost+=Math.max(0,1-metric(n.tx,n.ty))**2*2;}
+  return cost;
+ }
+ function chooseSpot(p,area,neighbors,random=Math.random,spawn=false){
+  const {left,right,top,floor,rx,ry}=area;let best=null,score=Infinity;
+  const consider=(x,y)=>{x=clamp(x,left,right);y=clamp(y,top,floor);
+   const travel=spawn?0:Math.hypot(x-p.x,y-p.y);
+   const value=crowdCost(x,y,neighbors,area)+(!spawn?travel/Math.max(1,rx)*.12+Math.max(0,.35-travel/rx)*.7:0);
+   if(value<score){score=value;best={x,y}}};
+  // Nearby alternatives first; wider alternatives only when the area is crowded.
+  if(!spawn)for(let ring=1;ring<=3;ring++)for(let j=0;j<8;j++){const theta=(j+random()*.30)*Math.PI/4;consider(p.x+Math.cos(theta)*rx*ring*.75,p.y+Math.sin(theta)*ry*ring*.75);}
+  for(let i=0;i<12;i++)consider(left+random()*(right-left),top+random()*(floor-top));
+  for(let y=0;y<3;y++)for(let x=0;x<5;x++)consider(left+(right-left)*(x+.5)/5,top+(floor-top)*(y+.5)/3);
+  return best;
+ }
+ function advance(p,dt,now,w,h,scale,paused=false,random=Math.random,crowd=null){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35,top=Math.max(46*scale+6,floor-Math.min(120,h*.24));
   const span=Math.min(w-2*pad,Math.max(115,w*.48)),left=(w-span)/2,right=(w+span)/2;
-  if(!p.ready){p.x=clamp(w/2+(random()-.5)*span*.6,pad,w-pad);p.y=clamp(floor-random()*Math.max(0,floor-top),Math.min(top,floor),floor);p.tx=p.x;p.ty=p.y;p.until=now+.35+random();p.ready=true;p.dir="front";p.walking=false;}
-  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,Math.min(top,floor),floor);p.tx=clamp(p.tx,pad,w-pad);p.ty=clamp(p.ty,Math.min(top,floor),floor);
-  if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;return p;}
-  if(now>=p.until&&Math.hypot(p.tx-p.x,p.ty-p.y)<2){p.tx=left+random()*Math.max(0,right-left);p.ty=Math.min(top,floor)+random()*Math.max(0,floor-top);p.until=Infinity;}
+  const use=!!crowd&&spaceValue(crowd.spacing)>0,neighbors=crowd?.neighbors||[],area=use?crowdArea(w,h,scale,crowd.count,crowd.spacing):null;
+  const upper=use?area.top:Math.min(top,floor),lower=floor;
+  if(!p.ready){
+   const spot=use&&!paused?chooseSpot(p,area,neighbors,random,true):null;
+   p.x=spot?spot.x:clamp(w/2+(random()-.5)*span*.6,pad,w-pad);p.y=spot?spot.y:clamp(floor-random()*Math.max(0,floor-top),Math.min(top,floor),floor);
+   p.tx=p.x;p.ty=p.y;p.until=now+.35+random();p.ready=true;p.dir="front";p.walking=false;
+  }
+  p.x=clamp(p.x,pad,w-pad);p.y=clamp(p.y,upper,lower);p.tx=clamp(p.tx,pad,w-pad);p.ty=clamp(p.ty,upper,lower);
+  if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;p.crowdedSince=null;return p;}
+  const stopped=Math.hypot(p.tx-p.x,p.ty-p.y)<2;
+  if(use&&stopped){
+   const crowded=crowdCost(p.x,p.y,neighbors,area,false)>.55;
+   if(crowded){p.crowdedSince??=now;if(now-p.crowdedSince>.65&&now>=(p.replanAt||0))p.until=Math.min(p.until,now);}
+   else p.crowdedSince=null;
+  }
+  if(now>=p.until&&stopped){
+   const spot=use?chooseSpot(p,area,neighbors,random):{x:left+random()*Math.max(0,right-left),y:Math.min(top,floor)+random()*Math.max(0,floor-top)};
+   p.tx=spot.x;p.ty=spot.y;p.until=Infinity;p.replanAt=now+2.2;p.crowdedSince=null;
+   if(Math.hypot(p.tx-p.x,p.ty-p.y)<2)p.until=now+1+random()*2;
+  }
   let dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
   if(d<2){p.walking=false;if(!Number.isFinite(p.until))p.until=now+1+random()*3;return p;}
   const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5)),step=Math.min(d,dt*speed);
@@ -70,7 +114,7 @@ function createMotion(){
   return {slots,scale:s,capacity,cols,rows:usedRows};
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {moods,mood,pose,frames,layout,direction,clamp,advance,placeBubble,overlaps};
+ return {moods,mood,pose,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;
