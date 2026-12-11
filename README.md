@@ -53,7 +53,7 @@ The storage layer persists a single room JSON snapshot with optimistic version m
 - Eligible visible avatars gather around a gift sender and celebrate together; small/medium/big default thresholds are 1/100/1000 coins. Duration defaults to 4.5/7/10 seconds; repeated gifts from the same host can extend the event up to 18 seconds. A new host replaces the active celebration. Leave cancels the host's party and removes departed participants. No fake viewer activity or additional XP for gift combos.
 - Adjustable minimum party/big-party coins, participant count, confetti, balloons, spotlight, combo display, soft disco lighting and level titles. Party can be stopped manually. Big gift test is simulated. All particles are generated deterministically, bounded to 90 confetti and 9 balloons; chat bubbles render last.
 - New commands: !cheer, !clap, !spin, !sit, !sleep, !panic. Idle rest poses and dual-arm gestures. Optional familiarity based on co-attendance on distinct days (not proof of real friendship); disabled by default, bounded per viewer, deleted when switched off.
-- Cloud read-only projection includes filtered active party and appearance settings. Live TikTok ingestion, actual Redis setup and visual OBS/browser verification are still pending. TTS remains disabled.
+- Cloud read-only projection includes filtered active party and appearance settings. Real-stream verification, actual Supabase setup and visual OBS/browser verification are still pending. TTS remains disabled.
 
 ## Natural idle spacing 0.7.1
 - Soft crowd-aware destination selection, adaptive compact activity area, and nearby alternate destinations. No fixed lanes, hard collisions, forced separation or avatar culling. Avatars can still pass or overlap temporarily.
