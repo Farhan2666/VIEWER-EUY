@@ -4,12 +4,12 @@ const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../a
 const {localSnapshot}=require('../live');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
-const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','app.js','README.md']);
+const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','app.js','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
  const bridge=createBridge({makeConnection:host=>new TikTokLiveConnection(host,{processInitialData:false,fetchRoomInfoOnConnect:true,enableExtendedGiftInfo:false,authenticateWs:false,useMobile:false})});
- let state=null,version=0;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
+ let state=null,version=0,shuttingDown=false;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
@@ -17,7 +17,13 @@ async function main(){
   if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-viewer-local']!=='1'))return json(403,{error:'Akses lokal saja'});
   try{
    const u=new URL(req.url,origin);
+   if(shuttingDown)return json(503,{error:'Server sedang dihentikan'});
    if(u.pathname==='/local/health'&&req.method==='GET')return json(200,{app:'viewer-euy-local'});
+   if(u.pathname==='/local/shutdown'&&req.method==='POST'){
+    shuttingDown=true;bridge.disconnect();
+    res.once('finish',()=>{setTimeout(()=>{server.close(()=>process.exit(0));server.closeIdleConnections?.();},150);setTimeout(()=>process.exit(0),2000).unref();});
+    return json(200,{ok:true,status:'stopping'});
+   }
    if(u.pathname==='/local/connect'&&req.method==='POST')return json(200,bridge.start((await read(req)).username));
    if(u.pathname==='/local/disconnect'&&req.method==='POST')return json(200,{ok:bridge.disconnect((await read(req)).generation)});
    if(u.pathname==='/local/events'&&req.method==='GET')return json(200,bridge.read(Number(u.searchParams.get('generation')),Number(u.searchParams.get('after'))));

@@ -3,7 +3,7 @@
  const account=await ViewerAccount.ready;if(account.mode==="gate")return;
  const query=new URLSearchParams(location.search);
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
- const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
+ const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
@@ -13,7 +13,7 @@
  let localRow=null;if(localMode&&!overlay){try{const r=await fetch("/local/room?dashboard=1",{cache:"no-store"});if(!r.ok)throw Error();localRow=await r.json();}catch{}}state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
  if(localMode&&!overlay)state=L.localSnapshot(state);
  const channel=!localMode&&!accountMode&&!remoteToken&&!directHost&&!overlayTest&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:localMode&&!overlay&&localRow?"local":accountMode?"account-session":"",version:localMode?localRow?.version||0:accountMode?account.row.version:0,busy:false,pending:false,timer:null,failures:0};
- const canvas=overlay?$("world"):$("preview");const drawEnvironment=V.renderer(()=>document.createElement("canvas"));let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
+ const canvas=overlay?$("world"):$("preview");const drawEnvironment=V.renderer(()=>document.createElement("canvas")),drawLiving=LW.createRenderer(()=>document.createElement("canvas"));let serverStopped=false,serverStopping=false;let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
  const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0,testStep=-1;
  if(overlay)document.body.classList.add("overlay");
  function syncAtlas(){const src=state.atlas||VIEWER_ATLAS;if(src===atlasSource)return;atlasSource=src;atlasReady=false;atlas=new Image();atlas.onload=()=>{atlasReady=(atlas.naturalWidth===360&&atlas.naturalHeight===88)||(atlas.naturalWidth===180&&atlas.naturalHeight===44);tiles.clear();galleryDirty=true;};atlas.onerror=()=>{atlasReady=false};atlas.src=src;}
@@ -55,7 +55,7 @@
  async function requestCloud(token,method="GET",data,path="/api/room"){if(localMode){const r=await fetch("/local/room"+(overlay&&method==="GET"&&localOverlayCursor?"?since="+encodeURIComponent(localOverlayCursor):""),{method,headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(5000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Bridge lokal gagal");e.status=r.status;throw e;}return j;}if(accountMode)return ViewerAccount.request("room",method,data);if(accountOverlay)return ViewerAccount.request("overlay","GET",undefined,token);const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
  function queueCloud(){if(!cloud.key)return;cloud.pending=true;if(cloud.timer==null)cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud();},accountMode?1000:350);}
  async function flushCloud(){if(!cloud.key||cloud.busy||!cloud.pending)return;cloud.pending=false;cloud.busy=true;const token=cloud.key;let retry=0;try{let r=await requestCloud(token,"POST",{version:cloud.version,state});if(token!==cloud.key)return;cloud.version=r.version;cloud.failures=0;cloudStatus((localMode?"Overlay lokal tersinkron":"Supabase tersinkron")+" • v"+cloud.version);}catch(e){if(token!==cloud.key)return;cloud.pending=true;if([400,401,403,409].includes(e.status)){cloudStatus("Sinkronisasi dihentikan: "+e.message+". Data lokal tetap ada. Jangan hubungkan ulang sebelum memeriksa data lokal.");cloud.key="";if(accountMode||localMode)stopLive();}else{cloud.failures++;retry=Math.min(30000,1000*2**Math.min(5,cloud.failures));cloudStatus("Gangguan cloud; mencoba lagi. Data lokal tetap ada.");}}finally{cloud.busy=false;if(cloud.pending&&cloud.key){clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud()},retry||(accountMode?1000:350));}}}
- let overlayFailures=0,overlayLastOk=Date.now();async function pollOverlay(){try{const r=await requestCloud(remoteToken);if(!r.unchanged){state=r.state||E.initial();syncAtlas();}if(localMode&&typeof r.cursor==="string")localOverlayCursor=r.cursor;overlayFailures=0;overlayLastOk=Date.now();}catch(e){overlayFailures++;if((accountOverlay||localMode)&&([401,403,404].includes(e.status)||Date.now()-overlayLastOk>(localMode?5000:30000))){localOverlayCursor="";state=E.initial();syncAtlas();}}finally{setTimeout(pollOverlay,overlayFailures?Math.min(30000,3000*2**Math.min(4,overlayFailures)):localMode?300:3000);}}
+ let overlayFailures=0,overlayLastOk=Date.now();async function pollOverlay(){try{const r=await requestCloud(remoteToken);if(!r.unchanged){state=r.state||E.initial();syncAtlas();}if(localMode&&typeof r.cursor==="string")localOverlayCursor=r.cursor;overlayFailures=0;overlayLastOk=Date.now();}catch(e){overlayFailures++;if((accountOverlay||localMode)&&([401,403,404].includes(e.status)||Date.now()-overlayLastOk>(localMode?5000:30000))){localOverlayCursor="";state=E.initial();if(localMode)state.settings.environmentMode="off";syncAtlas();}}finally{setTimeout(pollOverlay,overlayFailures?Math.min(30000,3000*2**Math.min(4,overlayFailures)):localMode?300:3000);}}
  async function connectCloud(){if(cloud.busy)return;const token=$("adminKey").value.trim();if(token.length<32){cloudStatus("Masukkan admin key minimal 32 karakter.");return;}try{cloud.busy=true;const r=await requestCloud(token);cloud.key=token;cloud.version=r.version;cloud.failures=0;cloud.pending=false;if(r.state){state=r.state;state.settings.ttsEnabled=false;localStorage.setItem(key,JSON.stringify(state));syncAtlas();renderSettings();renderTable();cloudStatus("Data cloud dimuat • v"+cloud.version);}else{cloudStatus("Supabase terhubung; tekan Sinkronkan untuk menyimpan data lokal pertama kali.");}$("adminKey").value="";}catch(e){cloud.key="";cloudStatus("Gagal: "+e.message);}finally{cloud.busy=false;}}
  let visibleState,visibleRevision,visibleParty,visibleUntil=0,activeViewers=[];
  function current(party,now){
@@ -245,6 +245,7 @@
  let canvasRatio=0,canvasPainted=false,previewInView=true,frameDue=0,paintCount=0,metricAt=performance.now(),lastStatusAt=0,budget={level:0,slow:0,fast:0,changed:performance.now()};
  if(!overlay&&typeof IntersectionObserver==="function")new IntersectionObserver(([entry])=>{previewInView=entry.isIntersecting;}).observe(canvas);
  function frame(now){
+ if(serverStopped)return;
  const started=performance.now(),cfg=V.config(state.settings),perf=V.profile(cfg.renderQuality,budget.level,!overlay),interval=1000/perf.fps;
  if(!frameDue||now-frameDue>250)frameDue=now;
  if(now+1<frameDue){requestAnimationFrame(frame);return;}
@@ -268,7 +269,7 @@
   }
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),environment=V.resolve(cfg,epoch);
- if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman",village:"Desa",beach:"Pantai",city:"Kota malam",snow:"Salju"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
+ if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
   const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
@@ -276,11 +277,11 @@
   const party=P.active(state,epoch),visible=current(party,epoch);
   if(canvasPainted||visible.length||party||environment.environmentMode!=="off")ctx.clearRect(0,0,w,h);
   canvasPainted=!!(visible.length||party||environment.environmentMode!=="off");
-  const scale=Math.max(.45,Math.min((Number(state.settings.scale)||1)*1.35,h/105,w/75)),ids=new Set(),draw=[],neighbors=[];
+  const living=LW.scene(w,h,environment),baseScale=Math.max(.45,Math.min((Number(state.settings.scale)||1)*1.35,h/105,w/75)),scale=living?Math.max(.22,Math.min(baseScale,living.unit*.9)):baseScale,ids=new Set(),draw=[],neighbors=[];
   for(const v of visible){ids.add(v.id);if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false,pose:{}});neighbors.push(positions.get(v.id));}
   for(const id of positions.keys())if(!ids.has(id))positions.delete(id);
-  const spacing=state.settings.avatarSpacing,ground=environment.environmentMode!=="off"?V.bounds(w,h,scale):null;
-  drawEnvironment(ctx,w,h,scale,environment,epoch/1000,perf);
+  const spacing=state.settings.avatarSpacing,ground=!living&&environment.environmentMode!=="off"?V.bounds(w,h,scale):null;
+   if(living)drawLiving.base(ctx,living,epoch/1000,perf,w,h);else drawEnvironment(ctx,w,h,scale,environment,epoch/1000,perf);
   const crowd=spacing>0?{neighbors,count:visible.length,spacing,area:M.crowdArea(w,h,scale,visible.length,spacing)}:null;
   const partyIds=party?party.participants.filter(id=>ids.has(id)):[],partyIndices=new Map(partyIds.map((id,i)=>[id,i]));
   const partyAge=party?(epoch-party.startedAt)/1000:0,partyConfig=party?P.config(state.settings):null;
@@ -292,11 +293,13 @@
    const first=!p.ready;
    if(p.wasCelebrating&&!celebrating){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
    p.wasCelebrating=celebrating;
-   M.advance(p,dt,t,w,h,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);
+   if(living){if(celebrating)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);}
+    else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
+    const safeX=p.x,safeY=p.y;
    if(first&&state.settings.familiarityEnabled&&!celebrating){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
    if(!celebrating&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
-   if(celebrating)P.move(p,P.target(party,v.id,partyIds,w,h,scale,age),dt,t);
-   if(ground)V.clampPosition(p,ground);
+   if(celebrating){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
+    if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
    const action=celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
    const pose=M.pose(action,reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=pose.turn||(blocksWalk?"front":p.dir);
@@ -318,14 +321,17 @@
    }
    second.fixed=true;
   }
-  if(!party&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id);p.x=a.x;p.y=a.y;if(ground){V.clampPosition(p,ground);a.y=p.y;}}}
-  draw.sort((a,b)=>a.y-b.y);
-  for(const a of draw){
+  if(!party&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id),ox=p.x,oy=p.y;p.x=a.x;p.y=a.y;if(living)LW.constrain(p,living,ox,oy);else if(ground)V.clampPosition(p,ground);a.x=p.x;a.y=p.y;}}
+  draw.sort((a,b)=>a.y-b.y);let propCursor=0;
+   for(const a of draw){
+    if(living)propCursor=drawLiving.props(ctx,living,a.y,propCursor,epoch/1000);
    const {v,x,y,dir,action,mood,age}=a,pose=M.blendPose(a.p,a.pose,action,dt,a.p.walking&&!a.fixed);
    if(environment.environmentShadow)V.shadow(ctx,x,y,scale,pose.air);
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(scale,scale);sprite(v,false,false,pose,dir,mood);ctx.restore();
    effects(action,x,y,age,scale);
-   let ly=y+8;if(state.settings.showNickname&&v.name){text(fitLabel(v.name,105,10),x,ly,10);ly+=11;}
+   }
+   if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
+   for(const {v,x,y} of draw){let ly=y+8;if(state.settings.showNickname&&v.name){text(fitLabel(v.name,105,10),x,ly,10);ly+=11;}
    if(state.settings.showUsername!==false){text(fitLabel("@"+v.username.replace(/^@/,""),105,10),x,ly,10,"#e0e5ef");ly+=13;}text("Lv. "+v.level,x,ly,10,"#ffdb83");if(state.settings.showTitles&&P.title(v))text(P.title(v),x,ly+11,9,"#c9b3ff");
   }
   if(party)partyFront(party,w,partyConfig,particles);
@@ -378,9 +384,31 @@
    $("liveJWT").closest("label").hidden=true;$("liveCopy").hidden=true;$("cloudConnect").closest("section").hidden=true;
    const hostInput=$("liveHost"),hostStorage="viewer-euy:local:username";
    try{hostInput.value=localStorage.getItem(hostStorage)||"";}catch{}
-   $("liveConnect").textContent="Hubungkan LIVE";$("liveConnect").onclick=()=>{const host=L.creator(hostInput.value);if(!L.validCreator(host)){$("liveStatus").textContent="Username TikTok tidak valid.";return;}if(liveConnection){$("liveStatus").textContent="Putuskan koneksi sebelum menghubungkan kembali.";return;}if(!cloud.key){$("liveStatus").textContent="Bridge belum siap. Muat ulang halaman.";return;}try{localStorage.setItem(hostStorage,host);}catch{}startLocal(host);};
+   $("liveConnect").textContent="Hubungkan LIVE";$("liveConnect").onclick=()=>{if(serverStopping||serverStopped)return;const host=L.creator(hostInput.value);if(!L.validCreator(host)){$("liveStatus").textContent="Username TikTok tidak valid.";return;}if(liveConnection){$("liveStatus").textContent="Putuskan koneksi sebelum menghubungkan kembali.";return;}if(!cloud.key){$("liveStatus").textContent="Bridge belum siap. Muat ulang halaman.";return;}try{localStorage.setItem(hostStorage,host);}catch{}startLocal(host);};
    hostInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("liveConnect").click();}});
-   const localLink=location.origin+"/?overlay=1&local=1#tiktok.studio";
+   $("serverControl").hidden=false;$("serverStatus").textContent="Server lokal aktif";
+    $("stopServer").onclick=async()=>{
+     if(serverStopping||serverStopped||!confirm("Matikan server Viewer Euy? LIVE dan overlay akan berhenti. Progres follower disimpan di browser ini."))return;
+     const btn=$("stopServer");serverStopping=true;btn.disabled=true;$("liveConnect").disabled=true;
+     try{
+      stopLive();
+      const saved=JSON.stringify(L.localSnapshot(state));localStorage.setItem(key,saved);
+      if(localStorage.getItem(key)!==saved)throw Error("Penyimpanan data tidak berhasil");
+      clearTimeout(cloud.timer);cloud.timer=null;cloud.pending=false;
+      await localRequest("/local/shutdown",{});
+      cloud.key="";serverStopped=true;
+      ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+      $("liveStatus").textContent="LIVE dihentikan";
+      $("serverStatus").textContent="Shutdown diterima. Buka pintasan Viewer Euy untuk menyalakan kembali.";
+      for(let i=0;i<6;i++){
+       await new Promise(r=>setTimeout(r,500));
+       try{await fetch("/local/health",{cache:"no-store",signal:AbortSignal.timeout(1200)});}
+       catch{$("serverStatus").textContent="Server lokal tidak merespons (berhenti). Buka pintasan Viewer Euy untuk menyalakan kembali.";break;}
+      }
+     }catch(e){$("serverStatus").textContent="Shutdown belum dikonfirmasi: "+e.message+". Periksa penyimpanan dan muat ulang jika server masih berjalan.";btn.disabled=false;$("liveConnect").disabled=false;}
+     finally{serverStopping=false;}
+    };
+    const localLink=location.origin+"/?overlay=1&local=1#tiktok.studio";
    const testLink=location.origin+"/?overlay=1&test=1&local=1#tiktok.studio";
    async function copyStudioLink(url,message){try{await navigator.clipboard.writeText(url);status(message);}catch{window.prompt("Salin URL untuk TikTok LIVE Studio",url);}}
    $("open").onclick=()=>window.open(localLink,"_blank","noopener");

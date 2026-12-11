@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.5') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.6') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -72,7 +72,20 @@ try {
     if ($cmd.ExitCode -or (Invoke-RestMethod "$url/local/health" -TimeoutSec 5).app -ne 'viewer-euy-local') {
         throw 'The launcher did not reopen the saved port.'
     }
-    Write-Output 'Passed fresh install, occupied-port fallback, upgrade, local state preservation, and reopen on saved port.'
+    $page = Invoke-WebRequest "$url/?demo=1&local=1" -UseBasicParsing
+    if ($page.Content -notmatch 'stopServer' -or $page.Content -notmatch 'living-world.js' -or $page.Content -notmatch 'value="palm"') { throw 'Beta 6 dashboard controls missing.' }
+    if ((Invoke-WebRequest "$url/living-world.js" -UseBasicParsing).Content -notmatch 'ViewerWorld') { throw 'Living world script missing.' }
+    $deny = $false
+    try { Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'='http://example.invalid'} | Out-Null }
+    catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $deny=$true } }
+    if (!$deny) { throw 'Cross-origin shutdown was not rejected.' }
+    $listener = Get-NetTCPConnection -State Listen -LocalPort $port
+    $owner = $listener.OwningProcess
+    $reply = Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'=$url}
+    if (!$reply.ok) { throw 'Shutdown request not accepted.' }
+    Wait-Process -Id $owner -Timeout 10 -ErrorAction SilentlyContinue
+    if (Get-Process -Id $owner -ErrorAction SilentlyContinue) { throw 'Server process did not stop.' }
+    Write-Output 'Passed fresh install, occupied-port fallback, upgrade, local state preservation, reopen on saved port, dashboard map controls and protected shutdown.'
 } finally {
     $env:VIEWER_EUY_PORT = $oldPort
     $fixture.Stop()

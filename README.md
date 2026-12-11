@@ -66,3 +66,7 @@ node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js party.t
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
+
+## Local 0.9 Beta 6 — Living World
+
+Three original pixel maps: fountain park, oil-palm forest, and red/blue crystal battlefield. Auto mode rotates the three worlds; classic themes remain manual choices. Cached tile scenery, collision-safe waypoint routes, animated water and foliage, depth-ordered objects, time and weather. Original avatar art and LIVE state format unchanged. Light mode anchors the map at the bottom; full mode centers it. Ground/transparent modes retain their original behavior. Stop Server on the localhost dashboard saves the follower snapshot in the same browser/port before requesting shutdown. Reopen via the desktop shortcut. LIVE Studio visuals and FPS require testing on streamer hardware.

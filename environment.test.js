@@ -4,8 +4,8 @@ test('manual theme persists and automatic theme rotates across time slots',()=>{
  const manual={environmentAuto:false,environmentTheme:'city'};
  A.equal(V.resolve(manual,0).theme,'city');A.equal(V.resolve(manual,900000).theme,'city');
  const auto={environmentAuto:true,environmentInterval:1};
- A.deepEqual(Array.from({length:5},(_,i)=>V.resolve(auto,i*60000).theme),['garden','village','beach','city','snow']);
- A.equal(V.resolve(auto,300000).theme,'garden');
+ A.deepEqual(Array.from({length:3},(_,i)=>V.resolve(auto,i*60000).theme),['garden','palm','battlefield']);
+ A.equal(V.resolve(auto,180000).theme,'garden');
 });
 test('configuration is bounded, weather override independent of automatic theme',()=>{
  const c=V.config({environmentMode:'bad',environmentInterval:0,renderQuality:'bad',environmentTheme:'invalid'});
@@ -15,10 +15,10 @@ test('configuration is bounded, weather override independent of automatic theme'
 });
 test('dashboard environment settings survive projection and private overlay links',()=>{
  const s=E.initial();
- Object.assign(s.settings,{environmentMode:'ground',environmentAuto:false,environmentTheme:'snow',environmentWeather:'rain',renderQuality:'low',environmentShadow:false,previewEnabled:false});
+ Object.assign(s.settings,{environmentMode:'ground',environmentAuto:false,environmentTheme:'palm',environmentWeather:'rain',environmentTime:'night',renderQuality:'low',environmentShadow:false,previewEnabled:false});
  A.equal(validate(s),true);
  for(const c of [projection(s).settings,L.settings(s.settings)]){
-  A.equal(c.environmentMode,'ground');A.equal(c.environmentAuto,false);A.equal(c.environmentTheme,'snow');A.equal(c.environmentWeather,'rain');A.equal(c.renderQuality,'low');A.equal(c.environmentShadow,false);A.equal(c.previewEnabled,false);
+  A.equal(c.environmentMode,'ground');A.equal(c.environmentAuto,false);A.equal(c.environmentTheme,'palm');A.equal(c.environmentWeather,'rain');A.equal(c.environmentTime,'night');A.equal(c.renderQuality,'low');A.equal(c.environmentShadow,false);A.equal(c.previewEnabled,false);
  }
 });
 test('platform clamps walking positions and destinations at supported sizes',()=>{
