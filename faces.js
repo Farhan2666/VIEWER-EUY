@@ -14,7 +14,7 @@ function createFaces(){
    return out;
   }
   if(mood==="neutral"&&!blink&&!talk)return out;
-  const skin=src(cx,21),skin2=src(cx,22);
+  const skin=src(cx,21);
   // Only the annotated eye rectangles are erased. No guessed face bounding box.
   if(blink||["happy","laugh","love","sad","sleepy"].includes(mood)){
    for(const [x,w] of [[l,lw],[r,rw]])for(let y=18;y<=21;y++)bar(x,y,w,skin);
