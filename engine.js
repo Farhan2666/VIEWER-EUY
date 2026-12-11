@@ -15,12 +15,12 @@ function createEngine(){
   if(!Object.hasOwn(s.viewers,id)){let seed=Array.from(id).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);let base=seed%30;s.viewers[id]={id,username:clean(e.username||id,40),name:clean(e.nickname||e.username||id,32),base,gender:base<15?"male":"female",outfit:base,xp:0,level:1,roles:[],giftOutfits:[],last:{},likes:0,lastSeen:now,active:false,hidden:false,action:"idle",actionAt:0,bubble:"",bubbleAt:0};}
   const v=s.viewers[id];if(e.username)v.username=clean(e.username,40);if(Array.isArray(e.roles))v.roles=e.roles.filter(r=>roles.includes(r)&&r!=="all");if(e.type==="follow"&&!v.roles.includes("follower"))v.roles.push("follower");
   v.eventIds??=[];if(e.eventId){const eid=clean(e.eventId,128);if(v.eventIds.includes(eid))return {viewer:v,speech:"",duplicate:true};v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();}
-  let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="";
+  let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="",requestedAction="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
-  if(e.type==="leave"){v.active=false;v.departed=true;v.action="idle";v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
+  if(e.type==="leave"){v.active=false;v.departed=true;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
   if(v.departed&&e.type!=="join")return {viewer:v,speech,ignored:true};
   if(e.type==="join")v.departed=false;
-  const previousAction=v.action,previousAt=v.actionAt,previousMood=v.mood,previousMoodAt=v.moodAt;
+  const previousAction=v.action,previousAt=v.actionAt,previousMood=v.mood,previousMoodAt=v.moodAt,previousWasCommand=v.commandAction===true;
   v.active=true;v.lastSeen=now;v.action="idle";
   switch(e.type){
    case "join":if(cooldown("join",86400000))xp=10;v.action="walk";P.meet(s,v,now);break;
@@ -30,14 +30,11 @@ function createEngine(){
     if((s.settings.blockedWords||[]).some(w=>w&&message.toLowerCase().includes(String(w).toLowerCase())))break;
     if(command[0]==="!cowok"||command[0]==="!cewek"){v.gender=command[0]==="!cowok"?"male":"female";const previous=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=previous>=30&&outfits(v).includes(previous)?previous:v.base;}
     else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];}
-    else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){let n=Number(command[1])-1;if(outfits(v).includes(n))v.outfit=n;}
+    else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){const list=outfits(v),index=Number(command[1])-1;const outfit=list[index]??(list.includes(index)?index:undefined);if(outfit!==undefined)v.outfit=outfit;}
     else if(command[0]==="!accessory"){const max=Math.min(50,v.level);if(command[1]==="auto")v.accessory=0;else if(command[1]==="off")v.accessory=-1;else if(/^\d+$/.test(command[1]||"")){const n=Number(command[1]);if(n<=max)v.accessory=n;}else v.accessory=(v.accessory>0?v.accessory%max:0)+1;}
-    else if(["!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=command[0].slice(1);
-    else if(command[0]==="!wave")v.action="wave";
-    else if(command[0]==="!jump")v.action="jump";
+    else if(["!dance","!wave","!jump","!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=requestedAction=command[0].slice(1);
     else if(command[0]==="!hide")v.hidden=true;
     else if(command[0]==="!show")v.hidden=false;
-    else if(command[0]==="!dance")v.action="dance";
     else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
     else if(!message.startsWith("!")){
       if(cooldown("chat",20000))xp=5;
@@ -56,9 +53,13 @@ function createEngine(){
   else if(v.level>prev&&v.level<=50&&v.action==="idle"){v.action="levelup";}
   if(v.level>prev&&v.level<=50)v.accessory=0;
   if(["gift","dance","coins","peek","levelup","wave","jump"].includes(v.action)){v.mood="happy";v.moodAt=now;}else if(v.action==="hearts"){v.mood="love";v.moodAt=now;}
-  // Do not let frequent tap/chat/join events erase an important animation before an overlay poll can show it.
-  const keep=now>=previousAt&&now-previousAt<4000&&(reactionRank[previousAction]||0)>=3&&(reactionRank[previousAction]||0)>(reactionRank[v.action]||0);
-  if(keep){v.action=previousAction;v.actionAt=previousAt;v.mood=previousMood;v.moodAt=previousMoodAt;}else v.actionAt=now;
+  // Keep deliberate animations visible through incidental events, and let the next command take over.
+  const previousRank=reactionRank[previousAction]||0,currentRank=reactionRank[v.action]||0;
+  const keep=now>=previousAt&&now-previousAt<4000&&(previousWasCommand
+   ? !requestedAction&&e.type!=="gift"&&v.action!=="levelup"
+   : previousRank>=3&&previousRank>currentRank);
+  if(keep){v.action=previousAction;v.actionAt=previousAt;v.mood=previousMood;v.moodAt=previousMoodAt;}
+  else {v.actionAt=now;v.commandAction=!!requestedAction&&v.action===requestedAction;}
   s.revision++;return {viewer:v,speech};
  }
  return {roles,initial,clean,level,allowed,outfits,apply};

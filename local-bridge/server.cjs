@@ -1,7 +1,9 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../api/room');
-const root=path.resolve(__dirname,'..'),port=17851,origin='http://127.0.0.1:'+port;
+const {localSnapshot}=require('../live');
+const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
 const staticFiles=new Set(['index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','app.js','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
@@ -15,11 +17,12 @@ async function main(){
   if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-viewer-local']!=='1'))return json(403,{error:'Akses lokal saja'});
   try{
    const u=new URL(req.url,origin);
+   if(u.pathname==='/local/health'&&req.method==='GET')return json(200,{app:'viewer-euy-local'});
    if(u.pathname==='/local/connect'&&req.method==='POST')return json(200,bridge.start((await read(req)).username));
    if(u.pathname==='/local/disconnect'&&req.method==='POST')return json(200,{ok:bridge.disconnect((await read(req)).generation)});
    if(u.pathname==='/local/events'&&req.method==='GET')return json(200,bridge.read(Number(u.searchParams.get('generation')),Number(u.searchParams.get('after'))));
    if(u.pathname==='/local/room'){
-    if(req.method==='GET')return json(200,{version,state:state?(u.searchParams.get('dashboard')==='1'?state:projection(state)):null});
+    if(req.method==='GET')return json(200,{version,state:state?(u.searchParams.get('dashboard')==='1'?localSnapshot(state):projection(state)):null});
     const d=await read(req);
     if(!d||!validate(d.state)||!Number.isSafeInteger(d.version))return json(400,{error:'Snapshot tidak valid'});
     if(d.version!==version)return json(409,{error:'Dashboard lain telah mengubah data. Muat ulang.'});

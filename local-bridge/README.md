@@ -14,6 +14,8 @@ Requirements: Windows/macOS/Linux, Node.js 22 or newer, npm, and internet access
 
 Local mode keeps dashboard progress in the same browser's localStorage and shares the projected snapshot with the local overlay. It does not use Supabase accounts or sync to the public Vercel website. Only use the loopback address on the same computer; never expose this server to the internet. One connection per bridge. Overlay polling is approximately 300 ms in healthy conditions plus write batching; not a measured end-to-end latency.
 
+Local progress is saved only for LIVE viewers identified as following the streamer. If avatar permissions admit other viewers, up to 24 guest avatars are kept during the current session and excluded from saved progress. Old non-follower character records are excluded when loading and resaving local progress. Demo data is unaffected.
+
 If the connector rejects the connection, verify the streamer is live, the dependency installed successfully, and upstream signing availability. Do not attempt to bypass provider limits. Reconnect manually after disconnection. The local demo can be tested without a live stream using http://127.0.0.1:17851/?overlay=1&test=1&local=1 (not real LIVE).
 
 Tests: npm test in local-bridge (mock connector only). Dependency lockfile and browser/real-live verification remain pending.

@@ -17,7 +17,7 @@ function createParty(){
   const participants=Object.values(s.viewers).filter(a=>a.id!==v.id&&eligible(s,a,now)).sort((a,b)=>b.lastSeen-a.lastSeen||a.id.localeCompare(b.id)).slice(0,Math.min(c.partyMaxParticipants,finalTier==="big"?24:finalTier==="medium"?8:cap)).map(a=>a.id);
   s.party={hostId:v.id,startedAt:start,endsAt:Math.min(start+18000,Math.max(same?old.endsAt:0,now+duration)),tier:finalTier,coins:same?Math.min(100000000,old.coins+coins):coins,participants,combo:v.combo};
  }
- function active(s,now){const p=s.party;if(!config(s.settings).partyEnabled||!p||p.endsAt<=now||p.startedAt>now||!eligible(s,s.viewers[p.hostId],now))return null;return {...p,participants:(p.participants||[]).filter(id=>id!==p.hostId&&eligible(s,s.viewers[id],now)).slice(0,config(s.settings).partyMaxParticipants)}}
+ function active(s,now){const p=s.party;if(!p||p.endsAt<=now||p.startedAt>now||!eligible(s,s.viewers[p.hostId],now))return null;const c=config(s.settings);if(!c.partyEnabled)return null;return {...p,participants:(p.participants||[]).filter(id=>id!==p.hostId&&eligible(s,s.viewers[id],now)).slice(0,c.partyMaxParticipants)}}
  function target(p,id,ids,w,h,scale,t){
   const pad=Math.min(w/2-1,Math.max(24,30*scale)),bottom=h-40,top=Math.min(bottom,Math.max(52*scale, h*.50)),ry=Math.min(34*scale,Math.max(0,(bottom-top)/2)),cy=bottom-ry,cx=w/2,rx=Math.max(0,Math.min(w/2-pad,Math.max(32,ids.length*6)*scale,110));
   if(id===p.hostId)return {x:cx,y:cy};

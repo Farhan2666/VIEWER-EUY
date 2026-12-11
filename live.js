@@ -50,13 +50,49 @@ function createLive(){
   if(Array.isArray(s?.blockedWords))out.blockedWords=s.blockedWords.filter(x=>typeof x==="string").slice(0,100).map(x=>x.slice(0,40));
   return out;
  }
- function apply(E,s,events,now=Date.now()){
-  let accepted=0;for(const e of events){
+ const hasFollow=roles=>Array.isArray(roles)&&(roles.includes("follower")||roles.includes("friend"));
+ const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles);
+ function localSnapshot(s){
+  const keep=id=>Object.hasOwn(s.viewers,id)&&keepLocalViewer(s.viewers[id]);
+  let viewers=s.viewers;
+  const writable=()=>viewers===s.viewers?(viewers={...s.viewers}):viewers;
+  for(const v of Object.values(s.viewers)){
+   if(!keepLocalViewer(v)){delete writable()[v.id];continue;}
+   const familiar=Array.isArray(v.familiar)?v.familiar.filter(entry=>entry&&keep(entry.id)):null;
+   if(familiar&&familiar.length!==v.familiar.length)writable()[v.id]={...v,familiar};
+  }
+  if(viewers===s.viewers)return s;
+  const party=s.party&&keep(s.party.hostId)?{...s.party,participants:s.party.participants.filter(keep)}:null;
+  return {...s,viewers,party};
+ }
+ function removeViewer(s,id){
+  delete s.viewers[id];
+  if(s.party?.hostId===id)s.party=null;
+  else if(s.party)s.party.participants=s.party.participants.filter(participant=>participant!==id);
+ }
+ function apply(E,s,events,now=Date.now(),local=false){
+  let size=Object.keys(s.viewers).length,accepted=0;
+  const temporary=local?new Set(Object.values(s.viewers).filter(v=>!keepLocalViewer(v)).map(v=>v.id)):null;
+  const remove=id=>{removeViewer(s,id);temporary?.delete(id);size--;s.revision++;};
+  if(temporary)for(const id of temporary)if(now-s.viewers[id].lastSeen>=(s.settings.avatarTimeout||180000))remove(id);
+  for(const e of events){
    if(!e.id.startsWith("live:"))continue;const old=s.viewers[e.id];if(e.eventId&&old?.eventIds?.includes(e.eventId))continue;
-   if(Object.keys(s.viewers).length>=1000&&!old){const candidate=Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0];if(!candidate)continue;delete s.viewers[candidate.id];if(s.party?.hostId===candidate.id)s.party=null;else if(s.party)s.party.participants=s.party.participants.filter(id=>id!==candidate.id);}
    // Roles are additive when a message does not include explicit follow status.
    let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
+   const guest=local&&!hasFollow(roles);
+   if(guest){
+    if(old&&!temporary.has(e.id))remove(e.id);
+    if(!E.allowed(s,{roles},"avatar")){if(temporary.has(e.id))remove(e.id);continue;}
+    if(!temporary.has(e.id)&&temporary.size>=24)remove(temporary.values().next().value);
+    temporary.delete(e.id);temporary.add(e.id);
+   }else temporary?.delete(e.id);
+   if(size>=1000&&!Object.hasOwn(s.viewers,e.id)){
+    const firstTemporary=[...(temporary??[])].find(id=>id!==e.id);
+    const candidate=firstTemporary||(!guest&&Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0]?.id);
+    if(!candidate){temporary?.delete(e.id);continue;}remove(candidate);
+   }
+   if(!Object.hasOwn(s.viewers,e.id))size++;
    const r=E.apply(s,{...e,roles},now);if(!r.ignored&&!r.duplicate)accepted++;
   }return accepted;
  }
@@ -104,7 +140,7 @@ function createLive(){
   }
   start();return {stop(){stopped=true;clearTimer();if(ws)ws.close();ws=null;report("stopped")}};
  }
- return {creator,validCreator,normalize,settings,apply,connect};
+ return {creator,validCreator,normalize,settings,apply,keepLocalViewer,localSnapshot,connect};
 }
 const ViewerLive=createLive();
 if(typeof module!=='undefined')module.exports=ViewerLive;

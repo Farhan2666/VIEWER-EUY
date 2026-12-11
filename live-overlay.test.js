@@ -42,6 +42,58 @@ test('external overlay starts a fresh action once and skips stale events',()=>{
  A.equal(M.reactionAge({action:'hearts',actionAt:t+8000},p,t+8500,true),0);
 });
 
+test('LIVE commands reach the overlay even when chat and likes arrive between commands',()=>{
+ const s=E.initial(),user={...u,followInfo:{followStatus:1}};
+ emit(s,'WebcastChatMessage',{comment:'!dance'},t,user);
+ emit(s,'WebcastChatMessage',{comment:'!sit'},t+100,user);
+ emit(s,'WebcastLikeMessage',{likeCount:1},t+200,user);
+ emit(s,'WebcastChatMessage',{comment:'Halo'},t+300,user);
+ const v=projection(s,t+400).viewers[id];
+ A.equal(v.action,'sit');A.equal(v.actionAt,t+100);A.equal(v.bubble,'Halo');
+ emit(s,'WebcastChatMessage',{comment:'!wave'},t+500,user);
+ A.equal(projection(s,t+500).viewers[id].action,'wave');
+ emit(s,'WebcastChatMessage',{comment:'Halo lagi'},t+4600,user);
+ A.equal(projection(s,t+4600).viewers[id].action,'chat');
+});
+
+test('LIVE !outfit 1 selects the first unlocked outfit for any base avatar',()=>{
+ const s=E.initial(),user={...u,followInfo:{followStatus:1}};
+ emit(s,'WebcastChatMessage',{comment:'!cewek'},t,user);
+ const v=s.viewers[id];v.xp=980;v.level=E.level(v.xp);v.outfit=30;
+ emit(s,'WebcastChatMessage',{comment:'!outfit 1'},t+100,user);
+ A.equal(projection(s,t+100).viewers[id].outfit,v.base);A.ok(v.base>=15);
+});
+
+test('local mode only saves positively identified followers and drops explicitly unfollowed progress',()=>{
+ const s=E.initial();
+ const chat=(user,now=t)=>L.apply(E,s,L.normalize({type:'chat',data:{user,comment:'Halo'}},host,now),now,true);
+ chat(u);A.equal(Object.keys(s.viewers).length,0);
+ chat({...u,followInfo:{followStatus:1}},t+1);A.ok(s.viewers[id].roles.includes('follower'));
+ chat(u,t+2);A.ok(L.localSnapshot(s).viewers[id]);
+ chat({...u,followInfo:{followStatus:0}},t+3);A.equal(s.viewers[id],undefined);
+ const follow={type:'follow',data:{user:u}};
+ L.apply(E,s,L.normalize(follow,host,t+4),t+4,true);
+ A.ok(L.localSnapshot(s).viewers[id]);
+});
+
+test('guest avatars remain temporary and bounded when local permissions allow them to appear',()=>{
+ const s=E.initial();s.settings.avatar=['all'];s.settings.bubble=['all'];s.settings.limit=30;
+ const people=Array.from({length:29},(_,i)=>({type:'chat',data:{user:{id:String(200+i),uniqueId:'guest'+i},comment:'Hello'}}));
+ const follower={type:'chat',data:{user:{...u,followInfo:{followStatus:1}},comment:'Halo'}};
+ L.apply(E,s,L.normalize([follower,...people],host,t),t,true);
+ const guestId='live:streamer:228';
+ A.equal(Object.keys(s.viewers).length,25);
+ A.ok(projection(s,t).viewers[guestId]);
+ s.viewers[id].familiar=[{id:guestId,count:2,day:1}];
+ const saved=L.localSnapshot(s);
+ A.deepEqual(Object.keys(saved.viewers),[id]);
+ A.deepEqual(saved.viewers[id].familiar,[]);
+ A.equal(s.viewers[id].familiar.length,1);
+ A.equal(validate(saved),true);
+ L.apply(E,s,[],t+180000,true);
+ A.deepEqual(Object.keys(s.viewers),[id]);
+});
+
 test('decoded event wrappers, explicit non-join actions and historical frames are filtered',()=>{
  const s=E.initial(),user={id:'101',uniqueId:'viewer',followInfo:{followStatus:1}};
  const batch={messages:[

@@ -13,26 +13,41 @@ function createMotion(){
   if(/(?:😀|😃|😄|😊|😁|🥳|\b(?:senang|happy|mantap|keren|gg|yeay)\b)/u.test(s))return "happy";
   return "neutral";
  }
- const cycle=(t,fps,n)=>Math.floor(Math.max(0,t)*fps)%n;
- const frames={idle:8,walk:16,dance:24,coins:24,hearts:16,gift:16,peek:24,levelup:16,chat:12,wave:16,jump:16,cheer:24,clap:16,spin:24,sit:8,sleep:8,panic:24};
- function pose(action,t,phase=0){
-  let n=frames[action]||8, f=cycle(t+(action==="idle"?phase:0),action==="idle"?6:action==="walk"?16:12,n),q=2*Math.PI*((Math.max(0,t+(action==="idle"?phase:0))*(action==="idle"?6:action==="walk"?16:12))%n)/n,s=Math.sin(q),k=Math.cos(q),p={frame:f,legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
+ const frames={idle:16,walk:32,dance:48,coins:48,hearts:32,gift:32,peek:48,levelup:32,chat:24,wave:32,jump:32,cheer:48,clap:32,spin:48,sit:16,sleep:16,panic:48,joke:32};
+ const fps=action=>action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
+ const poseChannels=["legL","legR","armL","armR","bob","hip","head","headScale"];
+ const directions=["front","right","back","left"];
+ const noNeighbors=[];
+ function keyframe(action,f,n){
+  const q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
   if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
   else if(action==="dance"||action==="coins"){Object.assign(p,{legL:4*s,legR:-3*k,armL:-4-3*s,armR:-4+3*s,bob:4*Math.abs(Math.sin(2*q)),hip:3*s,head:-1.2*s});}
   else if(action==="hearts"){Object.assign(p,{hip:3.5*s,head:-1.1*s,armL:-1.5-1.4*k,armR:-1.5+1.4*k,legL:1.2*Math.max(0,s),legR:1.2*Math.max(0,-s),bob:.8*Math.abs(s)});}
-  else if(action==="gift"){let lift=Math.sin(Math.PI*f/(n-1));Object.assign(p,{armL:-6*lift,armR:-6*lift,bob:2*lift,head:.7*s});}
-  else if(action==="peek"){f=Math.min(23,Math.floor(Math.max(0,t)*8));let z=Math.min(1,f/6,(23-f)/6);Object.assign(p,{frame:f,headScale:1+.65*(z*z*(3-2*z)),armL:-2*z,armR:-2*z,bob:z});}
+  else if(action==="gift"){let lift=Math.sin(Math.PI*f/n);Object.assign(p,{armL:-6*lift,armR:-6*lift,bob:2*lift,head:.7*s});}
+  else if(action==="peek"){let z=Math.min(1,f/12,(n-1-f)/12);Object.assign(p,{headScale:1+.65*(z*z*(3-2*z)),armL:-2*z,armR:-2*z,bob:z});}
   else if(action==="levelup"){Object.assign(p,{bob:5*Math.abs(s),armL:-4-2*s,armR:-4+2*s,head:s});}
   else if(action==="wave"){Object.assign(p,{armR:-5-3*s,armL:0,bob:.6*Math.abs(s),head:.2*s});}
   else if(action==="jump"){Object.assign(p,{bob:9*Math.abs(s),armL:-3*Math.abs(s),armR:-3*Math.abs(s),legL:1.2*s,legR:-1.2*s});}
   else if(action==="panic"){Object.assign(p,{legL:4*s,legR:-4*s,armL:-6-2*s,armR:-6+2*s,bob:2*Math.abs(s),hip:2*s,head:.4*k});}
   else if(action==="cheer"){Object.assign(p,{bob:7*Math.abs(s),armL:-7-2*k,armR:-7+2*k,hip:1.4*s});}
   else if(action==="clap"){Object.assign(p,{armL:-4-3*Math.abs(s),armR:-4-3*Math.abs(s),bob:1.5*Math.abs(s)});}
-  else if(action==="spin"){Object.assign(p,{hip:2*s,bob:3*Math.abs(s),armL:-3,armR:-3,turn:["front","right","back","left"][Math.floor(f/6)%4]});}
-  else if(action==="sit"||action==="sleep"){Object.assign(p,{bob:-2,legL:0,legR:0,blink:action==="sleep"||f===0});}
+  else if(action==="spin"){Object.assign(p,{hip:2*s,bob:3*Math.abs(s),armL:-3,armR:-3,turn:directions[Math.floor(f/(n/4))]});}
+  else if(action==="sit"||action==="sleep"){Object.assign(p,{bob:-2+.25*s,blink:action==="sleep"||f<2});}
   else if(action==="chat"){Object.assign(p,{bob:.8*Math.abs(s),armR:-2.5*Math.max(0,s),head:.65*s});}
-  else{Object.assign(p,{bob:.65*(1+k),head:.25*s,blink:Math.floor((t+phase)*6)%31<2});}
+  else if(action==="joke"){const chuckle=Math.max(0,Math.sin(3*q));Object.assign(p,{bob:.6+2.1*chuckle,hip:1.15*s,armL:-2.2-2*chuckle,armR:-3.4-.8*k,head:.45*s,blink:chuckle>.85});}
+  else{Object.assign(p,{bob:.65*(1+k),head:.25*s});}
   return p;
+ }
+ const sequences=Object.fromEntries(Object.entries(frames).map(([action,n])=>[action,Array.from({length:n},(_,i)=>keyframe(action,i,n))]));
+ function pose(action,t,phase=0,out={}){
+  if(!Object.hasOwn(sequences,action))action="idle";
+  const sequence=sequences[action],n=sequence.length,idle=action==="idle";
+  const time=Math.max(0,t+(idle?phase:0)),sample=time*fps(action);
+  const at=action==="peek"?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
+  const a=sequence[index],b=sequence[(index+1)%n];
+  for(const channel of poseChannels)out[channel]=a[channel]+(b[channel]-a[channel])*mix;
+  out.frame=index;out.blink=idle?Math.floor(time*6)%31<2:a.blink;out.turn=a.turn;
+  return out;
  }
  // Start a recent reaction once on the external overlay, without replaying each poll.
  function reactionAge(v,p,epoch,remote=false){
@@ -54,17 +69,25 @@ function createMotion(){
   const density=Math.min(1,Math.sqrt(Math.max(1,span*(floor-top))/(Math.max(1,count)*r*r*.85)));
   return {left:(w-span)/2,right:(w+span)/2,top,floor,pad,rx:Math.max(8,r*density),ry:Math.max(6,r*.65*density)};
  }
- function crowdCost(x,y,neighbors,area,targets=true){
-  let cost=0;const metric=(a,b)=>Math.hypot((x-a)/area.rx,(y-b)/area.ry);
-  for(const n of neighbors){if(!n?.ready)continue;const d=metric(n.x,n.y);cost+=Math.max(0,1-d)**2*3;
-   if(targets&&n.walking&&Number.isFinite(n.tx)&&Number.isFinite(n.ty))cost+=Math.max(0,1-metric(n.tx,n.ty))**2*2;}
+ function proximity(dx,dy,rx,ry){
+  if(Math.abs(dx)>=rx||Math.abs(dy)>=ry)return 0;
+  const x=dx/rx,y=dy/ry,d=x*x+y*y;
+  return d<1?(1-Math.sqrt(d))**2:0;
+ }
+ function crowdCost(x,y,neighbors,area,targets=true,self=null){
+  let cost=0;const {rx,ry}=area;
+  for(const n of neighbors){if(!n?.ready||n===self)continue;
+   cost+=proximity(x-n.x,y-n.y,rx,ry)*3;
+   if(targets&&n.walking&&Number.isFinite(n.tx)&&Number.isFinite(n.ty))cost+=proximity(x-n.tx,y-n.ty,rx,ry)*2;}
   return cost;
  }
- function chooseSpot(p,area,neighbors,random=Math.random,spawn=false){
+ function chooseSpot(p,area,neighbors,random=Math.random,spawn=false,roam=false){
   const {left,right,top,floor,rx,ry}=area;let best=null,score=Infinity;
   const consider=(x,y)=>{x=clamp(x,left,right);y=clamp(y,top,floor);
    const travel=spawn?0:Math.hypot(x-p.x,y-p.y);
-   const value=crowdCost(x,y,neighbors,area)+(!spawn?travel/Math.max(1,rx)*.12+Math.max(0,.35-travel/rx)*.7:0);
+   const distance=travel/Math.max(1,rx);
+   const travelCost=spawn?0:roam?Math.abs(distance-3.2)*.27:distance*.12+Math.max(0,.35-distance)*.7;
+   const value=crowdCost(x,y,neighbors,area,true,p)+travelCost;
    if(value<score){score=value;best={x,y}}};
   // Nearby alternatives first; wider alternatives only when the area is crowded.
   if(!spawn)for(let ring=1;ring<=3;ring++)for(let j=0;j<8;j++){const theta=(j+random()*.30)*Math.PI/4;consider(p.x+Math.cos(theta)*rx*ring*.75,p.y+Math.sin(theta)*ry*ring*.75);}
@@ -75,7 +98,7 @@ function createMotion(){
  function advance(p,dt,now,w,h,scale,paused=false,random=Math.random,crowd=null){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35,top=Math.max(46*scale+6,floor-Math.min(120,h*.24));
   const span=Math.min(w-2*pad,Math.max(115,w*.48)),left=(w-span)/2,right=(w+span)/2;
-  const use=!!crowd&&spaceValue(crowd.spacing)>0,neighbors=crowd?.neighbors||[],area=use?crowdArea(w,h,scale,crowd.count,crowd.spacing):null;
+  const use=!!crowd&&spaceValue(crowd.spacing)>0,neighbors=crowd?.neighbors??noNeighbors,area=use?(crowd.area??crowdArea(w,h,scale,crowd.count,crowd.spacing)):null;
   const upper=use?area.top:Math.min(top,floor),lower=floor;
   if(!p.ready){
    const spot=use&&!paused?chooseSpot(p,area,neighbors,random,true):null;
@@ -86,19 +109,57 @@ function createMotion(){
   if(paused){p.walking=false;p.until=now+.45;p.tx=p.x;p.ty=p.y;p.crowdedSince=null;return p;}
   const stopped=Math.hypot(p.tx-p.x,p.ty-p.y)<2;
   if(use&&stopped){
-   const crowded=crowdCost(p.x,p.y,neighbors,area,false)>.55;
-   if(crowded){p.crowdedSince??=now;if(now-p.crowdedSince>.65&&now>=(p.replanAt||0))p.until=Math.min(p.until,now);}
-   else p.crowdedSince=null;
+   if(now>=(p.crowdCheckAt??0)){
+    p.crowdCheckAt=now+.1;
+    if(crowdCost(p.x,p.y,neighbors,area,false,p)>.55)p.crowdedSince??=now;
+    else p.crowdedSince=null;
+   }
+   if(p.crowdedSince!=null&&now-p.crowdedSince>.65&&now>=(p.replanAt||0))p.until=Math.min(p.until,now);
   }
   if(now>=p.until&&stopped){
-   const spot=use?chooseSpot(p,area,neighbors,random):{x:left+random()*Math.max(0,right-left),y:Math.min(top,floor)+random()*Math.max(0,floor-top)};
+   const roam=(p.wanderTurns??0)%3===2;
+   p.wanderTurns=(p.wanderTurns??0)+1;
+   const spot=use?chooseSpot(p,area,neighbors,random,false,roam):{x:left+random()*Math.max(0,right-left),y:Math.min(top,floor)+random()*Math.max(0,floor-top)};
    p.tx=spot.x;p.ty=spot.y;p.until=Infinity;p.replanAt=now+2.2;p.crowdedSince=null;
    if(Math.hypot(p.tx-p.x,p.ty-p.y)<2)p.until=now+1+random()*2;
   }
   let dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
   if(d<2){p.walking=false;if(!Number.isFinite(p.until))p.until=now+1+random()*3;return p;}
-  const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5)),step=Math.min(d,dt*speed);
+  p.crowdedSince=null;p.crowdCheckAt=now;
+  const speed=clamp(d*3,12,48)*Math.max(.7,Math.min(scale,1.5));
+  p.walkSpeed=(p.walking?p.walkSpeed??speed:0);p.walkSpeed+=(speed-p.walkSpeed)*Math.min(1,dt*9);
+  const step=Math.min(d,dt*p.walkSpeed);
   p.x+=dx/d*step;p.y+=dy/d*step;p.gait=(p.gait||0)+step/Math.max(8,22*scale);p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
+ }
+ function idleSocial(random=Math.random){
+  let pair=null,nextAt=0;
+  const idle=item=>item&&!item.fixed&&!item.p.walking;
+  return function scene(items,now,scale,party){
+   if(pair){
+    const first=items.find(item=>item.p===pair.first),second=items.find(item=>item.p===pair.second);
+    if(!party&&now<pair.ends&&idle(first)&&idle(second))return {first,second,age:now-pair.starts};
+    pair.first.socialUntil=pair.second.socialUntil=0;
+    pair=null;nextAt=now+4+random()*5;
+   }
+   if(party||items.length<2||now<nextAt)return null;
+   nextAt=now+1.5+random()*1.5;
+   if(random()>.55)return null;
+   const offset=Math.floor(random()*items.length),min=18*scale,max=82*scale;
+   for(let i=0;i<Math.min(12,items.length);i++){
+    const first=items[(offset+i)%items.length];if(!idle(first))continue;
+    let second=null,nearest=max*max;
+    for(const item of items){
+     if(item===first||!idle(item))continue;
+     const dx=item.x-first.x,dy=item.y-first.y,distance=dx*dx+dy*dy;
+     if(Math.abs(dy)<28*scale&&distance>=min*min&&distance<nearest){nearest=distance;second=item;}
+    }
+    if(!second)continue;
+    const ends=now+2.25;
+    for(const item of [first,second]){const p=item.p;p.tx=p.x;p.ty=p.y;p.socialUntil=ends;}
+    pair={first:first.p,second:second.p,starts:now,ends};return {first,second,age:0};
+   }
+   return null;
+  };
  }
  const overlaps=(a,b,gap=0)=>a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;
  function placeBubble(item,occupied,w,h,gap=6){
@@ -106,10 +167,12 @@ function createMotion(){
   const maxX=w-item.w-4,maxY=h-item.h-4,limit=Math.min(maxY,item.anchorY-item.h-8);
   if(limit<4)return null;
   const x0=clamp(item.anchorX-item.w/2,4,maxX),y0=clamp(limit,4,maxY);
-  const candidates=[];if(item.previous&&item.previous.y<=limit)candidates.push([item.previous.x,item.previous.y]);
-  for(let y=y0;y>=4;y-=item.h+gap+2){for(let dx of [0,-item.w-gap,item.w+gap,-2*(item.w+gap),2*(item.w+gap)])candidates.push([clamp(x0+dx,4,maxX),y]);}
-  for(let y=4;y<=limit;y+=item.h+gap+2)for(let x=4;x<=maxX;x+=item.w+gap+2)candidates.push([x,y]);
-  for(let [x,y] of candidates){x=clamp(x,4,maxX);y=clamp(y,4,maxY);let box={x,y,w:item.w,h:item.h};if(y<=limit&&!occupied.some(b=>overlaps(box,b,gap)))return box;}
+  const box={x:0,y:0,w:item.w,h:item.h},column=item.w+gap,row=item.h+gap+2;
+  const fits=(x,y)=>{box.x=clamp(x,4,maxX);box.y=clamp(y,4,maxY);if(box.y>limit)return false;
+   for(const other of occupied)if(overlaps(box,other,gap))return false;return true;};
+  if(item.previous&&item.previous.y<=limit&&fits(item.previous.x,item.previous.y))return box;
+  for(let y=y0;y>=4;y-=row){if(fits(x0,y)||fits(x0-column,y)||fits(x0+column,y)||fits(x0-2*column,y)||fits(x0+2*column,y))return box;}
+  for(let y=4;y<=limit;y+=row)for(let x=4;x<=maxX;x+=column+2)if(fits(x,y))return box;
   return null;
  }
  function layout(w,h,count,requested=1,space=12,maxRows=3){
@@ -123,17 +186,19 @@ function createMotion(){
   for(let i=0;i<n;i++){const row=Math.floor(i/cols),col=i%cols;const left=col*cellW,top=h-(row+1)*cellH;slots.push({i,row,col,left,top,w:cellW,h:cellH,x:left+cellW/2,y:top+cellH-32});}
   return {slots,scale:s,capacity,cols,rows:usedRows};
  }
- function separate(items,w,h,scale,spacing=55){
+ function separate(items,w,h,scale,spacing=55,dt=1/60){
  const gap=(24+spaceValue(spacing)*.16)*scale,height=48*scale+30,pad=Math.min(w/2,Math.max(18,gap/2)),top=Math.min(h-35,46*scale+6),bottom=h-35;
- for(let pass=0;pass<5;pass++)for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
- const a=items[i],b=items[j],dx=b.x-a.x,dy=b.y-a.y,ox=gap-Math.abs(dx),oy=height-Math.abs(dy);
- if(ox<=0||oy<=0)continue;
- if(ox/gap<=oy/height||bottom-top<height){const sign=dx<0?-1:1,step=ox*.51;a.x=clamp(a.x-sign*step,pad,w-pad);b.x=clamp(b.x+sign*step,pad,w-pad);}
- else{const sign=dy<0?-1:1,step=oy*.51;a.y=clamp(a.y-sign*step,top,bottom);b.y=clamp(b.y+sign*step,top,bottom);}
+ const strength=Math.min(1,dt*8)*.51;
+ for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+ const a=items[i],b=items[j],dx=b.x-a.x,ox=gap-Math.abs(dx);
+ if(ox<=0||(a.fixed&&b.fixed))continue;
+ const dy=b.y-a.y,oy=height-Math.abs(dy);if(oy<=0)continue;
+ if(ox/gap<=oy/height||bottom-top<height){const step=(dx<0?-1:1)*ox*strength;if(!a.fixed)a.x=clamp(a.x-step,pad,w-pad);if(!b.fixed)b.x=clamp(b.x+step,pad,w-pad);}
+ else{const step=(dy<0?-1:1)*oy*strength;if(!a.fixed)a.y=clamp(a.y-step,top,bottom);if(!b.fixed)b.y=clamp(b.y+step,top,bottom);}
  }return items;
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*1.25)return dx<0?"left":"right";return dy<0?"back":"front";}
- return {separate,moods,mood,pose,reactionAge,frames,layout,direction,clamp,advance,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ return {separate,moods,mood,pose,reactionAge,frames,layout,direction,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;
