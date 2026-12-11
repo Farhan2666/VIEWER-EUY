@@ -1,6 +1,15 @@
-# Viewer Euy — Web Alpha 0.7.1
+# Viewer Euy — Web Alpha 0.8
 
-Pixel-avatar livestream overlay simulator; no real TikTok LIVE connection yet.
+Pixel-avatar livestream overlay with experimental Euler Stream LIVE adapter. End-to-end real-stream verification remains pending.
+
+## LIVE Studio beta (0.8)
+1. Visual-only Studio test: add https://viewer-euy.vercel.app/?overlay=1&test=1 as a Link source. It runs a self-contained isolated simulator with party and chat; it is not real LIVE activity and does not persist data.
+2. For actual events, obtain a short-lived WebSocket JWT restricted to your own authorized creator and one connection from Euler Stream. Docs: https://www.eulerstream.com/docs/api/authentication/jwt . Provider quota/cost and terms apply. Never enter a primary API key, TikTok password, or session cookie.
+3. Enter creator username and JWT on the dashboard. Connect LIVE in dashboard for preview, or use Copy private LIVE Studio link and paste that link into Studio. Do not run both connections unless permitted by your provider quota.
+4. Direct Studio mode receives events from the provider without Redis and stores progress in that embedded browser, not the dashboard. The private URL fragment contains the scoped JWT, may be saved by Studio, and must not be shared. Recreate the link when the token expires or settings change. No primary credential is stored in the app database.
+5. For synchronized dashboard and Studio, configure Redis as below, connect the dashboard to cloud first, then connect LIVE in dashboard and use the existing read-only cloud overlay link. The current cloud transport is 3-second polling, not WebSocket. Sustained events use a bounded flush timer.
+6. Adapter normalizes supported chat, likes, join, follow, share, and gift frames. Final gift streaks are counted once by group/message ID, with conservative rejection of incomplete gifts; provider diamond value is used as the game gift-value metric, not verified billing. Follower/moderator roles depend on actual provider fields. Choose All if unknown roles should display. Inactivity is not proof of leaving; synthetic presence is disabled, watch XP is not inferred. TTS remains off.
+7. Reconnect uses bounded backoff and stops on terminal auth/stream-end codes. Socket-open is not confirmation of an active stream; the dashboard reports actual accepted events separately. Provider fixtures and mock socket tests passed; no actual authorized live stream or embedded Studio browser has been exercised.
 
 ## Try
 Open the dashboard on Vercel, choose a username and simulated role, then generate events. The local overlay link (?overlay=1) synchronizes within the same browser profile. OBS has a separate browser context; use the optional cloud overlay only after configuring storage.
@@ -17,7 +26,7 @@ Open the dashboard on Vercel, choose a username and simulated role, then generat
 Use a Redis REST store from Vercel Marketplace and configure environment variables directly in Vercel:
 UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, VIEWER_EUY_ADMIN_KEY, VIEWER_EUY_OVERLAY_KEY.
 The two access keys must be distinct, random, and at least 32 characters. Never commit them to GitHub. Connect from the dashboard with admin key; copy the read-only overlay URL with the other key. Keep overlay URLs private. The admin key lives in memory only. Existing cloud data replaces local state on connect. Explicitly sync the initial demo.
-The API uses authenticated GET/POST and compare-and-set, returns a filtered overlay projection, and keeps the latest snapshot for 30 days after each write. This is a single-streamer demo, not multi-tenant production storage. The overlay polls every 3 seconds. No live TikTok roles/events are verified by this simulator. Cloud remains disabled if credentials are absent.
+The API uses authenticated GET/POST and compare-and-set, returns a filtered overlay projection, and keeps the latest snapshot for 30 days after each write. This is a single-streamer demo, not multi-tenant production storage. The overlay polls every 3 seconds. Live adapter role information is provider-dependent; simulator events are not verified TikTok activity. Cloud remains disabled if credentials are absent.
 
 ## Animation 0.4
 - 16 procedural walk/tap/gift poses, 24 dance/coin/peek phases, 12 chat poses, and 8 idle poses. Walking cadence follows distance traveled, arm pieces rotate around shoulder pivots, and avatars pause their movement during reactions.
@@ -54,7 +63,7 @@ The API uses authenticated GET/POST and compare-and-set, returns a filtered over
 - Regression simulations compare crowding across 8 and 24 avatars and mobile viewport sizes. Real browser/OBS visual validation remains pending.
 
 ## Tests
-node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js
+node --test engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js
 
 ## Remaining
 Authorized TikTok LIVE event provider, server-owned live ingestion, durable per-viewer database, robust deduplication, account isolation, actual browser/OBS visual tests, full costume sprite art, and production hardening. Do not infer individual watch duration from join events.
