@@ -8,7 +8,8 @@ function fixture(options={}){
   calls.push({url,opt});
   if(url.endsWith('/auth/v1/user'))return respond({id:user,email:'test@example.invalid',email_confirmed_at:options.unverified?null:'2026-12-11T00:00:00Z'});
   if(url.includes('/rpc/viewer_euy_overlay_read'))return respond(null);
-  if(url.includes('/rpc/viewer_euy_reserve_live'))return respond(false);
+  if(url.includes('/rpc/viewer_euy_reserve_live'))return respond(options.lease===true);
+  if(url.startsWith('https://api.eulerstream.com/'))return respond(options.provider||{token:'mock-short-lived-token-123456',config:{ttl:1800,webSocketData:{allowedCreators:['streamer'],maxWebSockets:1}}});
   if(url.includes('viewer_euy_accounts')&&opt.method==='GET')return respond([row]);
   if(url.includes('viewer_euy_accounts')&&opt.method==='PATCH')return respond(options.conflict?[]:[{user_id:user,version:5}]);
   throw Error('Unexpected upstream request');
@@ -22,3 +23,16 @@ test('room reads always use the verified account id',async()=>{const f=fixture()
 test('malformed and stale snapshots cannot overwrite cloud data',async()=>{const f=fixture();A.equal((await f.request('room','POST','{')).status,400);A.equal((await f.request('room','POST',{version:3,state:{viewers:{},settings:{avatar:['all'],bubble:['all'],scale:1,limit:24},revision:0,atlas:''}})).status,409);A.ok(!f.calls.some(c=>c.opt.method==='PATCH'));});
 test('missing overlay snapshot and invalid overlay links fail closed',async()=>{const f=fixture({state:null});A.equal((await f.request('link','POST',{})).status,409);A.equal((await f.request('overlay','GET',undefined,'bad')).status,401);A.equal((await f.request('overlay','GET',undefined,'0'.repeat(64))).status,404);});
 test('LIVE requires configured provider and explicit account-host authorization',async()=>{const f=fixture(),g=fixture({env:{EULER_API_KEY:'test',EULER_ACCOUNT_ID:'123'}}),h=fixture({env:{EULER_API_KEY:'test',EULER_ACCOUNT_ID:'123',VIEWER_EUY_LIVE_ACCOUNTS:user+':streamer'}});A.equal((await f.request('connect','POST',{username:'@streamer'})).status,503);A.equal((await g.request('connect','POST',{username:'streamer'})).status,403);A.equal((await h.request('connect','POST',{username:'streamer'})).status,429);A.ok(!h.calls.some(c=>c.url.includes('eulerstream.com')));});
+
+test('authorized connect issues creator-scoped LIVE token and saves username',async()=>{
+ const f=fixture({env:{EULER_API_KEY:'test',EULER_ACCOUNT_ID:'123',VIEWER_EUY_LIVE_ACCOUNTS:user+':streamer'},lease:true});
+ const r=await f.request('connect','POST',{username:' @Streamer '});
+ A.equal(r.status,200);A.equal(r.data.username,'streamer');A.equal(r.data.jwt,'mock-short-lived-token-123456');A.equal(r.data.ttl,1800);
+ const req=f.calls.find(c=>c.url.includes('eulerstream.com'));const body=JSON.parse(req.opt.body);
+ A.equal(req.url,'https://api.eulerstream.com/accounts/123/jwt/create');A.deepEqual(body.websockets.config.allowedCreators,['streamer']);A.equal(body.websockets.config.maxWebSockets,1);A.equal(body.api.enabled,false);A.equal(body.metadata.expireAfter,1800);
+ const saved=f.calls.find(c=>c.opt.method==='PATCH');A.ok(saved.url.includes('user_id=eq.'+user));A.equal(JSON.parse(saved.opt.body).username,'streamer');
+});
+test('provider response with excessive connection rights fails closed',async()=>{
+ const f=fixture({env:{EULER_API_KEY:'test',EULER_ACCOUNT_ID:'123',VIEWER_EUY_LIVE_ACCOUNTS:user+':streamer'},lease:true,provider:{token:'mock-short-lived-token-123456',config:{ttl:1800,webSocketData:{allowedCreators:['streamer','other'],maxWebSockets:2}}}});
+ const r=await f.request('connect','POST',{username:'streamer'});A.equal(r.status,502);A.ok(!f.calls.some(c=>c.opt.method==='PATCH'));A.equal(r.data.jwt,undefined);
+});
