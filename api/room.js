@@ -1,7 +1,7 @@
 'use strict';
 const {timingSafeEqual}=require('node:crypto');
 const E=require('../engine'),P=require('../party');
-const {createRoomStore}=require('../room-store');
+const {createRoomStore,createBridgeStore}=require('../room-store');
 const MAX=1000000;
 function equal(a,b){if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 function projection(s,now=Date.now()){
@@ -23,13 +23,15 @@ async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const out=(status,data)=>res.status(status).json(data);
  const admin=process.env.VIEWER_EUY_ADMIN_KEY,reader=process.env.VIEWER_EUY_OVERLAY_KEY;
- const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;let store=null;try{if(url&&key)store=createRoomStore({url,key});}catch{}
+ const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY,bridge=process.env.VIEWER_EUY_BRIDGE_KEY;let store=null;try{if(url&&bridge)store=createBridgeStore({url,key:bridge});else if(url&&key)store=createRoomStore({url,key});}catch{}
  const configured=!!(admin&&reader&&admin.length>=32&&reader.length>=32&&admin!==reader&&store);
- if(req.method==='GET'&&req.query?.health==='1')return out(200,{configured,mode:'supabase-beta'});
+ if(req.method==='GET'&&req.query?.health==='1'){if(!configured)return out(200,{configured:false,connected:false,mode:'supabase-beta'});try{await store.read();return out(200,{configured:true,connected:true,mode:'supabase-beta'});}catch{return out(503,{configured:true,connected:false,mode:'supabase-beta'});}}
  if(!configured)return out(503,{error:'Cloud storage not configured'});
  const auth=String(req.headers.authorization||'').replace(/^Bearer /,'');
  const write=equal(auth,admin),read=equal(auth,reader);
  if(!write&&!read)return out(401,{error:'Unauthorized'});
+ if(req.method==='GET'&&req.query?.link==='1'){if(!write)return out(403,{error:'Admin only'});return out(200,{overlayKey:reader});}
+ if(req.method==='POST'&&!write)return out(403,{error:'Read-only overlay'});
  try{
   const existing=await store.read();
   if(req.method==='GET'){if(write)return out(200,{version:existing?.version||0,state:existing?.state||null});return out(200,{version:existing?.version||0,state:existing?.state?projection(existing.state):null});}
