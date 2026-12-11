@@ -24,15 +24,16 @@ try {
     }
     $appRoot = Join-Path $package 'Paket\app'
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    foreach ($file in @('app.js','index.html','environment.js','living-world.js','local-bridge/server.cjs')) {
+    foreach ($file in @('index.html','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','app.js','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/package.json')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination (Join-Path $appRoot $file) -Force
     }
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 6 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 7 - Windows x64'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
-        'Tiga dunia baru: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'
+        'Tiga dunia: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'
+        '10 mode animasi gift, uji setiap mode di dashboard; gift streak memiliki reaksi awal tanpa menghitung XP ganda.'
         'Matikan server dari dashboard setelah LIVE selesai; buka pintasan Viewer Euy untuk menyalakan lagi.'
         'Pintasan Viewer Euy memakai kembali port yang tersimpan. Jika port tersebut sedang terpakai, gunakan alamat baru yang dibuka oleh installer.'
         'Jika alamat dashboard berubah, browser dan TikTok LIVE Studio memperlakukannya sebagai alamat berbeda. Salin ulang link overlay dari dashboard.'

@@ -14,13 +14,30 @@ function createMotion(){
   return "neutral";
  }
  const frames={idle:16,walk:32,dance:48,coins:48,hearts:32,gift:32,peek:48,levelup:32,chat:24,wave:32,jump:32,cheer:48,clap:32,spin:48,sit:16,sleep:16,panic:48,joke:32};
- const fps=action=>action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
+ for(let i=0;i<10;i++)frames["giftfx"+i]=60;
+ const isGiftFx=a=>typeof a==="string"&&/^giftfx[0-9]$/.test(a);
+ const fps=action=>isGiftFx(action)?59/3.6:action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
  const poseChannels=["legL","legR","armL","armR","bob","hip","head","headScale"];
  const directions=["front","right","back","left"];
  const noNeighbors=[];
  function keyframe(action,f,n){
   const q=2*Math.PI*f/n,s=Math.sin(q),k=Math.cos(q),p={legL:0,legR:0,armL:0,armR:0,bob:0,hip:0,head:0,headScale:1,blink:false};
-  if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
+  if(isGiftFx(action)){
+   const u=f/(n-1),mode=Number(action.slice(-1)),r=Math.max(0,Math.min(1,u/.14,(1-u)/.18)),e=r*r*(3-2*r),q=u*Math.PI*2,beat=Math.sin(q*3),hop=Math.sin(q*2)**2;
+   switch(mode){
+    case 0:Object.assign(p,{armL:-6*e,armR:-6*e,bob:(2+hop)*e,head:.9*Math.sin(q)*e});break;
+    case 1:Object.assign(p,{armL:(-4-2*beat)*e,armR:(-4+2*beat)*e,hip:3*Math.sin(q*2)*e,bob:2*hop*e,head:-Math.sin(q)*e});break;
+    case 2:Object.assign(p,{armL:-7*hop*e,armR:-7*hop*e,bob:10*hop*e,legL:2*beat*e,legR:-2*beat*e});break;
+    case 3:Object.assign(p,{armL:(-4-4*beat)*e,armR:(-4+4*beat)*e,hip:4*Math.sin(q*2)*e,bob:4*hop*e,legL:3*beat*e,legR:-3*beat*e,head:-1.4*beat*e});break;
+    case 4:Object.assign(p,{armL:(-6-2*beat)*e,armR:(-6+2*beat)*e,bob:4*hop*e,hip:2*beat*e,head:.8*Math.cos(q)*e});break;
+    case 5:Object.assign(p,{armL:-7*e,armR:-3*e,bob:5*e*hop,head:1.6*Math.sin(q)*e,hip:2*Math.sin(q)*e});break;
+    case 6:Object.assign(p,{armL:-4*e,armR:-4*e,hip:3*beat*e,bob:3*hop*e,turn:e>.6?directions[Math.min(3,Math.floor(u*4))]:undefined});break;
+    case 7:Object.assign(p,{armL:(-3-5*hop)*e,armR:(-3-5*hop)*e,bob:8*hop*e,hip:2*beat*e,legL:2*beat*e,legR:-2*beat*e});break;
+    case 8:Object.assign(p,{armL:-5*e,armR:-5*e,bob:(3+2*hop)*e,headScale:1+.18*e,head:.4*Math.sin(q)*e});break;
+    case 9:Object.assign(p,{armL:(-6-2*beat)*e,armR:(-6+2*beat)*e,bob:7*hop*e,hip:3*Math.sin(q*2)*e,headScale:1+.4*e});break;
+   }
+  }
+  else if(action==="walk"){Object.assign(p,{legL:3.8*s,legR:-3.8*s,armL:-2.5*s,armR:2.5*s,bob:1.2*Math.abs(s),head:.4*k});}
   else if(action==="dance"||action==="coins"){Object.assign(p,{legL:4*s,legR:-3*k,armL:-4-3*s,armR:-4+3*s,bob:4*Math.abs(Math.sin(2*q)),hip:3*s,head:-1.2*s});}
   else if(action==="hearts"){Object.assign(p,{hip:3.5*s,head:-1.1*s,armL:-1.5-1.4*k,armR:-1.5+1.4*k,legL:1.2*Math.max(0,s),legR:1.2*Math.max(0,-s),bob:.8*Math.abs(s)});}
   else if(action==="gift"){let lift=Math.sin(Math.PI*f/n);Object.assign(p,{armL:-6*lift,armR:-6*lift,bob:2*lift,head:.7*s});}
@@ -43,7 +60,7 @@ function createMotion(){
   if(!Object.hasOwn(sequences,action))action="idle";
   const sequence=sequences[action],n=sequence.length,idle=action==="idle";
   const time=Math.max(0,t+(idle?phase:0)),sample=time*fps(action);
-  const at=action==="peek"?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
+  const at=action==="peek"||isGiftFx(action)?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
   const a=sequence[index],b=sequence[(index+1)%n];
   for(const channel of poseChannels)out[channel]=a[channel]+(b[channel]-a[channel])*mix;
   out.frame=index;out.blink=idle?Math.floor(time*6)%31<2:a.blink;out.turn=a.turn;
@@ -94,7 +111,7 @@ function blendPose(p,target,action,dt,walking=false){
  const out=p.renderedPose??={};
  const channels=["legL","legR","armL","armR","bob","hip","head","headScale","strideL","strideR","air","sittingBlend"];
  const stride=walking||action==="walk";
- const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:["jump","cheer","levelup","dance","coins"].includes(action)?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
+ const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:(isGiftFx(action)||["jump","cheer","levelup","dance","coins"].includes(action))?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))*(p.renderAction===action?27:15));
  for(const channel of channels){const fallback=channel==="headScale"?1:0;const value=Number.isFinite(desired[channel])?desired[channel]:fallback;out[channel]=Number.isFinite(out[channel])?out[channel]+(value-out[channel])*blend:value;}
  p.renderAction=action;out.frame=target.frame;out.turn=target.turn;out.blink=!!target.blink;out.talk=!!target.talk;
