@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.17') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.18') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -95,6 +95,7 @@ try {
     if ($page.Content -notmatch 'raidSpawn' -or $page.Content -notmatch 'sprite-frames.js') { throw 'Raid dashboard missing.' }
     $wardrobe = Invoke-WebRequest "$url/assets/wardrobe-v17.png" -UseBasicParsing
     if ($wardrobe.StatusCode -ne 200 -or $wardrobe.Headers['Content-Type'] -notmatch 'image/png') { throw 'Wardrobe PNG missing from installer.' }
+    foreach ($script in @('cosmetics.js','wardrobe-art.js')) { if ((Invoke-WebRequest "$url/$script" -UseBasicParsing).StatusCode -ne 200) { throw "Missing $script" } }
     $manifest = Invoke-RestMethod "$url/sprites/manifest.json" -TimeoutSec 5
     if ($manifest.characters -ne 30 -or $manifest.bosses -ne 6 -or @(Get-ChildItem (Join-Path $root 'app\sprites') -Filter '*.png').Count -ne 126) { throw 'Sprite pack incomplete.' }
     $sprite = Invoke-WebRequest "$url/sprites/00-battle.png" -UseBasicParsing

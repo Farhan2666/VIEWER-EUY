@@ -33,7 +33,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'brave-extension') -Destination $appRoot -Recurse -Force
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 17 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 18 - Windows x64'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
         'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'
@@ -42,7 +42,7 @@ try {
         'Music beta: aktifkan di dashboard, pasang ekstensi app/brave-extension di brave://extensions, lalu pairing pada satu tab YouTube.'
         'Reload ekstensi 0.2.0 lalu pairing. Viewer komentar !play judul lagu tanpa link atau API key. Rooftop Club dan beat analyzer lokal.'
         'World Boss: aktifkan raid, pilih boss, spawn saat LIVE. Uji pertarungan dan kabur tanpa XP asli.'
-        'Wardrobe: pakaian baru level 10–50 dan Gift Exclusive, dengan 24 layer PNG. Avatar dasar Beta 14/15 tetap asli.'
+        'Wardrobe: 44 styles, 77 cosmetic items, seven independent slots, level 100. Original avatar roster retained.'
         'Dance eksperimental: nonaktif saat upgrade, uji 10/30/50/100 avatar sebelum mengaktifkan. Uji dance + gift membuka demo terpisah; gift mendapat prioritas.'
         'Playlist: salin link playlist terpisah dari dashboard untuk TikTok LIVE Studio atau OBS. Avatar tetap mengikuti beat.'
         'Tiga dunia lama: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'

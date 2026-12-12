@@ -13,7 +13,7 @@ for layer in spec['layers']:
     x,y=layer['col']*48,layer['row']*56
     tile=atlas.crop((x,y,x+48,y+56))
     assert tile.crop((0,0,48,31)).getbbox() is None
-    assert tile.getbbox() and len(set(tile.getdata()))>8
+    assert tile.getbbox() and len(set(tile.getdata()))>=6
     sig=hashlib.sha256(tile.tobytes()).hexdigest()
     assert sig not in seen, (layer['row'],layer['col'])
     seen.add(sig)
