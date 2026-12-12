@@ -8,7 +8,7 @@ function videoId(input){
  if(h==='youtu.be')id=u.pathname.split('/')[1];else if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(h)){if(u.pathname==='/watch')id=u.searchParams.get('v');else if(/^\/(shorts|live)\//.test(u.pathname))id=u.pathname.split('/')[2];}
  return idOK(id)?id:'';}catch{return '';}
 }
-const reserved=new Set(['song','sr','music','queue','skip','help','dance','wave','jump','cheer','clap','spin','sit','sleep','panic','cowok','cewek','changeoutfit','outfit','accessory','supersaiyan','supersaiya','ssj','kamehameha','kameha','kamehame','kamerhameha','normal','poweroff','hide','show','level','tts','party','dj','stopdance','shuffle','chill','breakdance','rank','cancel']);
+const reserved=new Set(['song','sr','music','queue','skip','help','dance','wave','jump','cheer','clap','spin','sit','sleep','panic','cowok','cewek','changeoutfit','outfit','accessory','style','wear','closet','supersaiyan','supersaiya','ssj','kamehameha','kameha','kamehame','kamerhameha','normal','poweroff','hide','show','level','tts','party','dj','stopdance','shuffle','chill','breakdance','rank','cancel']);
 const defaults={enabled:false,autoClub:false,dance:false,lights:25,shorthand:true,scope:'all'};
 function config(s={}){return {enabled:s.enabled===true,autoClub:s.autoClub===true,dance:s.dance===true,danceRevision:2,danceMode:Number.isInteger(s.danceMode)&&s.danceMode>=0&&s.danceMode<10?s.danceMode:-1,lights:Math.round(clamp(s.lights??25,0,60)),shorthand:s.shorthand!==false,scope:['all','follower','moderator','host'].includes(s.scope)?s.scope:'all'};}
 function createMusic({file,now=Date.now,fetcher=fetch}={}){

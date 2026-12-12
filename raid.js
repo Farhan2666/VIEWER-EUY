@@ -1,5 +1,6 @@
 'use strict';
 function createRaid(){
+ const C=typeof module!=='undefined'?require('./cosmetics'):ViewerCosmetics;
  const names=Object.freeze(['King Slime','Ancient Golem','Fire Dragon','Skeleton King','Shadow Demon','Celestial Dragon']);
  const defaults={raidEnabled:false,raidAuto:false,raidInterval:30,raidSeconds:150,raidHp:0,raidBoss:1,raidIdle:15,raidQuiet:20,raidReward:500,remakeSprites:true};
  const bound=(x,a,b,f)=>Number.isFinite(Number(x))&&x!=null?Math.max(a,Math.min(b,Math.floor(Number(x)))):f;
@@ -29,7 +30,7 @@ function createRaid(){
    const xp=bonus(r,i,won);v.lastRaidId=r.id;a.xp=xp;
    if(r.demo)continue;
    const before=v.level;v.xp=Math.max(0,Number(v.xp)||0)+xp;v.level=Math.floor(Math.sqrt(v.xp/12))+1;
-   if(Math.floor(v.level/10)>Math.floor(before/10)&&before<50)v.outfit=29+Math.min(5,Math.floor(v.level/10));
+   C.advance(v,before);
    if(v.level>before&&v.level<=50)v.accessory=0;
    // Reward recipients have real earned progress, even if they have not followed yet.
    v.raidRewarded=true;
