@@ -458,9 +458,9 @@
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
    let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,dir,mood,a.raidClip||action,phase,W);
    if(!painted&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
-   if(painted){} 
-   else if(a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
-   else sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
+   if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
+   else if(!painted) sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
+
    if(!a.musicDance)effects(action,x,y,age,scale);
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}

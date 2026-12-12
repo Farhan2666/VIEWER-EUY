@@ -1,4 +1,10 @@
-# Viewer Euy — 0.9.0 Beta 14
+# Viewer Euy — 0.9.0 Beta 15 (experimental candidate)
+
+## Beta 15 — animation and wardrobe overhaul
+
+Club dance is opt-in; older settings migrate to disabled while preserving songs and queue. Locked beat, Rooftop Club, alternating approach/dance/social phases, 18 dance slots, independent foot travel, and manual demo counts of 10/30/50/100. The shared procedural high-resolution rig animates base outfits, level costumes, accessories and gift outfits; imported atlas and power effects retain compatibility. Raid slots scale to overlay count; no XP rules or viewer IDs change. Art is still derived from the existing roster, not independently hand-drawn. Real LIVE, video quality and performance require manual testing.
+
+Candidate build: [Beta 15 Actions](https://github.com/Farhan2666/VIEWER-EUY/actions/workflows/windows-installer-beta15.yml). Previous downloadable rollback: [Beta 14](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.14).
 
 ## Beta 14 — World Boss Raid and sprite remake (experimental)
 
@@ -24,8 +30,8 @@ Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no l
 
 ## Previous verified release (Windows desktop)
 
-- **Version:** 0.9.0 Beta 13 (experimental prerelease; installer and regression checks passed).
-- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.13/Viewer-Euy-Windows-x64-beta13.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.13) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
+- **Version:** 0.9.0 Beta 14 (experimental prerelease; installer and regression checks passed).
+- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.14/Viewer-Euy-Windows-x64-beta14.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.14) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
 - Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
 - Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
 - The Beta 12 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.

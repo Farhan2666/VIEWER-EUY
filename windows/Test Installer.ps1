@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.14') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.15') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -89,7 +89,8 @@ try {
     if ($playlistData.enabled -or $playlistData.state -ne 'disabled' -or $playlistData.total -ne 0) { throw 'Disabled playlist projection invalid.' }
     & $node --check (Join-Path $root 'app\playlist-overlay.js')
     if ($LASTEXITCODE) { throw 'Playlist script syntax invalid.' }
-    if ($page.Content -notmatch 'musicDanceMode' -or $page.Content -notmatch 'musicGiftDanceTest') { throw 'Dance and gift demo controls missing.' }
+    if ((Invoke-RestMethod "$url/local/music/status" -TimeoutSec 5).settings.dance) { throw 'Experimental auto dance must be disabled by default.' }
+    if ($page.Content -notmatch 'musicDemoCount' -or $page.Content -notmatch 'musicDanceMode' -or $page.Content -notmatch 'musicGiftDanceTest') { throw 'Dance and gift demo controls missing.' }
     if ((Invoke-WebRequest "$url/music-visual.js" -UseBasicParsing).Content -notmatch 'Side Shuffle') { throw 'Dance choreography missing.' }
     if ($page.Content -notmatch 'raidSpawn' -or $page.Content -notmatch 'sprite-frames.js') { throw 'Raid dashboard missing.' }
     $manifest = Invoke-RestMethod "$url/sprites/manifest.json" -TimeoutSec 5
