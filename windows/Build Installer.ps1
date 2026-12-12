@@ -24,13 +24,16 @@ try {
     }
     $appRoot = Join-Path $package 'Paket\app'
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    foreach ($file in @('index.html','playlist.html','playlist-overlay.js','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','local-bridge/package.json')) {
+    foreach ($file in @('index.html','playlist.html','playlist-overlay.js','atlas.js','party.js','raid.js','sprite-frames.js','raid-visual.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','local-bridge/package.json')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination (Join-Path $appRoot $file) -Force
     }
+    if (!(Test-Path (Join-Path $repoRoot 'sprites\manifest.json'))) { throw 'Sprite sheets belum dibangun.' }
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'sprites') -Destination $appRoot -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'assets') -Destination $appRoot -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'brave-extension') -Destination $appRoot -Recurse -Force
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 13 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 14 - Windows x64'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
         'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'
@@ -38,6 +41,8 @@ try {
         'Untuk memigrasikan data Beta 8, pertama buka dengan browser dan port lama sebelum mengganti alamat.'
         'Music beta: aktifkan di dashboard, pasang ekstensi app/brave-extension di brave://extensions, lalu pairing pada satu tab YouTube.'
         'Reload ekstensi 0.2.0 lalu pairing. Viewer komentar !play judul lagu tanpa link atau API key. Rooftop Club dan beat analyzer lokal.'
+        'World Boss: aktifkan raid, pilih boss, spawn saat LIVE. Uji pertarungan dan kabur tanpa XP asli.'
+        'Sprite remake: 30 avatar dasar, 126 lembar PNG; outfit khusus memakai renderer klasik.'
         'Dance: pilih 10 gaya atau otomatis. Uji dance + gift membuka demo terpisah; gift mendapat prioritas.'
         'Playlist: salin link playlist terpisah dari dashboard untuk TikTok LIVE Studio atau OBS. Avatar tetap mengikuti beat.'
         'Tiga dunia lama: taman air mancur, hutan sawit dan medan peperangan. Pilih otomatis atau manual.'

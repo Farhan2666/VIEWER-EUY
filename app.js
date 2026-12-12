@@ -3,17 +3,19 @@
  const account=await ViewerAccount.ready;if(account.mode==="gate")return;
  const query=new URLSearchParams(location.search);
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
+ const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual;
  const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
  const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
  const overlayTest=overlay&&testRequested&&!directHost&&!remoteToken;
+ const raidPreview=overlayTest&&query.has('raidPreview'),raidNoHits=raidPreview&&query.get('raidPreview')==='idle';
  const dancePreview=overlayTest&&query.has('dancePreview'),previewMode=dancePreview?Math.max(-1,Math.min(9,Number.parseInt(query.get('dancePreview'),10)||0)):-1,previewGift=dancePreview&&query.get('gift')==='1';
  if(localMode)key="viewer-euy:local:v1";if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
  let localRow=null;if(localMode&&!overlay){try{const r=await fetch("/local/room?dashboard=1",{cache:"no-store"});if(!r.ok)throw Error();localRow=await r.json();}catch{}}state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
- if(localMode&&!overlay)state=L.localSnapshot(state);
+ if(localMode&&!overlay){state=L.localSnapshot(state);state.raid=null;}
  const channel=!localMode&&!accountMode&&!remoteToken&&!directHost&&!overlayTest&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:localMode&&!overlay&&localRow?"local":accountMode?"account-session":"",version:localMode?localRow?.version||0:accountMode?account.row.version:0,busy:false,pending:false,timer:null,failures:0};
  const canvas=overlay?$("world"):$("preview");const drawEnvironment=V.renderer(()=>document.createElement("canvas")),drawLiving=LW.createRenderer(()=>document.createElement("canvas"));let serverStopped=false,serverStopping=false;let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
  const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0,testStep=-1;
@@ -44,14 +46,14 @@
  }
  async function localRequest(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(5000)});const d=await r.json();if(!r.ok)throw Error(d.error||"Bridge lokal tidak merespons");return d;}
  function startLocal(host){
-  if(!L.validCreator(host)||liveConnection||!cloud.key)return;liveHost=L.creator(host);liveAccepted=0;for(const v of Object.values(state.viewers))v.active=false;state.party=null;state.announcement=null;publish();
+  if(!L.validCreator(host)||liveConnection||!cloud.key)return;liveHost=L.creator(host);liveAccepted=0;for(const v of Object.values(state.viewers))v.active=false;state.party=null;state.announcement=null;state.raid=null;publish();
   let generation=null,cursor=0,stopped=false,timer=null;
   const finish=(msg)=>{if(stopped)return;stopLive();$("liveStatus").textContent=msg;};
   const poll=async()=>{try{const d=await localRequest("/local/events?generation="+generation+"&after="+cursor);if(stopped)return;if(d.generation!==generation||d.status==="replaced")return finish("Sesi berubah. Hubungkan kembali.");if(d.dropped>0)return finish("Antrean event terlewat. Hubungkan kembali.");if(d.events.length){const revision=state.revision;liveAccepted+=L.apply(E,state,d.events.map(item=>item.event),Date.now(),true);cursor=d.events.at(-1).seq;if(state.revision!==revision)publish("",null,true);}const label=(d.status==="connected"?"TikTok LIVE terhubung":d.status==="connecting"?"Menghubungkan TikTok LIVE…":d.detail||d.status)+" • "+liveAccepted+" event"+(d.gifts?" • Gift: "+d.gifts.raw+" masuk / "+d.gifts.final+" final / "+d.gifts.preview+" preview / "+d.gifts.ignored+" diabaikan":"");if($("liveStatus").textContent!==label)$("liveStatus").textContent=label;if(["error","ended","disconnected","idle"].includes(d.status))return finish(d.detail||"Koneksi LIVE berakhir.");timer=setTimeout(poll,250);}catch{finish("Bridge lokal terputus. Pastikan server berjalan.");}};
   liveConnection={stop(){stopped=true;clearTimeout(timer);if(generation!==null)localRequest("/local/disconnect",{generation}).catch(()=>{});}};
   $("liveStatus").textContent="Menghubungkan TikTok LIVE…";localRequest("/local/connect",{username:liveHost}).then(d=>{generation=d.generation;if(stopped){localRequest("/local/disconnect",{generation}).catch(()=>{});return;}poll();}).catch(()=>finish("Gagal memulai bridge lokal."));
  }
- function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}for(const v of Object.values(state.viewers))if(liveHost&&v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;state.announcement=null;if(localMode&&!overlay)state=L.localSnapshot(state);flushLive();liveHost="";}
+ function stopLive(){if(liveConnection){liveConnection.stop();liveConnection=null;}for(const v of Object.values(state.viewers))if(liveHost&&v.id.startsWith("live:"+liveHost+":"))v.active=false;state.party=null;state.announcement=null;state.raid=null;if(localMode&&!overlay)state=L.localSnapshot(state);flushLive();liveHost="";}
  function cloudStatus(s){if(!overlay)$(localMode?"status":accountMode?"accountSyncStatus":"cloudStatus").textContent=s;}
  let localOverlayCursor="";
  async function requestCloud(token,method="GET",data,path="/api/room"){if(localMode){const r=await fetch("/local/room"+(overlay&&method==="GET"&&localOverlayCursor?"?since="+encodeURIComponent(localOverlayCursor):""),{method,headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(5000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Bridge lokal gagal");e.status=r.status;throw e;}return j;}if(accountMode)return ViewerAccount.request("room",method,data);if(accountOverlay)return ViewerAccount.request("overlay","GET",undefined,token);const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
@@ -61,10 +63,10 @@
  async function connectCloud(){if(cloud.busy)return;const token=$("adminKey").value.trim();if(token.length<32){cloudStatus("Masukkan admin key minimal 32 karakter.");return;}try{cloud.busy=true;const r=await requestCloud(token);cloud.key=token;cloud.version=r.version;cloud.failures=0;cloud.pending=false;if(r.state){state=r.state;state.settings.ttsEnabled=false;localStorage.setItem(key,JSON.stringify(state));syncAtlas();renderSettings();renderTable();cloudStatus("Data cloud dimuat • v"+cloud.version);}else{cloudStatus("Supabase terhubung; tekan Sinkronkan untuk menyimpan data lokal pertama kali.");}$("adminKey").value="";}catch(e){cloud.key="";cloudStatus("Gagal: "+e.message);}finally{cloud.busy=false;}}
  let visibleState,visibleRevision,visibleParty,visibleUntil=0,activeViewers=[],gatherLayout=null,gatherKey="";
  function current(party,now){
-  const partyKey=party?party.hostId+"|"+party.participants.join("|"):"";
+  const partyKey=(party?party.hostId+"|"+party.participants.join("|"):"")+'|'+(R.visible(state.raid,now)?.id||'')+'|'+(state.raid?.status||'');
   if(visibleState===state&&visibleRevision===state.revision&&visibleParty===partyKey&&now<visibleUntil)return activeViewers;
   const participants=new Set(party?.participants),host=party?.hostId;
-  activeViewers=Object.values(state.viewers).filter(v=>P.eligible(state,v,now)).sort((a,b)=>Number(b.roles.includes("host"))-Number(a.roles.includes("host"))||Number(b.id===host)-Number(a.id===host)||Number(!!P.giftVisual(b,now))-Number(!!P.giftVisual(a,now))||Number(!!P.powerVisual(state,b,now))-Number(!!P.powerVisual(state,a,now))||Number(participants.has(b.id))-Number(participants.has(a.id))||b.lastSeen-a.lastSeen).slice(0,state.settings.limit||24);
+  activeViewers=Object.values(state.viewers).filter(v=>P.eligible(state,v,now)||R.participantVisible(state,v,now)).sort((a,b)=>Number(b.id===state.raid?.winner?.id)-Number(a.id===state.raid?.winner?.id)||Number(R.participantVisible(state,b,now))-Number(R.participantVisible(state,a,now))||Number(b.roles.includes("host"))-Number(a.roles.includes("host"))||Number(b.id===host)-Number(a.id===host)||Number(!!P.giftVisual(b,now))-Number(!!P.giftVisual(a,now))||Number(!!P.powerVisual(state,b,now))-Number(!!P.powerVisual(state,a,now))||Number(participants.has(b.id))-Number(participants.has(a.id))||b.lastSeen-a.lastSeen).slice(0,state.settings.limit||24);
   visibleState=state;visibleRevision=state.revision;visibleParty=partyKey;
   visibleUntil=activeViewers.reduce((expiry,v)=>Math.min(expiry,v.lastSeen+(state.settings.avatarTimeout||180000),!E.allowed(state,v,"avatar")&&v.giftFx?v.giftFx.at+P.giftGuestDuration:Infinity),Infinity);
   return activeViewers;
@@ -353,7 +355,10 @@
  if(now+1<frameDue){requestAnimationFrame(frame);return;}
  frameDue=Math.max(frameDue+interval,now-interval+1);
  const gap=Math.max(0,now-last);
- if(overlayTest){
+ if(raidPreview){
+  const stamp=Date.now();if(!testAt){testAt=now||1;state.settings={...state.settings,raidEnabled:true,raidHp:1200,raidIdle:15,raidBoss:1};for(let i=0;i<12;i++){const v=E.apply(state,{id:'demo:raid'+i,type:'join',username:'raider'+(i+1),roles:['follower']},stamp).viewer;v.base=i;v.outfit=i;}R.spawn(state,'demo-raid',stamp,{demo:true});}
+  const step=Math.floor((now-testAt)/1000);if(step>testStep){testStep=step;if(!raidNoHits&&step>=2&&R.live(state.raid))for(let i=0;i<8;i++)E.apply(state,{id:'demo:raid'+i,type:'like',count:Math.max(3,36-i*4),eventId:'raid-demo-'+step+'-'+i,roles:['follower']},stamp);}R.tick(state,stamp);
+ }else if(overlayTest){
   if(!testAt)testAt=now||1;
   const step=Math.floor((now-testAt)/4000);
   if(step>testStep){
@@ -380,9 +385,9 @@
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
   const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvasRatio!==dpr||canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;canvasRatio=dpr;labelDensity=dpr>=1.5?2:1;}
-  const announcement=P.announcementActive(state,epoch),party=announcement?null:P.active(state,epoch),visible=current(party,epoch);
-  if(canvasPainted||visible.length||party||environment.environmentMode!=="off")ctx.clearRect(0,0,w,h);
-  canvasPainted=!!(visible.length||party||environment.environmentMode!=="off");
+  const raid=localMode||raidPreview?R.visible(state.raid,epoch):null,announcement=P.announcementActive(state,epoch),party=announcement?null:P.active(state,epoch),visible=current(party,epoch);
+  if(canvasPainted||visible.length||party||raid||environment.environmentMode!=="off")ctx.clearRect(0,0,w,h);
+  canvasPainted=!!(visible.length||party||raid||environment.environmentMode!=="off");
   const living=LW.scene(w,h,environment),baseScale=Math.max(.45,Math.min((Number(state.settings.scale)||1)*1.35,h/105,w/75)),scale=living?Math.max(.22,Math.min(baseScale,living.unit*.9)):baseScale,ids=new Set(),draw=[],neighbors=[];
   for(const v of visible){ids.add(v.id);if(!positions.has(v.id))positions.set(v.id,{phase:Math.random()*6.28,ready:false,pose:{}});neighbors.push(positions.get(v.id));}
   for(const id of positions.keys())if(!ids.has(id))positions.delete(id);
@@ -417,7 +422,7 @@
    let mood="neutral";if(state.settings.expressions!==false){if(power&&action===power.action)mood="angry";else if(musicDance||giftVisual||celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
    draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering||musicDance,socialBusy:reaction||gathering||musicDance,musicDance});
   }
-  const scene=announcement?null:ambientSocial(draw,t,scale,party);
+  const scene=announcement||raid?null:ambientSocial(draw,t,scale,party);
   if(scene){
    const {first,second,age}=scene;
    for(const [a,other] of [[first,second],[second,first]]){
@@ -431,13 +436,24 @@
    second.fixed=true;
   }
   if(!party&&!announcement&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id),ox=p.x,oy=p.y;p.x=a.x;p.y=a.y;if(living)LW.constrain(p,living,ox,oy);else if(ground)V.clampPosition(p,ground);a.x=p.x;a.y=p.y;}}
+  if(raid)RV.arrange(draw,raid,w,h,dt,epoch);else for(const a of draw)delete a.p.raidPosition;
   draw.sort((a,b)=>a.y-b.y);let propCursor=0;const powerLimit=perf.mode==="low"?3:perf.mode==="balanced"?5:8;const powered=new Set(draw.filter(a=>a.power).sort((a,b)=>a.power.age-b.power.age).slice(0,powerLimit).map(a=>a.v.id));
    for(const a of draw){
     if(living)propCursor=drawLiving.props(ctx,living,a.y,propCursor,epoch/1000);
    const {v,x,y,dir,action,mood,age}=a,pose=M.blendPose(a.p,a.pose,action,dt,a.p.walking&&!a.fixed);
    if(environment.environmentShadow)V.shadow(ctx,x,y,scale,pose.air);
    if(powered.has(v.id))powerBack(a,perf);const gold=a.power?.gold?M.powerPhase(a.power.action,a.power.age).gold:0;
-   ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(scale,scale);sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
+   ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(a.scale,a.scale);
+   // New full-frame assets for standard outfits; preserve custom/earned costumes and power renderer.
+   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power&&(v.outfit??v.base)===v.base;
+   const clip=a.raidClip||SF.choose(action,dir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
+   const phase=a.raidClip?a.raidPhase:a.musicDance?(danceClock||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
+   // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
+   let painted=remake&&SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
+   if(!painted&&remake&&!a.raidClip&&action==='idle')painted=SF.drawRoster(ctx,v.base);
+   if(painted){const acc=W.selectedAccessory(v);if(acc)W.accessory(ctx,acc,0,-44,dir==='back');}
+   else if(a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
+   else sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
    if(!a.musicDance)effects(action,x,y,age,scale);
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
@@ -449,8 +465,9 @@
    if(state.settings.showUsername!==false){text(fitLabel("@"+v.username.replace(/^@/,""),105,10),x,ly,10,"#e0e5ef");ly+=13;}text((v.roles.includes("host")?"HOST · ":"")+"Lv. "+v.level,x,ly,10,"#ffdb83");if(state.settings.showTitles&&P.title(v))text(P.title(v),x,ly+11,9,"#c9b3ff");
   }
   if(party)partyFront(party,w,partyConfig,particles);
+  if(raid)RV.paint(ctx,raid,w,h,epoch,perf.mode);
   const stats=drawBubbles(draw,w,h,epoch);
-  if(announcement){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
+  if(announcement&&!raid){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu"+(party?" · Pesta "+party.tier:"");if($("capacity").textContent!==label)$("capacity").textContent=label;}
   paintCount++;if(cfg.renderQuality==="auto")budget=V.frameBudget(budget,performance.now()-started,gap,now);
  }if(!overlay&&galleryDirty)renderGallery();last=now;requestAnimationFrame(frame);}
@@ -466,7 +483,7 @@
  }
  function renderTable(){if(overlay)return;tableDirty=false;const tbody=$("viewers");tbody.replaceChildren();const search=$("viewerSearch").value.trim().toLowerCase();for(let v of Object.values(state.viewers).filter(v=>(!localMode||L.keepLocalViewer(v))&&(!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search))).sort((a,b)=>b.level-a.level)){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");const levelCell=cell();if(localMode){const input=document.createElement("input"),save=document.createElement("button");input.type="number";input.min="1";input.max="10000";input.step="1";input.value=v.level;input.style.width="78px";input.setAttribute("aria-label","Level "+v.username);save.type="button";save.textContent="Simpan";save.onclick=()=>{const n=Number(input.value);if(!Number.isSafeInteger(n)||n<1||n>10000){status("Level harus 1 sampai 10000.");return;}if(n<v.level&&!confirm("Turunkan level @"+v.username+" dari "+v.level+" ke "+n+"?"))return;if(E.setLevel(state,v.id,n)){publish();status("Level @"+v.username+" diatur ke "+n+". Menyimpan ke data lokal…");}};levelCell.append(input,save);}else levelCell.textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;const old=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=old>=30&&E.outfits(v).includes(old)?old:v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(W.outfitName(id),String(id)));outfit.value=String(v.outfit>34&&v.outfit<60?34:v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;publish()}};cell().append(outfit);let accessory=document.createElement("select");accessory.add(new Option("Otomatis","0"));accessory.add(new Option("Nonaktif","-1"));for(let n=1;n<=W.accessoryLevel(v);n++)accessory.add(new Option(W.accessoryName(n),String(n)));accessory.value=String(v.accessory??0);accessory.onchange=()=>{v.accessory=Number(accessory.value);publish()};cell().append(accessory);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
  const roleNames={all:"Semua",follower:"Follower",friend:"Teman",moderator:"Moderator",subscriber:"Subscriber",trusted:"Pilihan streamer",host:"Host LIVE"};
- function renderSettings(){if(overlay)return;const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
+ function renderSettings(){if(overlay)return;if(localMode){const rc=R.config(state.settings);for(const k of Object.keys(R.defaults)){const el=$(k);if(typeof rc[k]==='boolean')el.checked=rc[k];else el.value=rc[k];}}const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
  function event(type,extra={}){if(liveConnection){status("Putuskan mode LIVE sebelum menggunakan simulator.");return;}let username=E.clean($("user").value,40).replace(/^@/,"");if(!username){status("Masukkan username.");return}let role=$("role").value;let r=E.apply(state,{type,id:"demo:"+username.toLowerCase(),username,roles:role?[role]:[],message:$("msg").value,...extra});if(r.ignored){status("Viewer sudah keluar. Tekan Masuk untuk kembali.");return;}let ok=publish(r.speech,r.viewer);if(ok)status("Event simulasi: "+type);}
  if(!overlay){
   $("liveConnect").onclick=()=>{const host=L.creator($("liveHost").value),jwt=$("liveJWT").value.trim();startLive(host,jwt);$("liveJWT").value="";};
@@ -541,6 +558,16 @@
    let connecting=false;$("liveConnect").onclick=async()=>{if(connecting)return;if(!cloud.key){$("liveStatus").textContent="Sinkronisasi akun berhenti. Muat ulang setelah memeriksa data lokal.";return;}connecting=true;$("liveConnect").disabled=true;try{$("liveStatus").textContent="Menyiapkan koneksi LIVE...";const host=L.creator($("liveHost").value);if(!L.validCreator(host))throw Error("Masukkan username TikTok yang valid.");const r=await ViewerAccount.request("connect","POST",{username:host});startLive(r.username,r.jwt);}catch(e){$("liveStatus").textContent=e.message;}finally{connecting=false;$("liveConnect").disabled=false;}};
    cloudStatus("Akun terhubung • data tersimpan otomatis");if(!account.user.liveConfigured)$("liveStatus").textContent="Koneksi LIVE sedang disiapkan pengelola; akun dan pengaturan dapat digunakan.";if(!account.row.state)publish();
   }
+ }
+ if(!overlay&&localMode){
+  $('raidTools').hidden=false;let nextRaid=0;
+  const spawnRaid=()=>{if(!liveConnection||!cloud.key){status('Hubungkan LIVE dulu; gunakan Uji raid untuk simulasi.');return false;}const ok=R.spawn(state,crypto.randomUUID(),Date.now());if(ok){publish();status('World Boss muncul!');}else status('Aktifkan raid atau tunggu event sebelumnya selesai.');return ok;};
+  for(const k of Object.keys(R.defaults))$(k).onchange=()=>{state.settings[k]=typeof R.defaults[k]==='boolean'?$(k).checked:Number($(k).value);state.settings={...state.settings,...R.config(state.settings)};nextRaid=0;R.tick(state);publish();renderSettings();};
+  $('raidSpawn').onclick=spawnRaid;$('raidStop').onclick=()=>{if(R.finish(state,'cancelled',Date.now()))publish();};
+  const demo=mode=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',raidPreview:mode});window.open(u.href,'_blank','noopener');};
+  $('raidTest').onclick=()=>demo('fight');$('raidIdleTest').onclick=()=>demo('idle');
+  $('raidAssetTest').onclick=()=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',dancePreview:'-1'});window.open(u.href,'_blank','noopener');};
+  setInterval(()=>{if(serverStopped||serverStopping)return;const now=Date.now(),c=R.config(state.settings);if(R.tick(state,now))publish('',null,true);if(!liveConnection||!cloud.key||!c.raidEnabled||!c.raidAuto)nextRaid=0;else{if(!nextRaid)nextRaid=now+c.raidInterval*60000;if(now>=nextRaid&&!R.visible(state.raid,now)){if(spawnRaid())nextRaid=now+c.raidInterval*60000;}}const r=state.raid;const label=r?R.names[r.boss]+' • '+r.status+' • '+r.hp+'/'+r.maxHp+' HP • '+R.rank(r).length+' peserta'+(r.winner?' • Juara @'+r.winner.username:''):nextRaid?'Raid otomatis berikutnya '+Math.ceil((nextRaid-now)/60000)+' menit':'Belum ada raid';if($('raidStatus').textContent!==label)$('raidStatus').textContent=label;},250);
  }
  syncAtlas();if(remoteToken)pollOverlay();if(directHost){$("liveOverlayStatus").hidden=false;startLive(directHost,directJWT);}requestAnimationFrame(frame);
 })();

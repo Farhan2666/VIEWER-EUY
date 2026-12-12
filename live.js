@@ -1,5 +1,6 @@
 'use strict';
 function createLive(){
+ const R=typeof module!=='undefined'?require('./raid'):ViewerRaid;
  const text=(v,n=140)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const creator=v=>text(v,50).replace(/^@/,"").toLowerCase();
  const validCreator=v=>/^[a-z0-9_.]{2,24}$/.test(creator(v));
@@ -64,7 +65,7 @@ function createLive(){
   return out;
  }
  const hasFollow=roles=>Array.isArray(roles)&&(roles.includes("follower")||roles.includes("friend"));
- const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles)||v.roles.includes("host")||v.progressEdited===true;
+ const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles)||v.roles.includes("host")||v.progressEdited===true||v.raidRewarded===true;
  function localSnapshot(s){
   const keep=id=>Object.hasOwn(s.viewers,id)&&keepLocalViewer(s.viewers[id]);
   let viewers=s.viewers;
@@ -94,16 +95,17 @@ function createLive(){
    // Roles are additive when a message does not include explicit follow status.
    let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
-   const guest=local&&!hasFollow(roles)&&!roles.includes("host")&&old?.progressEdited!==true,giftEvent=e.type==="gift"||e.type==="gift-preview";
+   const guest=local&&!hasFollow(roles)&&!roles.includes("host")&&old?.progressEdited!==true&&old?.raidRewarded!==true,giftEvent=e.type==="gift"||e.type==="gift-preview";
    if(guest){
     if(old&&!temporary.has(e.id))remove(e.id);
     const giftAllowed=s.settings.showGiftGuests!==false&&(giftEvent||old?.giftFx&&now>=old.giftFx.at&&now-old.giftFx.at<10000);
-    if(!E.allowed(s,{roles},"avatar")&&!giftAllowed){if(temporary.has(e.id))remove(e.id);continue;}
-    if(!temporary.has(e.id)&&temporary.size>=24)remove(temporary.values().next().value);
+    const raidAllowed=R.live(s.raid)&&((e.type==='like'&&!!e.eventId&&R.canJoin(s,e.id))||R.has(s.raid,e.id));
+    if(!E.allowed(s,{roles},"avatar")&&!giftAllowed&&!raidAllowed){if(temporary.has(e.id))remove(e.id);continue;}
+    if(!temporary.has(e.id)&&temporary.size>=24){const evict=[...temporary].find(id=>!R.live(s.raid)||!R.has(s.raid,id));if(evict)remove(evict);else if(!raidAllowed)continue;}
     temporary.delete(e.id);temporary.add(e.id);
    }else temporary?.delete(e.id);
    if(size>=1000&&!Object.hasOwn(s.viewers,e.id)){
-    const firstTemporary=[...(temporary??[])].find(id=>id!==e.id);
+    const firstTemporary=[...(temporary??[])].find(id=>id!==e.id&&(!R.live(s.raid)||!R.has(s.raid,id)));
     const candidate=firstTemporary||(!local&&!guest&&Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0]?.id);
     if(!candidate){temporary?.delete(e.id);continue;}remove(candidate);
    }

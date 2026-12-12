@@ -1,9 +1,9 @@
 'use strict';
 function createEngine(){
- const P=typeof module!=='undefined'?require('./party'):ViewerParty;
+ const P=typeof module!=='undefined'?require('./party'):ViewerParty,R=typeof module!=='undefined'?require('./raid'):ViewerRaid;
  const roles=["all","follower","friend","moderator","subscriber","trusted","host"];
- const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults};
- const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null,announcement:null});
+ const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults,...R.defaults};
+ const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null,announcement:null,raid:null});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
  const reactionRank={idle:0,walk:0,hearts:1,chat:2,wave:2,jump:2,cheer:2,clap:2,spin:2,sit:2,sleep:2,panic:2,gift:3,dance:3,coins:4,peek:5,levelup:6};
@@ -80,6 +80,7 @@ function createEngine(){
    : previousRank>=3&&previousRank>currentRank);
   if(keep){v.action=previousAction;v.actionAt=previousAt;v.mood=previousMood;v.moodAt=previousMoodAt;}
   else {v.actionAt=now;v.commandAction=!!requestedAction&&v.action===requestedAction;}
+  if(e.type==='like')R.hit(s,v,e,now);
   s.revision++;return {viewer:v,speech};
  }
  return {roles,initial,clean,level,allowed,outfits,setLevel,apply};

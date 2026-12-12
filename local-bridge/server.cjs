@@ -4,7 +4,7 @@ const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../a
 const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs'),{createMusic}=require('./music.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
-const staticFiles=new Set(['index.html','playlist.html','playlist-overlay.js','atlas.js','party.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md']);
+const staticFiles=new Set(['index.html','playlist.html','playlist-overlay.js','atlas.js','party.js','raid.js','sprite-frames.js','raid-visual.js','engine.js','motion.js','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
@@ -53,14 +53,16 @@ async function main(){
     if(!d||!validate(d.state)||!Number.isSafeInteger(d.version))return json(400,{error:'Snapshot tidak valid'});
     if(d.version!==version)return json(409,{error:'Dashboard lain telah mengubah data. Muat ulang.'});
     const next=d.state;next.settings.ttsEnabled=false;
-    const snapshot=localSnapshot(next),durable={...snapshot,party:null,announcement:null,viewers:Object.fromEntries(Object.entries(snapshot.viewers).map(([id,v])=>[id,{...v,active:false}]))};
+    const snapshot=localSnapshot(next),durable={...snapshot,party:null,announcement:null,raid:null,viewers:Object.fromEntries(Object.entries(snapshot.viewers).map(([id,v])=>[id,{...v,active:false}]))};
     try{progress.save({version:version+1,state:durable});}catch(e){console.error('Gagal menyimpan progres lokal:',e.code||e.message);return json(503,{error:'Gagal menyimpan progres ke disk; data belum dikonfirmasi.'});}
     state=next;return json(200,{version:++version});
    }
    if(u.pathname==='/'&&req.method==='GET'&&!u.search){res.writeHead(302,{Location:'/?demo=1&local=1'});return res.end();}
    const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
-   if(req.method!=='GET'||!staticFiles.has(file))return json(404,{error:'Tidak ditemukan'});
-   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':'text/plain; charset=utf-8'});
+   const spriteFile=file==='assets/roster-30.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
+   if(req.method!=='GET'||(!staticFiles.has(file)&&!spriteFile))return json(404,{error:'Tidak ditemukan'});
+   if(spriteFile&&!fs.existsSync(path.join(root,file)))return json(404,{error:'Sprite belum dibangun'});
+   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});
    fs.createReadStream(path.join(root,file)).on('error',()=>res.destroy()).pipe(res);
   }catch(e){if(!res.headersSent)json(400,{error:'Permintaan lokal gagal'});else res.destroy();}
  });

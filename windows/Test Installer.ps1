@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.13') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.14') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -91,6 +91,11 @@ try {
     if ($LASTEXITCODE) { throw 'Playlist script syntax invalid.' }
     if ($page.Content -notmatch 'musicDanceMode' -or $page.Content -notmatch 'musicGiftDanceTest') { throw 'Dance and gift demo controls missing.' }
     if ((Invoke-WebRequest "$url/music-visual.js" -UseBasicParsing).Content -notmatch 'Side Shuffle') { throw 'Dance choreography missing.' }
+    if ($page.Content -notmatch 'raidSpawn' -or $page.Content -notmatch 'sprite-frames.js') { throw 'Raid dashboard missing.' }
+    $manifest = Invoke-RestMethod "$url/sprites/manifest.json" -TimeoutSec 5
+    if ($manifest.characters -ne 30 -or $manifest.bosses -ne 6 -or @(Get-ChildItem (Join-Path $root 'app\sprites') -Filter '*.png').Count -ne 126) { throw 'Sprite pack incomplete.' }
+    $sprite = Invoke-WebRequest "$url/sprites/00-battle.png" -UseBasicParsing
+    if ($sprite.StatusCode -ne 200 -or $sprite.Headers['Content-Type'] -notmatch 'image/png') { throw 'Sprite endpoint failed.' }
     $deny = $false
     try { Invoke-RestMethod "$url/local/shutdown" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{'X-Viewer-Local'='1';'Origin'='http://example.invalid'} | Out-Null }
     catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $deny=$true } }

@@ -1,4 +1,12 @@
-# Viewer Euy — 0.9.0 Beta 13
+# Viewer Euy — 0.9.0 Beta 14
+
+## Beta 14 — World Boss Raid and sprite remake (experimental)
+
+Local Windows dashboard: World Boss Raid & Sprite Remake. Enable raid, connect TikTok LIVE, spawn manually or set automatic interval. Tap packets with stable event IDs count toward damage and rank; no gift advantage. Boss escapes without a first hit (15s), or when activity stops (20s), and times out at 150s by default. Clear rewards rank 1–3 500/350/250 XP, ranks 4–10 100 XP, others 25 XP; timeout awards 25 XP, escape/cancel awards none. XP persists for rewarded guests as well as followers. Participants capped at 200 and viewer storage at existing 1000. Dashboard owns event lifecycle; closing or restarting cancels the transient raid. Counterattacks are visual only. Separate isolated demo windows for battle and no-hit escape.
+
+Build generates 126 transparent PNG sheets using tools/build_sprites.py and assets/roster-30.png: 30 avatars × 948 generated frames and 6 bosses. Frames use raster deformation and posed weapon overlays; side/back angles are approximations, not independently drawn. Runtime uses full-frame images with bounded lazy cache. Standard base outfits use remake; custom atlas, unlocked costumes and power effects retain classic renderer. This avoids overwriting existing cosmetics or IDs. Use sprite toggle for rollback. Visual quality, frame rate, true TikTok delivery and Studio capture still require manual validation. Hosted web uses classic renderer until sprite assets are deployed.
+
+
 
 Interactive pixel-avatar livestream overlay for TikTok LIVE, with a local Windows application and an experimental hosted web version.
 
@@ -16,8 +24,8 @@ Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no l
 
 ## Previous verified release (Windows desktop)
 
-- **Version:** 0.9.0 Beta 12 (experimental prerelease; installer and regression checks passed).
-- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.12/Viewer-Euy-Windows-x64-beta12.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.12) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
+- **Version:** 0.9.0 Beta 13 (experimental prerelease; installer and regression checks passed).
+- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.13/Viewer-Euy-Windows-x64-beta13.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.13) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
 - Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
 - Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
 - The Beta 12 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
