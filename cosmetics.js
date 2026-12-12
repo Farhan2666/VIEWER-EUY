@@ -1,0 +1,23 @@
+'use strict';
+function createCosmetics(){
+ const groups=[
+ ['Adventurer','Rogue','Mechanic','Casual Premium'],['Forest Ranger','Ninja','Samurai','Alchemist'],['Street Gamer','DJ','Cyber','Idol'],['Royal Guard','Paladin','Royal Mage','Vampire'],['Legendary Knight','Dragon Knight','Archmage','Phantom'],['Divine Warrior','Frost Guardian','Inferno','Jade Emperor'],['Galactic','Thunder God','Shadow Emperor','Crystal Saint'],['Mythical','Astral Guardian','Phoenix','Moon Empress'],['Supreme','Eternal','Godlike','Star Monarch'],['Ascended Sovereign','Cosmic Regent','Seraph Commander','Time Keeper'],['Celestial','Angelic','Demon','Golden Emperor']];
+ const colors=['805738','485362','9d744b','769bab','588050','58456b','a74c44','9273b9','625da3','af579d','3b8fae','ce76a5','685185','7798be','9273bb','923c63','527db6','c55d40','8864bd','427b84','ae98d0','81bad5','e07539','53a687','7760c0','787acf','63447f','91bcd5','ac78d2','749ad1','e99058','9397cc','b18bdc','83bfc9','d9aa63','8a76d4','c59de9','91b8f3','e5b5cc','9eabc7','e8b6ce','ddd3f6','b35a8b','e5be75'];
+ const styles=groups.flatMap((g,k)=>g.map((name,i)=>({id:k*4+i+1,name,min:k===10?0:(k+1)*10,gift:k===10,legacy:k===10?60:30+Math.min(k,4),color:'#'+colors[k*4+i],rank:k+1,variant:i})));
+ const names={head:['Bandana','Explorer Hat','Forest Hood','Gaming Headset','Royal Crown','Dragon Helm','Crystal Crown','Thunder Crown','Astral Diadem','Phoenix Crown','Sovereign Crown','Celestial Halo','Demon Horns'],face:['Round Glasses','Tinted Glasses','Ninja Mask','Cyber Visor','Star Shades','Crystal Mask','Royal Monocle','Astral Visor'],neck:['Red Scarf','Silk Bow','Emerald Pendant','Gold Chain','Royal Collar','Crystal Amulet','Sun Medallion','Celestial Ribbon'],back:['Backpack','Quiver','Ranger Cape','Neon Backpack','Royal Cape','Dragon Wings','Frost Wings','Thunder Wings','Astral Wings','Phoenix Wings','Sovereign Wings','Celestial Wings','Demon Wings'],hand:['Rose','Lantern','Wooden Wand','Katana','Game Controller','Magic Staff','Royal Sword','Frost Blade','Lightning Staff','Astral Scepter','Phoenix Blade','Celestial Staff'],aura:['Sparkles','Leaf Motes','Neon Pulse','Royal Gold','Frost Ring','Inferno','Thunder Ring','Astral Orbit','Phoenix Glow','Sovereign Light','Celestial Ring'],pet:['Cat','Dog','Rabbit','Slime','Panda','Black Cat','Baby Dragon','Ice Fox','Thunder Bird','Mini Phoenix','Spirit Wolf','Celestial Kitten']};
+ const mins={head:[5,10,20,30,40,50,60,70,80,90,100,0,0],face:[5,15,20,30,40,60,80,90],neck:[5,10,20,30,40,60,80,0],back:[10,20,20,30,40,50,60,70,80,90,100,0,0],hand:[5,10,15,20,30,35,40,60,70,80,90,0],aura:[10,20,30,40,60,60,70,80,90,100,0],pet:[10,15,20,25,30,40,50,60,70,80,90,0]};
+ const slots=Object.keys(names),items=Object.fromEntries(slots.map(k=>[k,names[k].map((name,i)=>({id:i+1,name,min:mins[k][i],gift:mins[k][i]===0}))]));
+ const byId=id=>styles.find(x=>x.id===id),item=(slot,id)=>Object.hasOwn(items,slot)?items[slot].find(x=>x.id===id):undefined;
+ const hasGift=v=>Array.isArray(v.giftOutfits)&&v.giftOutfits.includes(60);
+ const allowed=(v,x)=>!!x&&(x.gift?hasGift(v):Number(v.level||1)>=x.min);
+ const unlocked=v=>styles.filter(x=>allowed(v,x));
+ function current(v){const x=byId(v.style);if(allowed(v,x)&&x.legacy===v.outfit)return x;const s=styles.find(z=>z.legacy===v.outfit);return allowed(v,s)?s:null;}
+ function choose(v,id){if(!Number.isSafeInteger(id))return false;if(id===0){v.outfit=v.base;delete v.style;return true;}const x=byId(id);if(!allowed(v,x))return false;v.style=id;v.outfit=x.legacy;return true;}
+ function setGear(v,slot,n){if(!Object.hasOwn(items,slot)||!Number.isSafeInteger(n)||n<0||n!==0&&!allowed(v,item(slot,n)))return false;v.gear={...v.gear,[slot]:n};return true;}
+ function equipped(v){return Object.fromEntries(slots.map(k=>[k,allowed(v,item(k,v.gear?.[k]))?v.gear[k]:0]));}
+ function normalize(v){const s=byId(v.style);if(v.style!==undefined&&(!allowed(v,s)||s.legacy!==v.outfit))delete v.style;if(v.gear)v.gear=equipped(v);return v;}
+ function advance(v,before){const a=Math.min(10,Math.floor(before/10)),b=Math.min(10,Math.floor(v.level/10));if(b>a&&v.outfit!==60)choose(v,(b-1)*4+1);normalize(v);}
+ function valid(v){if(v.style!==undefined&&!byId(v.style))return false;if(v.gear!==undefined){if(!v.gear||typeof v.gear!=='object'||Array.isArray(v.gear))return false;for(const [k,n] of Object.entries(v.gear))if(!Object.hasOwn(items,k)||!Number.isSafeInteger(n)||n<0||n!==0&&!item(k,n))return false;}return true;}
+ return {styles,items,slots,byId,item,hasGift,allowed,unlocked,current,choose,setGear,equipped,normalize,advance,valid};
+}
+const ViewerCosmetics=createCosmetics();if(typeof module!=='undefined')module.exports=ViewerCosmetics;
