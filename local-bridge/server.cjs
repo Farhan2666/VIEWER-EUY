@@ -59,7 +59,7 @@ async function main(){
    }
    if(u.pathname==='/'&&req.method==='GET'&&!u.search){res.writeHead(302,{Location:'/?demo=1&local=1'});return res.end();}
    const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
-   const spriteFile=file==='assets/roster-30.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
+   const spriteFile=file==='assets/roster-30.png'||file==='assets/wardrobe-v17.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
    if(req.method!=='GET'||(!staticFiles.has(file)&&!spriteFile))return json(404,{error:'Tidak ditemukan'});
    if(spriteFile&&!fs.existsSync(path.join(root,file)))return json(404,{error:'Sprite belum dibangun'});
    res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});

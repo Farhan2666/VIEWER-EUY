@@ -18,6 +18,9 @@ function createSpriteFrames(){
   image.onload=()=>{item.ready=true;inflight--;};image.onerror=()=>{cache.delete(url);failed.add(url);inflight--;};image.src=url;return null;
  }
  const roster=()=>sheet('assets/roster-30.png');
+ const wardrobeURL='assets/wardrobe-v17.png',wardrobe=()=>sheet(wardrobeURL);
+ function garmentCell(v,dir){const id=v.outfit??v.base,col=[30,31,32,33,34,60].indexOf(id);if(col<0)return null;return {x:col*48,y:((v.gender==='female'?2:0)+(dir==='back'?1:0))*56};}
+ function galleryReady(){const r=roster(),a=wardrobe();return !!(r||failed.has('assets/roster-30.png'))&&!!(a||failed.has(wardrobeURL));}
  function drawRoster(ctx,id){const im=roster();if(!im||im.naturalWidth!==720||im.naturalHeight!==112)return false;ctx.drawImage(im,id%15*48,Math.floor(id/15)*56,48,56,-19,-44,38,44);return true;}
  function draw(ctx,id,action,phase,flip=false){
   const f=frame(action,phase);if(!f||!Number.isInteger(id)||id<0||id>29)return false;
@@ -29,11 +32,13 @@ function createSpriteFrames(){
  // Source is the existing 48x56 roster, not a new hand-drawn directional art pack.
  function rigTile(v,dir,W){
   const im=roster();if(!im||typeof document==='undefined'||!Number.isInteger(v.base)||v.base<0||v.base>29)return null;
-  const key=[v.base,v.outfit??v.base,v.gender,dir==='back'].join(':');
+  const cell=garmentCell(v,dir),outfit=cell?wardrobe():null,newArt=!!(outfit&&outfit.naturalWidth===288&&outfit.naturalHeight===224);
+  const key=[v.base,v.outfit??v.base,v.gender,dir==='back',newArt].join(':');
   if(rigTiles.has(key)){const t=rigTiles.get(key);rigTiles.delete(key);rigTiles.set(key,t);return t;}
   const t=document.createElement('canvas');t.width=48;t.height=56;const c=t.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;
   c.drawImage(im,v.base%15*48,Math.floor(v.base/15)*56,48,56,0,0,48,56);
-  W.rigOutfit(c,v);
+  // The original roster is not edited. Transparent new garment art starts below y=30.
+  if(cell&&newArt)c.drawImage(outfit,cell.x,cell.y,48,56,0,0,48,56);else W.rigOutfit(c,v);
   if(dir==='back'){
    const pixels=c.getImageData(0,0,48,56),d=pixels.data,colors=[];
    for(let y=5;y<18;y++)for(let x=15;x<33;x++){const i=(y*48+x)*4;if(d[i+3]>200&&Math.max(d[i],d[i+1],d[i+2])<185)colors.push([d[i],d[i+1],d[i+2]]);}
@@ -80,6 +85,6 @@ function createSpriteFrames(){
   ctx.restore();return true;
  }
  function boss(ctx,id,action,phase,x,y,size){const f=lookup(bossActions,action);if(!f)return false;const im=sheet('sprites/boss-'+id+'.png');if(!im||im.naturalWidth!==2688||im.naturalHeight!==560)return false;ctx.drawImage(im,cycle(phase,f.count)*112,f.row*112,112,112,x-size/2,y-size,size,size);return true;}
- return {groups,bossActions,choose,frame,cycle,draw,drawRoster,drawRig,battlePose,boss};
+ return {groups,bossActions,choose,frame,cycle,draw,drawRoster,drawRig,battlePose,boss,garmentCell,galleryReady};
 }
 const ViewerSpriteFrames=createSpriteFrames();if(typeof module!=='undefined')module.exports=ViewerSpriteFrames;

@@ -180,11 +180,11 @@
   ctx.restore();
  }
  function renderGallery(){
-  if(overlay)return;const root=$("styleGallery");if(!root)return;root.replaceChildren();const original=ctx;
-  try{for(let i=0;i<12;i++){
-   const gender=i<6?"male":"female",lv=[1,10,20,30,40,50][i%6],base=gender==="male"?1:15,v={base,gender,level:lv,outfit:lv===1?base:29+lv/10,accessory:0};
-   const card=document.createElement("div");card.className="styleCard";const cv=document.createElement("canvas");cv.width=144;cv.height=132;cv.setAttribute("aria-label",gender+" level "+lv);ctx=cv.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.translate(72,116);ctx.scale(2.3,2.3);sprite(v,false,false,M.pose("idle",0),"front","neutral");
-   const label=document.createElement("strong");label.textContent="Lv. "+lv+" · "+(gender==="male"?"Cowok":"Cewek");const name=document.createElement("small");name.textContent=W.outfitName(v.outfit);const acc=document.createElement("small");acc.textContent=W.accessoryName(W.selectedAccessory(v));card.append(cv,label,name,acc);root.append(card);
+  if(overlay)return;const root=$("styleGallery");if(!root)return;const newGallery=localMode&&state.settings.remakeSprites!==false&&!state.atlas;if(newGallery&&!SF.galleryReady())return;root.replaceChildren();const original=ctx;
+  try{for(let i=0;i<14;i++){
+   const gender=i<7?"male":"female",n=i%7,lv=[1,10,20,30,40,50,50][n],base=gender==="male"?1:15,v={base,gender,level:lv,outfit:n===6?60:n===0?base:29+n,accessory:0};
+   const card=document.createElement("div");card.className="styleCard";const cv=document.createElement("canvas");cv.width=144;cv.height=132;cv.setAttribute("aria-label",gender+" level "+lv);ctx=cv.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.translate(72,116);ctx.scale(2.3,2.3);const pose=M.pose("idle",0);if(!(newGallery&&SF.drawRig(ctx,v,pose,"front","neutral","idle",0,W)))sprite(v,false,false,pose,"front","neutral");
+   const label=document.createElement("strong");label.textContent=(n===6?"Gift Exclusive":"Lv. "+lv)+" · "+(gender==="male"?"Cowok":"Cewek");const name=document.createElement("small");name.textContent=W.outfitName(v.outfit);const acc=document.createElement("small");acc.textContent=W.accessoryName(W.selectedAccessory(v));card.append(cv,label,name,acc);root.append(card);
   }}finally{ctx=original;galleryDirty=false;}
  }
  const textSprites=new Map(),fittedLabels=new Map();let labelDensity=1;

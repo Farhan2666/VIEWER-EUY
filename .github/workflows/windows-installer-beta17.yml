@@ -1,0 +1,71 @@
+name: Viewer Euy Windows Beta 17
+on:
+  push:
+    branches: ['release/local-0.9-beta.17']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build full sprite sheets
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_sprites.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/verify_sprites.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/verify_wardrobe.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify syntax and regression tests
+        shell: pwsh
+        run: |
+          foreach ($f in @('app.js','raid.js','sprite-frames.js','raid-visual.js','environment.js','living-world.js','live.js','engine.js','party.js','motion.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','music-visual.js','music-ui.js','playlist-overlay.js','brave-extension/worker.js','brave-extension/player.js','brave-extension/popup.js','brave-extension/offscreen.js','brave-extension/beat.js')) {
+            node --check $f
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          node --test wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Download the released Beta 4 base package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.0-local-beta.4 --repo $env:GITHUB_REPOSITORY --pattern Viewer-Euy-Windows-x64.zip --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build and test the Beta 17 Windows package
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64-beta17.zip'
+          & './windows/Build Installer.ps1' -Beta4Zip (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') -OutputZip $zip
+          & './windows/Test Installer.ps1' -InstallerZip $zip -TestDirectory (Join-Path $env:RUNNER_TEMP 'viewer-euy-smoke')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Windows-x64-beta17
+          path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta17.zip
+          if-no-files-found: error
+
+      - name: Publish prerelease after all checks
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.9.0-local-beta.17'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Beta 17 release already exists; refusing overwrite' }
+          $notes = 'Wardrobe-only correction based on Beta 15. Original 30-avatar artwork and existing bosses retained. Six new earned costume designs with 24 transparent male/female front/back garment layers; local gallery uses matching renderer. Existing XP, identities, basic outfit IDs and rollback preserved. Actual LIVE visuals require manual testing.'
+          gh release create $tag (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64-beta17.zip') --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'Viewer Euy Local 0.9.0 Beta 17 - Windows x64' --prerelease --notes $notes
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

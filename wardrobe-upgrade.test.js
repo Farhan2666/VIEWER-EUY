@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test'),A=require('node:assert/strict'),S=require('./sprite-frames'),W=require('./wardrobe');
+test('new costume IDs map to 24 unique cells while base outfits stay unchanged',()=>{const cells=new Set();for(const gender of ['male','female'])for(const dir of ['front','back'])for(const id of [30,31,32,33,34,60]){const c=S.garmentCell({base:2,gender,outfit:id},dir);A.ok(c.x>=0&&c.x<288&&c.y>=0&&c.y<224);cells.add(c.x+':'+c.y);}A.equal(cells.size,24);for(let i=0;i<30;i++)A.equal(S.garmentCell({base:i,outfit:i,gender:'male'},'front'),null);A.equal(W.outfitName(60),'Gift exclusive');});
+test('side views share the front garment and original outfit IDs remain stable',()=>{for(const id of [30,31,32,33,34,60]){const v={base:1,outfit:id,gender:'male'};A.deepEqual(S.garmentCell(v,'left'),S.garmentCell(v,'front'));A.deepEqual(S.garmentCell(v,'right'),S.garmentCell(v,'front'));}A.equal(S.garmentCell({base:3,outfit:99},'front'),null);});

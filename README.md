@@ -1,4 +1,10 @@
-# Viewer Euy — 0.9.0 Beta 15 (experimental candidate)
+# Viewer Euy — 0.9.0 Beta 17 (wardrobe-only correction)
+
+## Beta 17 — keep the original avatars, redraw the earned outfits
+
+Based on Beta 15, not Beta 16. The original 30-character roster, base avatar artwork, boss sprites, avatar IDs, XP rules, and Beta 15 club movement remain unchanged. New authored transparent garment art for existing outfit IDs 30–34 and 60: leather adventurer, ranger, streetwear, royal guard, legendary and gift exclusive. Each has male/female and front/back layers (24 PNG cells). Head area rows 0–30 of each layer are fully transparent. The local shared rig draws the garment with animated limbs and cape; the existing power/custom-atlas fallback remains unchanged. The local wardrobe gallery uses the same rig and includes both gift previews. Real LIVE visual quality and performance require manual testing.
+
+[Actual outfit contact sheet (original character in first column)](assets/wardrobe-v17-preview.png) · [Beta 17 build](https://github.com/Farhan2666/VIEWER-EUY/actions/workflows/windows-installer-beta17.yml) · [Beta 15 rollback](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.15).
 
 ## Beta 15 — animation and wardrobe overhaul
 

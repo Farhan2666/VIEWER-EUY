@@ -79,10 +79,12 @@ function createWardrobe(){
  }
  function rigCape(c,v,hip,bob,action,phase,dir){
   const k=tier(v.outfit??v.base);if((v.outfit??v.base)<30||![2,4,5,6].includes(k))return;
-  const [dark,mid,light]=rigPalettes[k],swing=Math.round(Math.sin((Number(phase)||0)*Math.PI*2)*(action==='idle'?1:3));c.save();c.translate(Math.round(hip),-Math.round(bob));
+  // Match the new garment palettes; cape is attached behind the shoulder pivot.
+  const capeColors={2:['#252d32','#4b7858','#d2d99f'],4:['#2d253b','#775d92','#e6c47f'],5:['#222c44','#6a91be','#e5bc67'],6:['#422d48','#f0c9d6','#f9e2a6']};
+  const [dark,mid,light]=capeColors[k],swing=Math.round(Math.sin((Number(phase)||0)*Math.PI*2)*(action==='idle'?1:3));c.save();c.translate(Math.round(hip),-Math.round(bob));
   c.fillStyle=dark;c.beginPath();c.moveTo(16,30);c.lineTo(32,30);c.lineTo(36+swing,49);c.lineTo(25+swing,52);c.lineTo(12+swing,49);c.closePath();c.fill();
   c.fillStyle=mid;c.beginPath();c.moveTo(18,31);c.lineTo(30,31);c.lineTo(33+swing,48);c.lineTo(25+swing,50);c.lineTo(15+swing,48);c.closePath();c.fill();
-  c.fillStyle=light;c.fillRect(19,32,10,2);c.restore();
+  c.fillStyle=light;c.fillRect(19,32,10,2);c.fillRect(16+swing,48,3,1);c.fillRect(29+swing,48,3,1);if(k>=4){c.fillRect(24+swing,47,1,3);c.fillRect(22+swing,48,5,1);}c.restore();
  }
  return {tiers,tier,outfitName,accessoryLevel,selectedAccessory,accessoryName,seal,solidCore,bounds,costume,accessory,rigOutfit,rigCape,rigPalettes};
 }
