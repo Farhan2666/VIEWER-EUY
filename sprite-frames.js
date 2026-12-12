@@ -1,5 +1,6 @@
 'use strict';
 function createSpriteFrames(){
+ const C=typeof module!=='undefined'?require('./cosmetics'):ViewerCosmetics,Art=typeof module!=='undefined'?require('./wardrobe-art'):ViewerWardrobeArt;
  const groups={move:{idle:16,walk_front:24,walk_left:24,walk_right:24,walk_back:24,sit:16,sleep:16,wave:20,chat:16,jump:24,clap:20,spin:24,panic:20},battle:{stance:16,attack:24,combo:24,jump_attack:24,hurt:16,victory:24,cheer:24,power:24,beam:24},dance:Object.fromEntries(Array.from({length:10},(_,i)=>['dance'+i,24])),gift:Object.fromEntries(Array.from({length:10},(_,i)=>['gift'+i,24]))};
  const bossActions={idle:16,attack:24,hurt:16,death:24,escape:16};
  const lookup=(actions,a)=>{const row=Object.keys(actions).indexOf(a);return row<0?null:{row,count:actions[a]};};
@@ -33,12 +34,12 @@ function createSpriteFrames(){
  function rigTile(v,dir,W){
   const im=roster();if(!im||typeof document==='undefined'||!Number.isInteger(v.base)||v.base<0||v.base>29)return null;
   const cell=garmentCell(v,dir),outfit=cell?wardrobe():null,newArt=!!(outfit&&outfit.naturalWidth===288&&outfit.naturalHeight===224);
-  const key=[v.base,v.outfit??v.base,v.gender,dir==='back',newArt].join(':');
+  const key=[v.base,v.outfit??v.base,v.style||0,v.gender,dir==='back',newArt].join(':');
   if(rigTiles.has(key)){const t=rigTiles.get(key);rigTiles.delete(key);rigTiles.set(key,t);return t;}
   const t=document.createElement('canvas');t.width=48;t.height=56;const c=t.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;
   c.drawImage(im,v.base%15*48,Math.floor(v.base/15)*56,48,56,0,0,48,56);
   // The original roster is not edited. Transparent new garment art starts below y=30.
-  if(cell&&newArt)c.drawImage(outfit,cell.x,cell.y,48,56,0,0,48,56);else W.rigOutfit(c,v);
+  if(!Art.garment(c,v,dir)){if(cell&&newArt)c.drawImage(outfit,cell.x,cell.y,48,56,0,0,48,56);else W.rigOutfit(c,v);}
   if(dir==='back'){
    const pixels=c.getImageData(0,0,48,56),d=pixels.data,colors=[];
    for(let y=5;y<18;y++)for(let x=15;x<33;x++){const i=(y*48+x)*4;if(d[i+3]>200&&Math.max(d[i],d[i+1],d[i+2])<185)colors.push([d[i],d[i+1],d[i+2]]);}
@@ -65,21 +66,22 @@ function createSpriteFrames(){
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.scale(dir==='left'?-.8:.8,.8);if(side)ctx.scale(.9,1);ctx.translate(-24,-54-air);
   // Feet use separate anchors; hips and head may bob without dragging a planted foot.
   part(0,44,24,12,fl+hip*.18,44-ll-sit);part(24,44,24,12,24+fr+hip*.18,44-lr-sit);
-  W.rigCape(ctx,v,hip,bob,action,phase,dir);
+  const gear=Art.gear(v);Art.aura(ctx,gear.aura,phase);if(gear.back)Art.back(ctx,gear.back,hip,bob,phase);else if(!C.current(v)&&!Object.hasOwn(v.gear||{},'back'))W.rigCape(ctx,v,hip,bob,action,phase,dir);
   part(14,29,20,17,14+hip,29-bob+sit);
   for(const [x,width,pivot,sign,arm] of [[0,14,15,-1,p.armL],[34,14,33,1,p.armR]]){
-   ctx.save();ctx.translate(pivot+hip,32-bob+sit);ctx.rotate(clamp(sign*(Number(arm)||0)*.13,-1.35,1.35));part(x,29,width,17,x-pivot,-3);ctx.restore();
+   ctx.save();ctx.translate(pivot+hip,32-bob+sit);ctx.rotate(clamp(sign*(Number(arm)||0)*.13,-1.35,1.35));part(x,29,width,17,x-pivot,-3);if(sign===1&&gear.hand)Art.hand(ctx,gear.hand);ctx.restore();
   }
   // Upper neck and full original head keep the character's facial identity.
   const hx=24+hip+clamp(p.head,-5,5)*.45,hy=29-bob+sit;
   ctx.save();ctx.translate(hx,hy);ctx.rotate(clamp(p.head,-5,5)*.025);const z=Math.max(1,Math.min(1.55,Number(p.headScale)||1));ctx.scale(z,z);part(0,0,48,31,-24,-29);
-  const acc=W.selectedAccessory(v),kind=acc?Math.floor((acc-1)/5):-1;
+  const acc=C.current(v)||v.gear?0:W.selectedAccessory(v),kind=acc?Math.floor((acc-1)/5):-1;Art.head(ctx,gear.head);Art.face(ctx,gear.face,dir);
   if(acc&&![0,2,7].includes(kind)){ctx.save();ctx.translate(0,-29);ctx.scale(1.45,1.1);W.accessory(ctx,acc,0,0,dir==='back');ctx.restore();}
   if(dir!=='back'&&(p.talk||mood==='happy'||mood==='laugh'||mood==='angry'||mood==='sad')){
    ctx.fillStyle=mood==='angry'?'#c47169':'#a35f62';
    if(p.talk||mood==='laugh')ctx.fillRect(-1,-3,3,2);else if(mood==='sad')ctx.fillRect(-1,-3,2,1);else ctx.fillRect(-1,-3,3,1);
   }
   ctx.restore();
+  Art.neck(ctx,gear.neck,hip,bob-sit);Art.pet(ctx,gear.pet,phase);
   if(acc&&[0,2,7].includes(kind)){ctx.save();ctx.translate(24+hip,7-bob+sit);ctx.scale(1.45,1.1);W.accessory(ctx,acc,0,0,dir==='back');ctx.restore();}
   if(['attack','combo','jump_attack'].includes(action)&&phase>.14&&phase<.9){const q=(phase-.14)/.76,angle=-1.6+q*2.65,hx=36+hip,hy=37-bob;ctx.save();ctx.translate(hx,hy);ctx.rotate(angle);ctx.fillStyle='#3c3349';ctx.fillRect(-2,-2,4,5);ctx.fillStyle='#65526e';ctx.fillRect(-4,-4,8,2);ctx.fillStyle='#d9e7ef';ctx.fillRect(-1,-21,3,17);ctx.fillStyle='#ffffff';ctx.fillRect(0,-22,1,17);ctx.restore();}
   ctx.restore();return true;
