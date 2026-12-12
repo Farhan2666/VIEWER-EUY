@@ -1,4 +1,8 @@
-# Viewer Euy — 0.9.0 Beta 15 (experimental candidate)
+# Viewer Euy — 0.9.0 Beta 16 (experimental candidate)
+
+## Beta 16 — new pixel artwork
+
+The new local renderer draws every avatar from an empty 48 × 64 pixel buffer using original pixel silhouettes, palettes, separately drawn limbs, directional head art and costume details. All 30 identities, five level tiers and gift outfit use the same drawing pipeline. Six independently designed bosses are drawn on 112 × 112 buffers. Existing movement and dance pose data drives new frames; old raster sprites are retained for fallback and rollback. This is original code-authored pixel geometry, not hand-painted frame-by-frame artwork. The preview is a contact sheet of actual renderer output: [art preview](assets/beta16-art-preview.png). Existing viewer IDs, XP, costume IDs and data layout stay unchanged. Actual LIVE and performance testing remain necessary.
 
 ## Beta 15 — animation and wardrobe overhaul
 

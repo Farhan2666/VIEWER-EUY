@@ -30,7 +30,7 @@ const ViewerRaidVisual=(()=>{
   c.save();
   if(active||age<1.7){
    c.fillStyle='rgba(20,15,35,.25)';c.beginPath();c.ellipse(x,y-3,size*.36,size*.09,0,0,Math.PI*2);c.fill();
-   if(!S.boss(c,r.boss,action,phase,x,y,size)){
+   if(!ViewerPixelArt.drawBoss(c,r.boss,action,phase,x,y,size)&&!S.boss(c,r.boss,action,phase,x,y,size)){
     // Clear loading placeholder; do not disguise an absent image as final boss art.
     c.fillStyle='#362849';c.beginPath();c.arc(x,y-size*.35,size*.25,0,Math.PI*2);c.fill();c.fillStyle='#f9e2b4';c.font='bold 11px system-ui';c.textAlign='center';c.fillText('BOSS',x,y-size*.33);
    }

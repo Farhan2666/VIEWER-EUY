@@ -3,7 +3,7 @@
  const account=await ViewerAccount.ready;if(account.mode==="gate")return;
  const query=new URLSearchParams(location.search);
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
- const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual;
+ const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual,ART=ViewerPixelArt;
  const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
@@ -74,6 +74,7 @@
  const colors=["#9d5257","#4074a6","#8b8a91","#c06250","#b9894a","#547d55","#4e90bb","#c48f47","#aa8769","#88619d","#568dc8","#b95055","#bf954f","#438d9b","#9296a5"];
  const hair=["#75513f","#373344","#ccc7d7","#9c3448","#d2ad56","#383344","#709fcf","#3b3246","#5d443c","#363142","#e1d8e5","#72523c","#433741","#498a94","#363346"];
  function sprite(v,headOnly=false,bodyOnly=false,pose=M.pose("idle",0),dir="front",mood="neutral",gold=0){
+  if(localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!headOnly&&!bodyOnly&&ART.draw(ctx,v,pose,dir,mood,'idle',0,gold))return;
   const id=v.base%30,i=id%15,skin="#f2c69e",outline="#1a1824",outfit=v.outfit??id,acc=W.selectedAccessory(v);
   
   const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
@@ -452,11 +453,11 @@
    if(powered.has(v.id))powerBack(a,perf);const gold=a.power?.gold?M.powerPhase(a.power.action,a.power.age).gold:0;
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(a.scale,a.scale);
    // New full-frame assets for standard outfits; preserve custom/earned costumes and power renderer.
-   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power;
+   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas;
    const clip=a.raidClip||SF.choose(action,dir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
    const phase=a.raidClip?a.raidPhase:a.musicDance?(a.clubBeat||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
-   let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,dir,mood,a.raidClip||action,phase,W);
+   let painted=remake&&ART.draw(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,dir,mood,a.raidClip||action,phase,gold);
    if(!painted&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
    if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
    else if(!painted) sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
