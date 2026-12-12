@@ -132,7 +132,7 @@ function blendPose(p,target,action,dt,walking=false){
  const out=p.renderedPose??={};
  const channels=["legL","legR","armL","armR","bob","hip","head","headScale","strideL","strideR","air","sittingBlend"];
  const stride=walking||action==="walk";
- const desired={...target,strideL:stride?(target.legL||0)*.58:0,strideR:stride?(target.legR||0)*.58:0,air:(isGiftFx(action)||isPower(action)||["jump","cheer","levelup","dance","coins"].includes(action))?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
+ const desired={...target,strideL:action==="dance"&&Number.isFinite(target.strideL)?target.strideL:stride?(target.legL||0)*.58:0,strideR:action==="dance"&&Number.isFinite(target.strideR)?target.strideR:stride?(target.legR||0)*.58:0,air:action==="dance"&&Number.isFinite(target.air)?target.air:(isGiftFx(action)||isPower(action)||["jump","cheer","levelup","dance","coins"].includes(action))?Math.max(0,target.bob||0):0,sittingBlend:target.sitting?1:0};
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))*(p.renderAction===action?27:15));
  for(const channel of channels){const fallback=channel==="headScale"?1:0;const value=Number.isFinite(desired[channel])?desired[channel]:fallback;out[channel]=Number.isFinite(out[channel])?out[channel]+(value-out[channel])*blend:value;}
  p.renderAction=action;out.frame=target.frame;out.turn=target.turn;out.blink=!!target.blink;out.talk=!!target.talk;

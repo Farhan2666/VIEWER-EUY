@@ -7,18 +7,18 @@ const ViewerRaidVisual=(()=>{
   const top=R.rank(r),rank=new Map(top.map((a,i)=>[a.id,i])),winner=r.winner?.id;
   const actors=draw.filter(a=>!a.giftVisual&&!a.power&&(won||rank.has(a.v.id))).sort((a,b)=>(rank.get(a.v.id)??999)-(rank.get(b.v.id)??999));
   const step=R.counter(r,now),bossX=w*.5,bossY=h*.48;
-  const cols=Math.max(1,Math.min(8,Math.floor(w/Math.max(34,Math.min(60,h*.15))))),baseY=Math.min(h-24,h*.76);
+  const formation=R.formation(actors.length-(won&&actors[0]?.v.id===winner?1:0),w,h,won);
   actors.forEach((a,i)=>{
-   const champion=won&&a.v.id===winner,j=won?i-(actors[0]?.v.id===winner?1:0):i,row=Math.floor(Math.max(0,j)/cols),col=Math.max(0,j)%cols,n=Math.max(1,Math.min(cols,actors.length-row*cols));
-   const targetX=champion?w/2:w/2+(col-(n-1)/2)*Math.min(w/(cols+1),54*a.scale);
-   const targetY=champion?h*.60:Math.min(h-22,baseY+row*22*a.scale);
+   const champion=won&&a.v.id===winner,j=won?i-(actors[0]?.v.id===winner?1:0):i,slot=formation[Math.max(0,j)];
+   const targetX=champion?w/2:slot.x,targetY=champion?h*.60:slot.y;
+   if(!champion)a.scale=Math.min(a.scale,slot.scale);
    const hit=r.participants[a.v.id],recent=hit&&now-hit.lastAt<1050;
    const pose=won?(champion?'victory':'cheer'):step.impact?'hurt':recent?(rank.get(a.v.id)%3===0?'combo':'attack'):'stance';
    a.raidClip=pose;a.raidPhase=won?((now-r.finishedAt)/1200)%1:step.impact?step.phase:recent?Math.min(.999,(now-hit.lastAt)/1050):((now-r.startedAt)/1800)%1;
    // Presentation-only offsets; keep navigation state and collision positions unchanged.
    const old=a.p.raidPosition??={x:a.x,y:a.y},mix=1-Math.exp(-Math.max(.001,dt)*7);
    old.x+=(targetX-old.x)*mix;old.y+=(targetY-old.y)*mix;
-   a.x=old.x+(step.impact&&!won?Math.sin(step.phase*Math.PI)*Math.sign(old.x-bossX)*7:0);a.y=old.y;a.dir=won?'front':a.x<bossX?'right':'left';a.fixed=true;a.socialBusy=true;
+   a.x=old.x+(step.impact&&!won?Math.sin(step.phase*Math.PI)*Math.sign(old.x-bossX)*5:recent&&!won?Math.sin(Math.PI*Math.min(1,(now-hit.lastAt)/1050))*Math.sign(bossX-old.x)*7:0);a.y=old.y;a.dir=won?'front':a.x<bossX?'right':'left';a.fixed=true;a.socialBusy=true;
    if(champion)a.scale*=1.35;
   });
  }

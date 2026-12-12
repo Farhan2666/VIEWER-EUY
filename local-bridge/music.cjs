@@ -9,14 +9,14 @@ function videoId(input){
  return idOK(id)?id:'';}catch{return '';}
 }
 const reserved=new Set(['song','sr','music','queue','skip','help','dance','wave','jump','cheer','clap','spin','sit','sleep','panic','cowok','cewek','changeoutfit','outfit','accessory','supersaiyan','supersaiya','ssj','kamehameha','kameha','kamehame','kamerhameha','normal','poweroff','hide','show','level','tts','party','dj','stopdance','shuffle','chill','breakdance','rank','cancel']);
-const defaults={enabled:false,autoClub:false,dance:true,lights:25,shorthand:true,scope:'all'};
-function config(s={}){return {enabled:s.enabled===true,autoClub:s.autoClub===true,dance:s.dance!==false,danceMode:Number.isInteger(s.danceMode)&&s.danceMode>=0&&s.danceMode<10?s.danceMode:-1,lights:Math.round(clamp(s.lights??25,0,60)),shorthand:s.shorthand!==false,scope:['all','follower','moderator','host'].includes(s.scope)?s.scope:'all'};}
+const defaults={enabled:false,autoClub:false,dance:false,lights:25,shorthand:true,scope:'all'};
+function config(s={}){return {enabled:s.enabled===true,autoClub:s.autoClub===true,dance:s.dance===true,danceRevision:2,danceMode:Number.isInteger(s.danceMode)&&s.danceMode>=0&&s.danceMode<10?s.danceMode:-1,lights:Math.round(clamp(s.lights??25,0,60)),shorthand:s.shorthand!==false,scope:['all','follower','moderator','host'].includes(s.scope)?s.scope:'all'};}
 function createMusic({file,now=Date.now,fetcher=fetch}={}){
  let settings=config(),queue=[],current=null,mode='pause',seq=0,rev=0,key='',token='',lastSync=0,client=null,beat=null,lastMessage='Musik nonaktif',storageError='',pending=0,searchChain=Promise.resolve();
  const seen=new Map(),cooldown=new Map(),cache=new Map(),searchJobs=[];
  function validTrack(t){return t&&idOK(t.id)&&typeof t.title==='string'&&typeof t.by==='string';}
  const track=t=>({id:t.id,title:clean(t.title),by:clean(t.by,40)});
- try{if(file&&fs.existsSync(file)){const v=JSON.parse(fs.readFileSync(file,'utf8'));settings=config(v.settings);queue=[...(validTrack(v.current)?[v.current]:[]),...(Array.isArray(v.queue)?v.queue:[])].filter(validTrack).slice(0,30).map(track);}}catch{storageError='File musik tidak dapat dibaca; file lama dipertahankan.';}
+ try{if(file&&fs.existsSync(file)){const v=JSON.parse(fs.readFileSync(file,'utf8'));settings=config({...v.settings,dance:v.settings?.danceRevision===2&&v.settings?.dance===true});queue=[...(validTrack(v.current)?[v.current]:[]),...(Array.isArray(v.queue)?v.queue:[])].filter(validTrack).slice(0,30).map(track);}}catch{storageError='File musik tidak dapat dibaca; file lama dipertahankan.';}
  function save(){if(!file||storageError)return;let temp;try{fs.mkdirSync(path.dirname(file),{recursive:true});temp=file+'.'+randomUUID()+'.tmp';fs.writeFileSync(temp,JSON.stringify({settings,queue,current}),{mode:0o600});fs.renameSync(temp,file);}catch{storageError='Gagal menyimpan antrean musik.';}finally{if(temp)try{fs.unlinkSync(temp);}catch{}}}
  function changed(message){rev++;if(message)lastMessage=clean(message,180);save();}
  const connected=()=>!!client&&now()-lastSync<3500;

@@ -11,7 +11,7 @@
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
  const overlayTest=overlay&&testRequested&&!directHost&&!remoteToken;
  const raidPreview=overlayTest&&query.has('raidPreview'),raidNoHits=raidPreview&&query.get('raidPreview')==='idle';
- const dancePreview=overlayTest&&query.has('dancePreview'),previewMode=dancePreview?Math.max(-1,Math.min(9,Number.parseInt(query.get('dancePreview'),10)||0)):-1,previewGift=dancePreview&&query.get('gift')==='1';
+ const dancePreview=overlayTest&&query.has('dancePreview'),previewMode=dancePreview?Math.max(-1,Math.min(9,Number.parseInt(query.get('dancePreview'),10)||0)):-1,previewGift=dancePreview&&query.get('gift')==='1',previewCount=dancePreview&&[10,30,50,100].includes(Number(query.get('count')))?Number(query.get('count')):10;
  if(localMode)key="viewer-euy:local:v1";if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
  let localRow=null;if(localMode&&!overlay){try{const r=await fetch("/local/room?dashboard=1",{cache:"no-store"});if(!r.ok)throw Error();localRow=await r.json();}catch{}}state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
@@ -366,19 +366,19 @@
    const user=i=>({id:String(100+i),uniqueId:"demo_"+(i+1),nickname:"Demo "+(i+1),followInfo:{followStatus:1}});
    const event=(type,i,data={})=>({type,data:{user:user(i),common:{msgId:"demo-"+cycle+"-"+phase+"-"+i},...data}});
    let batch=[];
-   if(dancePreview){if(phase===0)batch=Array.from({length:10},(_,i)=>event("WebcastMemberMessage",i));if(previewGift&&phase===2)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1}),event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];}
+   if(dancePreview){state.settings.limit=previewCount;if(phase===0)batch=Array.from({length:previewCount},(_,i)=>event("WebcastMemberMessage",i));if(previewGift&&phase===2)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1}),event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];}
    else if(phase===0)batch=Array.from({length:8},(_,i)=>event("WebcastMemberMessage",i));
    if(!dancePreview&&phase===1)batch=[event("WebcastChatMessage",0,{comment:"Halo streamer!"}),event("WebcastChatMessage",1,{comment:"Wkwkwk 😆"}),event("WebcastSocialMessage",2,{action:1})];
    if(!dancePreview&&phase===2)batch=[event("WebcastLikeMessage",0,{count:40}),event("WebcastChatMessage",3,{comment:"!wave"}),event("WebcastChatMessage",4,{comment:"!jump"})];
    if(!dancePreview&&phase===3)batch=[event("WebcastGiftMessage",0,{gift:{id:"2",diamondCount:1,type:2},repeatCount:1})];
    if(!dancePreview&&phase===4)batch=[event("WebcastGiftMessage",1,{gift:{id:"3",diamondCount:1000,type:1},giftId:"3",groupId:String(cycle+100),repeatCount:1,repeatEnd:1})];
    if(!dancePreview&&phase===5)batch=[event("WebcastChatMessage",2,{comment:"!dance"}),event("WebcastChatMessage",3,{comment:"Keren! ❤️"})];
-   L.apply(E,state,L.normalize({messages:batch},host,epoch),epoch);
+   L.apply(E,state,L.normalize({messages:batch},host,epoch),epoch);if(dancePreview&&phase===0){Object.values(state.viewers).sort((a,b)=>a.id.localeCompare(b.id)).forEach((v,i)=>{v.base=i%30;v.gender=v.base<15?'male':'female';v.level=1+(i%6)*10;v.xp=(v.level-1)**2*12;v.outfit=i%7===6?60:i%6===0?v.base:29+i%6;v.accessory=i%6?Math.min(50,i%6*10):0;});state.revision++;}
   }
  }
  const w=canvas.clientWidth,h=canvas.clientHeight,dt=Math.min(.10,Math.max(0,(now-last)/1000)),t=now/1000,epoch=Date.now(),musicFrame=dancePreview?MV.preview(epoch,previewMode):musicUI?.get(),musicBeat=MV.sample(musicFrame,epoch),environment=V.resolve(cfg,epoch);
  if(musicFrame?.playing&&musicFrame.settings.autoClub){environment.theme="rooftop";environment.environmentMode="full";}
- danceClock=MV.clock(danceClock,musicBeat,dt);
+ danceClock=MV.clock(danceClock,musicBeat?.locked?musicBeat:null,dt);
  clubEnergy+=( (musicBeat?.energy||0)-clubEnergy)*Math.min(1,dt*2.5);
  if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
@@ -395,17 +395,24 @@
    if(living){drawLiving.base(ctx,living,epoch/1000,perf,w,h);if(living.map.theme==="rooftop")MV.lights(ctx,living,musicFrame?.settings?.lights??25,clubEnergy,t,perf.mode);}else drawEnvironment(ctx,w,h,scale,environment,epoch/1000,perf);
   const crowd=spacing>0?{neighbors,count:visible.length,spacing,area:M.crowdArea(w,h,scale,visible.length,spacing)}:null;
   const layoutKey=announcement?[announcement.hostId,living?.key||"",w,h,scale,...[...ids].sort()].join("|"):"";if(layoutKey!==gatherKey){gatherKey=layoutKey;gatherLayout=announcement?P.announcementTargets(announcement.hostId,[...ids],w,h,scale,living,ground):null;}
-  const partyIds=party?party.participants.filter(id=>ids.has(id)):[],partyIndices=new Map(partyIds.map((id,i)=>[id,i]));
+  const clubIndices=new Map([...ids].sort().map((id,i)=>[id,i]));
+   const partyIds=party?party.participants.filter(id=>ids.has(id)):[],partyIndices=new Map(partyIds.map((id,i)=>[id,i]));
   const partyAge=party?(epoch-party.startedAt)/1000:0,partyConfig=party?P.config(state.settings):null;
   const particles=party?.tier==="big"&&(partyConfig.balloonsEnabled||partyConfig.confettiEnabled)?P.particles(partyAge,w,h,party.startedAt):null;
   if(particles&&perf.mode!=="high"){particles.confetti=particles.confetti.slice(0,perf.mode==="low"?28:55);particles.balloons=particles.balloons.slice(0,perf.mode==="low"?3:6);}
   if(party)partyBackdrop(party,w,h,scale,partyAge,partyConfig,particles);
   for(const v of visible){
    const p=positions.get(v.id),visual=M.visualReaction(v,p,epoch),giftVisual=P.giftVisual(v,epoch),power=P.powerVisual(state,v,epoch),eventAge=visual?.age||0,celebrating=!!party&&(party.hostId===v.id||partyIndices.has(v.id)),age=giftVisual?giftVisual.age:power?power.age:celebrating?partyAge:eventAge,reaction=!!giftVisual||!!power||celebrating||!!visual,blocksWalk=!!giftVisual||!!power||celebrating||!!visual?.blocksWalk;
-   const chosen=MV.priority({gift:giftVisual,announcement:!!announcement&&!!gatherLayout?.has(v.id),power,party:celebrating,music:!!musicBeat&&musicFrame.settings.dance,visual:visual?.action}),gathering=chosen==="announcement",first=!p.ready,musicDance=chosen==="music";
+   const plan=living?.map.theme==='rooftop'&&!raid&&musicBeat?.locked&&musicFrame?.settings?.dance?MV.clubPlan(v.id,clubIndices.get(v.id),visible.length,danceClock):null;
+    const chosen=MV.priority({gift:giftVisual,announcement:!!announcement&&!!gatherLayout?.has(v.id),power,party:celebrating,music:!!plan&&plan.mode!=='social',visual:visual?.action}),gathering=chosen==="announcement",first=!p.ready,clubMoving=chosen==="music";let musicDance=false;
    if((p.wasCelebrating||p.wasGathering)&&!celebrating&&!gathering){p.tx=p.x;p.ty=p.y;p.until=t+.4+Math.random()*1.3;p.crowdedSince=null;p.replanAt=t+1.5;}
    p.wasCelebrating=celebrating;p.wasGathering=gathering;
-   if(living){if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);}
+   if(living){
+     if(clubMoving){LW.enter(p,living,t,neighbors,Math.random);const target=LW.toScreen(living,plan.x,plan.y),distance=Math.hypot(p.x-target.x,p.y-target.y);
+      if(distance<=13*living.unit&&plan.mode==='dance'){musicDance=true;p.walking=false;p.worldRoute=[];p.worldPartyGoal=null;p.worldPartyGoalAt=0;p.tx=p.x;p.ty=p.y;p.walkSpeed=0;}
+      else{const ox=p.x,oy=p.y;LW.toward(p,target,dt,t,living,scale);p.walking=Math.hypot(p.x-ox,p.y-oy)>.05;if(!p.worldRoute?.length&&distance>13*living.unit&&t>=p.worldPartyGoalAt)p.worldPartyGoal=null;}
+     }else if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);
+    }
     else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,gathering||musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
     const safeX=p.x,safeY=p.y;
    if(first&&state.settings.familiarityEnabled&&!celebrating&&!gathering){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
@@ -414,13 +421,13 @@
    else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
     if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
-   const action=chosen==="gift"?giftVisual.action:musicDance?"dance":gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
-   const pose=M.pose(action,gathering?(action==="walk"?(p.gait||0):t):reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=gathering?(p.walking?p.dir:v.id===announcement.hostId?"front":(()=>{const host=gatherLayout.get(announcement.hostId),dx=host.x-p.x,dy=host.y-p.y;return Math.abs(dx)>Math.abs(dy)*1.2?(dx<0?"left":"right"):(dy<0?"back":"front");})()):action==="kamehameha"?(p.x<w*.52?"right":"left"):pose.turn||(blocksWalk?"front":p.dir);
-   if(musicDance)MV.pose(pose,musicBeat,MV.variant(v.id,musicFrame.settings.danceMode,danceClock),danceClock);
+   const action=chosen==="gift"?giftVisual.action:musicDance?"dance":clubMoving?(p.walking?"walk":"idle"):gathering?(p.walking?"walk":v.id===announcement.hostId?"chat":"idle"):giftVisual?.action||power?.action||celebration||(visual?.action||(p.walking?"walk":Number.isFinite(p.until)&&p.until-t>1.6&&Math.floor(t/12+p.phase)%5===0?"sit":"idle"));
+   const pose=M.pose(action,gathering?(action==="walk"?(p.gait||0):t):reaction?age:action==="walk"?(p.gait||0):t,p.phase,p.pose),dir=musicDance?plan.dir:gathering?(p.walking?p.dir:v.id===announcement.hostId?"front":(()=>{const host=gatherLayout.get(announcement.hostId),dx=host.x-p.x,dy=host.y-p.y;return Math.abs(dx)>Math.abs(dy)*1.2?(dx<0?"left":"right"):(dy<0?"back":"front");})()):action==="kamehameha"?(p.x<w*.52?"right":"left"):pose.turn||(blocksWalk?"front":p.dir);
+   delete pose.strideL;delete pose.strideR;delete pose.air;if(musicDance)MV.pose(pose,musicBeat,MV.variant(v.id,musicFrame.settings.danceMode,plan.beat),plan.beat);
    if(!musicDance&&visual&&!blocksWalk&&p.walking)M.locomotionPose(pose,M.pose("walk",p.gait||0,0,p.walkPose??={}),action);
-   pose.talk=action==="chat"&&Math.floor(pose.frame/6)%2===0;pose.gesture=gathering?action==="chat"||action==="walk":reaction||action==="walk";pose.sitting=action==="sit"||action==="sleep";
+   pose.talk=action==="chat"&&Math.floor(pose.frame/6)%2===0;pose.gesture=musicDance||(gathering?action==="chat"||action==="walk":reaction||action==="walk");pose.sitting=action==="sit"||action==="sleep";
    let mood="neutral";if(state.settings.expressions!==false){if(power&&action===power.action)mood="angry";else if(musicDance||giftVisual||celebrating||reaction&&happyActions.has(action))mood="happy";else if(action==="sleep")mood="sleepy";else if(action==="hearts")mood="love";else if(v.bubble&&epoch-v.bubbleAt<8500&&E.allowed(state,v,"bubble")){if(p.moodText!==v.bubble){p.moodText=v.bubble;p.bubbleMood=M.mood(v.bubble);}mood=p.bubbleMood;}}
-   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering||musicDance,socialBusy:reaction||gathering||musicDance,musicDance});
+   draw.push({v,p,x:p.x,y:p.y,pose,dir,action,mood,age,scale,giftVisual,power:action===power?.action?power:null,fixed:blocksWalk||gathering||musicDance,socialBusy:reaction||gathering||clubMoving,musicDance,clubBeat:plan?.beat});
   }
   const scene=announcement||raid?null:ambientSocial(draw,t,scale,party);
   if(scene){
@@ -436,7 +443,7 @@
    second.fixed=true;
   }
   if(!party&&!announcement&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id),ox=p.x,oy=p.y;p.x=a.x;p.y=a.y;if(living)LW.constrain(p,living,ox,oy);else if(ground)V.clampPosition(p,ground);a.x=p.x;a.y=p.y;}}
-  if(raid)RV.arrange(draw,raid,w,h,dt,epoch);else for(const a of draw)delete a.p.raidPosition;
+  if(raid)RV.arrange(draw,raid,w,h,dt,epoch);else for(const a of draw){const q=a.p.raidPosition;if(q){const mix=1-Math.exp(-dt*7);q.x+=(a.x-q.x)*mix;q.y+=(a.y-q.y)*mix;if(Math.hypot(a.x-q.x,a.y-q.y)<1)delete a.p.raidPosition;else{a.x=q.x;a.y=q.y;}}}
   draw.sort((a,b)=>a.y-b.y);let propCursor=0;const powerLimit=perf.mode==="low"?3:perf.mode==="balanced"?5:8;const powered=new Set(draw.filter(a=>a.power).sort((a,b)=>a.power.age-b.power.age).slice(0,powerLimit).map(a=>a.v.id));
    for(const a of draw){
     if(living)propCursor=drawLiving.props(ctx,living,a.y,propCursor,epoch/1000);
@@ -445,13 +452,13 @@
    if(powered.has(v.id))powerBack(a,perf);const gold=a.power?.gold?M.powerPhase(a.power.action,a.power.age).gold:0;
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(a.scale,a.scale);
    // New full-frame assets for standard outfits; preserve custom/earned costumes and power renderer.
-   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power&&(v.outfit??v.base)===v.base;
+   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power;
    const clip=a.raidClip||SF.choose(action,dir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
-   const phase=a.raidClip?a.raidPhase:a.musicDance?(danceClock||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
+   const phase=a.raidClip?a.raidPhase:a.musicDance?(a.clubBeat||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
-   let painted=remake&&SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
-   if(!painted&&remake&&!a.raidClip&&action==='idle')painted=SF.drawRoster(ctx,v.base);
-   if(painted){const acc=W.selectedAccessory(v);if(acc)W.accessory(ctx,acc,0,-44,dir==='back');}
+   let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,dir,mood,a.raidClip||action,phase,W);
+   if(!painted&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
+   if(painted){} 
    else if(a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
    else sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
    if(!a.musicDance)effects(action,x,y,age,scale);

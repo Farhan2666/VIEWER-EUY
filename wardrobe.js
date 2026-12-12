@@ -60,7 +60,31 @@ function createWardrobe(){
   else if(k===8){r(-6,1,13,5,ink);for(let x of [-5,0,5])r(x,-1,2,5,col);r(-5,4,11,1,"#eac56d")}
   else if(k===9){r(-7,-3,15,2,ink);r(-6,-3,13,1,col);r(-8,-2,2,2,col);r(7,-2,2,2,col)}
  }
- return {tiers,tier,outfitName,accessoryLevel,selectedAccessory,accessoryName,seal,solidCore,bounds,costume,accessory};
+ // Palette and silhouette layers at the original roster resolution; retain character IDs.
+ const rigPalettes=[['#59465b','#a78664','#e9c698'],['#49352c','#9d7350','#e9c486'],['#273c32','#537859','#c5d59b'],['#30364e','#526c9c','#88d2dc'],['#322b4e','#6b5287','#edc878'],['#202f54','#496fbc','#ffe0a1'],['#492e49','#ad5879','#f7d9a4']];
+ function rigOutfit(c,v){
+  const id=v.outfit??v.base;if(id===v.base)return;
+  const k=tier(id),pal=rigPalettes[k]||rigPalettes[0],d=c.getImageData(0,0,48,56),p=d.data;
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),shades=pal.map(rgb);
+  for(let y=31;y<49;y++)for(let x=7;x<41;x++){const i=(y*48+x)*4,r=p[i],g=p[i+1],b=p[i+2],l=(r+g+b)/3;if(p[i+3]<150||l<35||(r>160&&r>g*1.15&&g>b*1.1&&g>85))continue;const a=shades[l<80?0:l<160?1:2];for(let j=0;j<3;j++)p[i+j]=a[j];}
+  c.putImageData(d,0,0);if(id<30)return;
+  const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+  const [dark,mid,light]=pal;
+  r(16,32,16,12,dark);r(17,33,14,10,mid);r(23,33,2,9,light);r(16,42,16,3,dark);r(22,42,4,3,light);
+  if(k===1){r(17,34,3,7,light);r(28,37,3,4,'#664534');}
+  if(k===2){r(13,31,7,5,dark);r(28,31,7,5,dark);r(14,32,5,3,mid);r(29,32,5,3,mid);r(21,32,6,3,light);}
+  if(k===3){r(15,34,5,3,light);r(28,34,5,3,light);r(18,40,3,2,'#b9e2eb');r(27,40,3,2,'#b9e2eb');}
+  if(k>=4){r(12,31,8,6,dark);r(28,31,8,6,dark);r(13,32,6,3,light);r(29,32,6,3,light);r(21,35,6,5,dark);r(23,36,2,3,k===6?'#fca6c4':'#9dd8ff');r(16,45,5,4,mid);r(27,45,5,4,mid);}
+  if(k>=5){r(16,31,16,2,light);r(18,46,3,3,light);r(27,46,3,3,light);}
+ }
+ function rigCape(c,v,hip,bob,action,phase,dir){
+  const k=tier(v.outfit??v.base);if((v.outfit??v.base)<30||![2,4,5,6].includes(k))return;
+  const [dark,mid,light]=rigPalettes[k],swing=Math.round(Math.sin((Number(phase)||0)*Math.PI*2)*(action==='idle'?1:3));c.save();c.translate(Math.round(hip),-Math.round(bob));
+  c.fillStyle=dark;c.beginPath();c.moveTo(16,30);c.lineTo(32,30);c.lineTo(36+swing,49);c.lineTo(25+swing,52);c.lineTo(12+swing,49);c.closePath();c.fill();
+  c.fillStyle=mid;c.beginPath();c.moveTo(18,31);c.lineTo(30,31);c.lineTo(33+swing,48);c.lineTo(25+swing,50);c.lineTo(15+swing,48);c.closePath();c.fill();
+  c.fillStyle=light;c.fillRect(19,32,10,2);c.restore();
+ }
+ return {tiers,tier,outfitName,accessoryLevel,selectedAccessory,accessoryName,seal,solidCore,bounds,costume,accessory,rigOutfit,rigCape,rigPalettes};
 }
 const ViewerWardrobe=createWardrobe();
 if(typeof module!=='undefined')module.exports=ViewerWardrobe;

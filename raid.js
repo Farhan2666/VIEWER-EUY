@@ -66,7 +66,13 @@ function createRaid(){
   if(!r||typeof r.id!=='string'||r.id.length>80||!['active','victory','failed','despawned','cancelled'].includes(r.status)||!Number.isInteger(r.boss)||r.boss<0||r.boss>5||!Number.isFinite(r.startedAt)||!Number.isFinite(r.endsAt)||r.endsAt-r.startedAt<30000||r.endsAt-r.startedAt>300000||!Number.isInteger(r.maxHp)||r.maxHp<100||r.maxHp>100000||!Number.isInteger(r.hp)||r.hp<0||r.hp>r.maxHp||!Number.isFinite(r.reward)||r.reward<100||r.reward>2000||!Number.isFinite(r.lastHitAt)||!Number.isFinite(r.initialIdle)||!Number.isFinite(r.quiet)||!Number.isFinite(r.resultUntil)||!Number.isFinite(r.finishedAt)||!r.participants||Array.isArray(r.participants)||Object.keys(r.participants).length>200)return false;
   return Object.entries(r.participants).every(([id,a])=>id===a?.id&&id.length<=100&&!['__proto__','constructor','prototype'].includes(id)&&typeof a.username==='string'&&a.username.length<=40&&Number.isSafeInteger(a.taps)&&a.taps>0&&Number.isFinite(a.firstAt)&&Number.isFinite(a.lastAt)&&Number.isFinite(a.xp));
  }
+ function formation(count,w,h,won=false){
+  const n=Math.max(0,Math.min(100,Math.floor(count)||0));if(!n)return [];
+  const left=w*.09,right=w*.91,top=h*(won?.70:.63),bottom=h*.94,cols=Math.max(1,Math.min(n,Math.floor((right-left)/42),Math.ceil(Math.sqrt(n*2.5))));
+  const rows=Math.ceil(n/cols),dx=(right-left)/cols,dy=(bottom-top)/Math.max(1,rows);
+  return Array.from({length:n},(_,i)=>{const row=Math.floor(i/cols),col=i%cols,used=Math.min(cols,n-row*cols);return {x:w/2+(col-(used-1)/2)*dx,y:top+(row+.5)*dy,scale:Math.max(.12,Math.min(1,dx/42,dy/42))};});
+ }
  function counter(r,now){if(!live(r))return {active:false,impact:false,phase:0};const elapsed=now-r.startedAt;if(elapsed<5000)return {active:false,impact:false,phase:0};const t=(elapsed-5000)%6500;return {active:t<1500,impact:t>=720&&t<1500,phase:Math.min(1,t/1500)};}
- return {names,defaults,config,live,visible,rank,has,participantVisible,spawn,tick,hit,finish,canJoin,publicView,valid,counter};
+ return {names,defaults,config,live,visible,rank,has,participantVisible,spawn,tick,hit,finish,canJoin,publicView,valid,counter,formation};
 }
 const ViewerRaid=createRaid();if(typeof module!=='undefined')module.exports=ViewerRaid;

@@ -25,6 +25,27 @@ function createMusicVisual(){
   [[-2,0,-6,-2,1,3,.6],[0,-2,-3,-6,1,-2,-.6],[-2,0,-5,-3,2,2,.8],[0,-2,-2,-6,1,-3,-.8],[-2,-2,-6,-6,2,0,0],[0,0,-2,-2,0,0,0],[0,-2,-6,-3,1,2,.6],[-2,0,-3,-6,1,-2,-.6]],
   [[-2,0,-7,-1,1,-2,-.8],[0,-2,-2,-6,2,2,.8],[-3,0,-5,-3,1,-2,0],[-1,-1,-8,-8,4,0,0],[0,-3,-2,-7,1,2,1],[-2,0,-6,-2,2,-2,-1],[0,-2,-4,-4,1,1,.4],[0,0,-2,-2,0,0,0]]
  ];
+ // Grounded footwork: left/right horizontal travel and independent foot lift.
+ const footwork=[
+ [[-5,3,0,0],[-5,8,0,4],[-2,8,3,0],[3,5,0,4],[5,-3,0,0],[8,-5,4,0],[8,-2,0,3],[5,3,4,0]],
+ [[-5,4,0,0],[-8,3,4,0],[-3,5,0,0],[2,8,0,4],[4,-5,0,0],[3,-8,0,4],[5,-3,0,0],[8,2,4,0]],
+ [[-4,4,0,0],[-4,7,0,3],[-4,4,0,0],[-7,4,3,0],[-4,4,0,0],[-4,7,0,3],[-4,4,0,0],[-7,4,3,0]],
+ [[-6,6,0,0],[-4,2,3,0],[-6,6,0,0],[-2,4,0,3],[-8,8,0,0],[-3,3,4,4],[-8,8,0,0],[-3,3,3,3]],
+ [[-5,5,0,0],[-8,5,4,0],[-8,2,0,4],[-4,2,3,0],[5,-5,0,0],[5,-8,0,4],[2,-8,4,0],[2,-4,0,3]],
+ [[-4,4,0,0],[-6,4,3,0],[-5,7,0,3],[-3,4,0,0],[-4,4,0,0],[-4,6,0,3],[-7,5,3,0],[-4,3,0,0]],
+ [[-6,4,0,0],[-2,7,4,0],[-7,4,0,3],[-4,4,0,0],[-4,6,0,0],[-7,2,0,4],[-4,7,3,0],[-4,4,0,0]],
+ [[-6,6,0,0],[-3,3,4,4],[-7,7,0,0],[-3,3,3,3],[-6,6,0,0],[-3,3,4,4],[-7,7,0,0],[-3,3,3,3]],
+ [[-6,5,0,0],[1,6,4,0],[-5,6,0,0],[-6,-1,0,4],[-7,7,0,0],[-3,3,3,3],[-7,7,0,0],[-4,4,0,0]],
+ [[-5,5,0,0],[-7,3,4,0],[-2,7,0,4],[-3,3,4,4],[-7,7,0,0],[2,6,4,0],[-6,-2,0,4],[-4,4,0,0]]
+ ];
+ function clubPlan(id,index,count,beat){
+  if(!Number.isFinite(beat)||index<0||count<1)return null;
+  const cycle=Math.floor(Math.max(0,beat)/32),slot=(index+cycle*7)%count;
+  if(slot>=Math.min(18,count))return null;
+  const offset=style(id)%4,within=((beat%32)+32)%32;
+  const mode=within<5+offset?'approach':within<23+offset?'dance':'social';
+  return {mode,x:142+(slot%6)*39,y:123+Math.floor(slot/6)*34,beat:beat+offset,dir:((Math.floor((beat+offset)/4)+slot)%4===1?'left':(Math.floor((beat+offset)/4)+slot)%4===3?'right':'front')};
+ }
  function clock(previous,b,dt){
   if(!b)return null;
   const phase=Number.isFinite(b.phase)?b.phase:0;
@@ -44,6 +65,10 @@ function createMusicVisual(){
   for(let i=0;i<channels.length;i++)out[channels[i]]=(a[i]+(z[i]-a[i])*mix)*amp;
   // Add a gentle beat pulse without altering the track's silhouette.
   out.bob=Math.min(6,out.bob+Math.sin(u*Math.PI)**2*(Number(b.bass)||0)*.6);
+  const feet=footwork[Number.isInteger(variant)&&variant>=0&&variant<10?variant:0],f=feet[index],g=feet[(index+1)%8],step=f.map((n,i)=>n+(g[i]-n)*mix);
+  out.strideL=step[0]*amp;out.strideR=step[1]*amp;
+  out.legL=-step[2]*amp;out.legR=-step[3]*amp;
+  out.air=variant===7?Math.min(4,out.bob*.65):0;
   out.headScale=1;out.turn=undefined;return out;
  }
  function priority({gift,announcement,power,party,music,visual}={}){return gift?'gift':announcement?'announcement':power?'power':party?'party':music&&(!visual||visual==='dance')?'music':'normal';}
@@ -57,7 +82,7 @@ function createMusicVisual(){
   for(let j=0;j<5;j++)for(let i=0;i<10;i++){c.globalAlpha=strength*(.025+.065*soft+.025*(1+Math.sin(t*.8+i*.6+j*.8))/2);c.fillStyle=colors[(i+j)%4];c.fillRect(124+i*23,111+j*18,21,16);}
   c.restore();
  }
- return {sample,style,pose,lights,danceNames,clock,variant,priority,preview};
+ return {sample,style,pose,lights,danceNames,clock,variant,priority,preview,clubPlan};
 }
 const ViewerMusicVisual=createMusicVisual();
 if(typeof module!=='undefined')module.exports=ViewerMusicVisual;

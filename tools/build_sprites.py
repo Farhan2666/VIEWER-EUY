@@ -36,7 +36,19 @@ def interp(seq,u):
 def pose(name,u):
  q=math.tau*u;s=math.sin(q);c=math.cos(q);pulse=math.sin(math.pi*u)**2;hop=(1-c)/2
  if name.startswith('dance'):return interp(DANCES[int(name[5:])],u)
- if name.startswith('gift'):return interp(DANCES[int(name[4:])],u)
+ if name.startswith('gift'):
+  i=int(name[4:])
+  # Independent reaction poses, not a duplicate of the dance atlas.
+  if i==0:return [0,0,-7*pulse,-3*pulse,1*pulse,1.5*s]
+  if i==1:return [-2*hop,-2*hop,-8*hop,-8*hop,3*hop,0]
+  if i==2:return [-4*pulse,-4*pulse,-5*pulse,-5*pulse,7*pulse,0]
+  if i==3:return [-3*max(s,0),3*min(s,0),-7*max(-s,0),-7*max(s,0),2*abs(s),4*s]
+  if i==4:return [-1*hop,0,-2*hop,-9*hop,1*hop,1.5*s]
+  if i==5:return [0,0,-9*pulse,-1*pulse,2*pulse,-2*pulse]
+  if i==6:return [-2*hop,0,-5-3*s,-5+3*s,2*hop,2*s]
+  if i==7:return [-3*pulse,-3*pulse,-9*pulse,-9*pulse,5*pulse,0]
+  if i==8:return [0,0,-4-4*pulse,-4-4*pulse,1*pulse,0]
+  return [-2*pulse,0,-8*pulse,-4*pulse,3*pulse,3*pulse]
  if name.startswith('walk'):return [-3*max(0,s),3*min(0,s),-3*max(0,-s),-3*max(0,s),1.2*abs(s),1.2*s]
  if name in ('attack','combo','jump_attack','beam','power'):return [-2*pulse,0,-2*pulse,-8*pulse,4*pulse if name=='jump_attack' else 1.5*pulse,5*pulse]
  if name=='hurt':return [-2*pulse,-2*pulse,-2*pulse,-2*pulse,3*pulse,-5*pulse]
