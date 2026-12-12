@@ -43,7 +43,7 @@ function createEngine(){
     else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];delete v.style;}
     else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){const list=outfits(v),index=Number(command[1])-1;const outfit=list[index]??(list.includes(index)?index:undefined);if(outfit!==undefined){v.outfit=outfit;delete v.style;}}
     else if(command[0]==="!style"&&/^\d+$/.test(command[1]||"")){const ok=C.choose(v,Number(command[1]));if(allowed(s,v,"bubble")){v.bubble=ok?(C.current(v)?.name||"Original")+" equipped":"Style terkunci";v.bubbleAt=now;}}
-    else if(command[0]==="!wear"){const slot=command[1],raw=command[2]||"",n=raw==="off"?0:/^\d+$/.test(raw)?Number(raw):NaN,ok=C.setGear(v,slot,n);if(allowed(s,v,"bubble")){v.bubble=ok?slot+": "+(n===0?"off":C.item(slot,n).name):"Aksesori terkunci / tidak valid";v.bubbleAt=now;}}
+    else if(command[0]==="!wear"){const slot=command[1],raw=command[2]||"",n=raw==="auto"?-1:raw==="off"?0:/^\d+$/.test(raw)?Number(raw):NaN,ok=C.setGear(v,slot,n);if(allowed(s,v,"bubble")){v.bubble=ok?slot+": "+(n===-1?"default":n===0?"off":C.item(slot,n).name):"Aksesori terkunci / tidak valid";v.bubbleAt=now;}}
     else if(command[0]==="!closet"&&allowed(s,v,"bubble")){v.bubble=C.unlocked(v).length+" outfit terbuka | !style ID / !wear slot ID";v.bubbleAt=now;}
     else if(command[0]==="!accessory"){const max=Math.min(50,v.level);if(command[1]==="auto")v.accessory=0;else if(command[1]==="off")v.accessory=-1;else if(/^\d+$/.test(command[1]||"")){const n=Number(command[1]);if(n<=max)v.accessory=n;}else v.accessory=(v.accessory>0?v.accessory%max:0)+1;}
     else if(["!dance","!wave","!jump","!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=requestedAction=command[0].slice(1);
@@ -73,8 +73,9 @@ function createEngine(){
    case "watch":if(e.verified===true&&cooldown("watch",300000))xp=5;break;
   }
   let prev=v.level;v.xp+=Math.max(0,xp);v.level=level(v.xp);
-  if(Math.floor(v.level/10)>Math.floor(prev/10)&&prev<100){C.advance(v,prev);v.action="levelup";}else C.normalize(v);
+  if(Math.floor(v.level/10)>Math.floor(prev/10)&&prev<100){C.advance(v,prev);v.action="levelup";}
   else if(v.level>prev&&v.level<=50&&v.action==="idle"){v.action="levelup";}
+  C.normalize(v);
   if(v.level>prev&&v.level<=50)v.accessory=0;
   if(["gift","dance","coins","peek","levelup","wave","jump"].includes(v.action)){v.mood="happy";v.moodAt=now;}else if(v.action==="hearts"){v.mood="love";v.moodAt=now;}
   // Keep deliberate animations visible through incidental events, and let the next command take over.

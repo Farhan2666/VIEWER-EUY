@@ -13,9 +13,9 @@ function createCosmetics(){
  const unlocked=v=>styles.filter(x=>allowed(v,x));
  function current(v){const x=byId(v.style);if(allowed(v,x)&&x.legacy===v.outfit)return x;const s=styles.find(z=>z.legacy===v.outfit);return allowed(v,s)?s:null;}
  function choose(v,id){if(!Number.isSafeInteger(id))return false;if(id===0){v.outfit=v.base;delete v.style;return true;}const x=byId(id);if(!allowed(v,x))return false;v.style=id;v.outfit=x.legacy;return true;}
- function setGear(v,slot,n){if(!Object.hasOwn(items,slot)||!Number.isSafeInteger(n)||n<0||n!==0&&!allowed(v,item(slot,n)))return false;v.gear={...v.gear,[slot]:n};return true;}
+ function setGear(v,slot,n){if(!Object.hasOwn(items,slot)||!Number.isSafeInteger(n)||n< -1||n>0&&!allowed(v,item(slot,n)))return false;if(n===-1){if(v.gear){delete v.gear[slot];if(!Object.keys(v.gear).length)delete v.gear;}return true;}v.gear={...v.gear,[slot]:n};return true;}
  function equipped(v){return Object.fromEntries(slots.map(k=>[k,allowed(v,item(k,v.gear?.[k]))?v.gear[k]:0]));}
- function normalize(v){const s=byId(v.style);if(v.style!==undefined&&(!allowed(v,s)||s.legacy!==v.outfit))delete v.style;if(v.gear)v.gear=equipped(v);return v;}
+ function normalize(v){const s=byId(v.style);if(v.style!==undefined&&(!allowed(v,s)||s.legacy!==v.outfit))delete v.style;if(v.gear){const old=v.gear;v.gear=Object.fromEntries(slots.filter(k=>Object.hasOwn(old,k)&&(old[k]===0||allowed(v,item(k,old[k])))).map(k=>[k,old[k]]));if(!Object.keys(v.gear).length)delete v.gear;}return v;}
  function advance(v,before){const a=Math.min(10,Math.floor(before/10)),b=Math.min(10,Math.floor(v.level/10));if(b>a&&v.outfit!==60)choose(v,(b-1)*4+1);normalize(v);}
  function valid(v){if(v.style!==undefined&&!byId(v.style))return false;if(v.gear!==undefined){if(!v.gear||typeof v.gear!=='object'||Array.isArray(v.gear))return false;for(const [k,n] of Object.entries(v.gear))if(!Object.hasOwn(items,k)||!Number.isSafeInteger(n)||n<0||n!==0&&!item(k,n))return false;}return true;}
  return {styles,items,slots,byId,item,hasGift,allowed,unlocked,current,choose,setGear,equipped,normalize,advance,valid};
