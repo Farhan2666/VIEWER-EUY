@@ -91,10 +91,11 @@ function createMusicVisual(){
   if(variant!==0&&variant!==7&&dxL+dxR>2){
    if(dxL>dxR)liftL=Math.max(liftL,mid*2.5);else liftR=Math.max(liftR,mid*2.5);
   }
-  const jump=variant===7||(variant===3&&liftL>2&&liftR>2);
-  if(!jump){const contact=Math.min(liftL,liftR);liftL-=contact;liftR-=contact;}
+  // Smoothly transfer the contact constraint; never abruptly switch both feet airborne.
+  const jump=variant===7?1:variant===3?clamp((Math.min(liftL,liftR)-1.2)/2,0,1):0;
+  const contact=Math.min(liftL,liftR)*(1-jump);liftL-=contact;liftR-=contact;
   out.liftL=liftL*amp;out.liftR=liftR*amp;out.legL=-out.liftL;out.legR=-out.liftR;
-  out.air=jump?Math.min(4,out.bob*.65):0;
+  out.air=jump*Math.min(4,out.bob*.65);
   out.headScale=1;out.turn=undefined;return out;
  }
  function priority({gift,announcement,power,party,music,visual}={}){return gift?'gift':announcement?'announcement':power?'power':party?'party':music&&(!visual||visual==='dance')?'music':'normal';}

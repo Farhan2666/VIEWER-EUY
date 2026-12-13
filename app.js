@@ -4,7 +4,7 @@
  const query=new URLSearchParams(location.search);
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
  const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual,C=ViewerCosmetics;
- const E=ViewerEngine,M=ViewerMotion,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
+ const E=ViewerEngine,M=ViewerMotion,G=ViewerGiftChoreo,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
  const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
@@ -180,7 +180,7 @@
   ctx.restore();
  }
  function renderGallery(){
-  if(overlay)return;const root=$("styleGallery");if(!root)return;const enabled=localMode&&state.settings.remakeSprites!==false&&!state.atlas;if(enabled&&!SF.galleryReady())return;
+  if(overlay)return;const root=$("styleGallery");if(!root)return;const enabled=state.settings.remakeSprites!==false&&!state.atlas;if(enabled&&!SF.galleryReady())return;
   root.replaceChildren();const original=ctx,gender=$("wardrobeGender").value,filter=$("wardrobeTier").value,base=gender==="male"?1:15;
   try{for(const style of [{id:0,name:"Original",min:1,legacy:base},...C.styles].filter(q=>filter==="all"||filter==="gift"&&q.gift||!q.gift&&filter===String(q.min))){
    const v={base,gender,level:Math.max(1,style.min),outfit:style.legacy,style:style.id||undefined,giftOutfits:style.gift?[60]:[],accessory:-1};
@@ -300,31 +300,7 @@
   }
   ctx.restore();
  }
- function giftEffects(a,perf){
-  const fx=a.giftVisual;if(!fx)return;const t=fx.age/3.6,m=fx.mode,fade=Math.min(1,t*8,(1-t)*6);
-  if(fade<=0)return;
-  const colors=[["#f77598","#ffd1dc"],["#ff5785","#ffc1d4"],["#a8e9ff","#fff0bc"],["#b998ff","#ffcf63"],["#ffd15b","#fff4a3"],["#fff5b1","#9bdcff"],["#b89bff","#91e9ff"],["#ff8f64","#fff6c1"],["#71d9d6","#c8f6ff"],["#ffd166","#f4a8ff"]][m];
-  const s=Math.max(.5,a.scale),n=perf.mode==="low"?7:perf.mode==="balanced"?10:15;
-  ctx.save();ctx.translate(a.x,a.y-26*s);ctx.globalAlpha=Math.max(0,fade);
-  for(let i=0;i<n;i++){
-   const phase=i/n,ang=phase*Math.PI*2+t*(m===6?7:2),z=(t*1.5+phase)%1;
-   let x=Math.cos(ang)*(12+25*z)*s,y=Math.sin(ang)*18*s-20*z*s;
-   if(m===2){x=Math.cos(ang)*(8+30*z)*s;y=(18-8*z)*s;}
-   if(m===4){x=(phase-.5)*72*s;y=(-58+78*z)*s;}
-   if(m===7||m===9){x=Math.cos(ang)*(8+46*z)*s;y=Math.sin(ang)*(8+38*z)*s-12*s;}
-   ctx.globalAlpha=fade*(1-z*.65);ctx.fillStyle=colors[i%2];let k=Math.max(2,Math.round((2.4+2*(1-z))*s));
-   const px=Math.round(x),py=Math.round(y);
-   if(m===0){ctx.fillRect(px-k,py,k*3,k);ctx.fillRect(px,py-k,k,k*3);ctx.fillStyle=colors[1];ctx.fillRect(px,py,k,k);}
-   else if(m===1){ctx.fillRect(px-k,py-k,k,k);ctx.fillRect(px+k,py-k,k,k);ctx.fillRect(px-k,py,k*3,k);ctx.fillRect(px,py+k,k,k);}
-   else if(m===4){ctx.fillRect(px-k,py-k,k*2,k*3);ctx.fillStyle=colors[1];ctx.fillRect(px,py-k,k/2,k*2);}
-   else if(m===3){ctx.fillRect(px,py-k*3,k,k*3);ctx.fillRect(px-k,py,k*2,k);ctx.fillRect(px,py-k*3,k*2,k);}
-   else if(m===5||m===7||m===9){ctx.fillRect(px-k*2,py,k*5,k);ctx.fillRect(px,py-k*2,k,k*5);}
-   else ctx.fillRect(px,py,k,k);
-  }
-  if(m===6||m===8||m===9){ctx.globalAlpha=fade*.7;ctx.strokeStyle=colors[0];ctx.lineWidth=Math.max(1,2*s);ctx.beginPath();ctx.ellipse(0,25*s,(24+6*Math.sin(t*Math.PI))*s,8*s,0,0,Math.PI*2);ctx.stroke();if(m===8){ctx.beginPath();ctx.ellipse(0,0,20*s,32*s,0,0,Math.PI*2);ctx.stroke();}}
-  if(m===9){ctx.globalAlpha=fade;ctx.fillStyle=colors[0];ctx.fillRect(-10*s,-39*s,20*s,5*s);for(let j=-1;j<=1;j++)ctx.fillRect(j*8*s-2*s,-45*s,4*s,6*s);}
-  ctx.restore();
- }
+ function giftEffects(a,perf){G.paintFront(ctx,a,perf);}
  function giftFallback(a){
   const t=a.giftVisual.age/3.6,s=Math.max(.5,a.scale),fade=Math.max(0,Math.min(1,t*8,(1-t)*6));if(!fade)return;
   ctx.save();ctx.translate(a.x,a.y-26*s);ctx.globalAlpha=fade*.85;ctx.fillStyle="#ffd475";
@@ -450,20 +426,23 @@
   if(!party&&!announcement&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id),ox=p.x,oy=p.y;p.x=a.x;p.y=a.y;if(living)LW.constrain(p,living,ox,oy);else if(ground)V.clampPosition(p,ground);a.x=p.x;a.y=p.y;}}
   if(raid)RV.arrange(draw,raid,w,h,dt,epoch);else for(const a of draw){const q=a.p.raidPosition;if(q){const mix=1-Math.exp(-dt*7);q.x+=(a.x-q.x)*mix;q.y+=(a.y-q.y)*mix;if(Math.hypot(a.x-q.x,a.y-q.y)<1)delete a.p.raidPosition;else{a.x=q.x;a.y=q.y;}}}
   draw.sort((a,b)=>a.y-b.y);let propCursor=0;const powerLimit=perf.mode==="low"?3:perf.mode==="balanced"?5:8;const powered=new Set(draw.filter(a=>a.power).sort((a,b)=>a.power.age-b.power.age).slice(0,powerLimit).map(a=>a.v.id));
+   const gifts=draw.filter(a=>a.giftVisual).sort((a,b)=>a.giftVisual.age-b.giftVisual.age);
+   const fxBudget=perf.mode==="low"?4:8,fullGiftFx=new Set(gifts.slice(0,fxBudget).map(a=>a.v.id));
    for(const a of draw){
     if(living)propCursor=drawLiving.props(ctx,living,a.y,propCursor,epoch/1000);
    const {v,x,y,dir,action,mood,age}=a,pose=M.blendPose(a.p,a.pose,action,dt,a.p.walking&&!a.fixed);
    if(environment.environmentShadow)V.shadow(ctx,x,y,scale,pose.air);
+   if(a.giftVisual){a.giftPose=pose;if(fullGiftFx.has(v.id))G.paintBack(ctx,a,perf);}
    if(powered.has(v.id))powerBack(a,perf);const gold=a.power?.gold?M.powerPhase(a.power.action,a.power.age).gold:0;
    ctx.save();ctx.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr);ctx.scale(a.scale,a.scale);
    // New full-frame assets for standard outfits; preserve custom/earned costumes and power renderer.
-   const remake=localMode&&state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power;
+   const remake=state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power;
    const renderDir=!a.raidClip&&!a.fixed&&['walk','idle','chat','hearts'].includes(action)?a.p.visualDir||dir:dir;
    const clip=a.raidClip||SF.choose(action,renderDir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
    const phase=a.raidClip?a.raidPhase:a.musicDance?(a.clubBeat||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
    let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,renderDir,mood,a.raidClip||action,phase,W);
-   if(!painted&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
+   if(!painted&&localMode&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
    if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
    else if(!painted) sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
 
@@ -471,8 +450,7 @@
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);
-   const gifts=draw.filter(a=>a.giftVisual).sort((a,b)=>a.giftVisual.age-b.giftVisual.age);
-   const fxBudget=perf.mode==="low"?4:8;for(let i=0;i<gifts.length;i++){const a=gifts[i];if(i<fxBudget)giftEffects(a,perf);else giftFallback(a);}
+   for(const a of gifts){if(fullGiftFx.has(a.v.id))giftEffects(a,perf);else giftFallback(a);}
    if(dancePreview)text(fitLabel("DEMO DANCE"+(previewGift?" + GIFT":"")+" • "+(previewMode<0?"AUTO":MV.danceNames[previewMode]),Math.max(60,w-30),12),w/2,20,12,"#e2cbff");
    for(const {v,x,y} of draw){let ly=y+8;if(state.settings.showNickname&&v.name){text(fitLabel(v.name,105,10),x,ly,10);ly+=11;}
    if(state.settings.showUsername!==false){text(fitLabel("@"+v.username.replace(/^@/,""),105,10),x,ly,10,"#e0e5ef");ly+=13;}text((v.roles.includes("host")?"HOST · ":"")+"Lv. "+v.level,x,ly,10,"#ffdb83");if(state.settings.showTitles&&P.title(v))text(P.title(v),x,ly+11,9,"#c9b3ff");

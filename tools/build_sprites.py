@@ -10,6 +10,13 @@ ROOT=Path(__file__).resolve().parent
 SOURCE=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT.parent/'assets'/'roster-30.png'
 OUT=Path(sys.argv[2]) if len(sys.argv)>2 else ROOT.parent/'sprites'
 OUT.mkdir(parents=True,exist_ok=True)
+GIFT_TRACKS=json.loads((ROOT/'gift-pose-tracks.json').read_text())['tracks']
+def gift_pose(i,u):
+ track=GIFT_TRACKS[i];u=max(0,min(1,u));j=1
+ while j<len(track)-1 and u>track[j][0]:j+=1
+ a,b=track[j-1],track[j];z=(u-a[0])/(b[0]-a[0]);z=z*z*(3-2*z)
+ return [a[k]+(b[k]-a[k])*z for k in range(1,len(a))]
+
 CELL=(72,76); W,H=CELL; COLS=24
 # Each row is one independent loop/action. All cells use the same foot anchor (36,68).
 GROUPS={
@@ -37,18 +44,7 @@ def pose(name,u):
  q=math.tau*u;s=math.sin(q);c=math.cos(q);pulse=math.sin(math.pi*u)**2;hop=(1-c)/2
  if name.startswith('dance'):return interp(DANCES[int(name[5:])],u)
  if name.startswith('gift'):
-  i=int(name[4:])
-  # Independent reaction poses, not a duplicate of the dance atlas.
-  if i==0:return [0,0,-7*pulse,-3*pulse,1*pulse,1.5*s]
-  if i==1:return [-2*hop,-2*hop,-8*hop,-8*hop,3*hop,0]
-  if i==2:return [-4*pulse,-4*pulse,-5*pulse,-5*pulse,7*pulse,0]
-  if i==3:return [-3*max(s,0),3*min(s,0),-7*max(-s,0),-7*max(s,0),2*abs(s),4*s]
-  if i==4:return [-1*hop,0,-2*hop,-9*hop,1*hop,1.5*s]
-  if i==5:return [0,0,-9*pulse,-1*pulse,2*pulse,-2*pulse]
-  if i==6:return [-2*hop,0,-5-3*s,-5+3*s,2*hop,2*s]
-  if i==7:return [-3*pulse,-3*pulse,-9*pulse,-9*pulse,5*pulse,0]
-  if i==8:return [0,0,-4-4*pulse,-4-4*pulse,1*pulse,0]
-  return [-2*pulse,0,-8*pulse,-4*pulse,3*pulse,3*pulse]
+  g=gift_pose(int(name[4:]),u);return [-g[6],-g[7],g[0],g[1],g[8],g[9]]
  if name.startswith('walk'):return [-3.5*max(0,s),-3.5*max(0,-s),2.8*c,-2.8*c,.8+.8*math.cos(2*q+.3),.7*s]
  if name in ('attack','combo','jump_attack','beam','power'):return [-2*pulse,0,-2*pulse,-8*pulse,4*pulse if name=='jump_attack' else 1.5*pulse,5*pulse]
  if name=='hurt':return [-2*pulse,-2*pulse,-2*pulse,-2*pulse,3*pulse,-5*pulse]
@@ -70,6 +66,7 @@ def rear(src):
  return p
 def frame(src,name,u):
  l,r,al,ar,bob,hip=pose(name,u);base=src
+ gift=gift_pose(int(name[4:]),u) if name.startswith('gift') else None
  rearward=name.startswith('walk_back')
  side=name in ('walk_left','walk_right')
  diagonal=name in ('walk_front_left','walk_front_right','walk_back_left','walk_back_right')
@@ -81,7 +78,7 @@ def frame(src,name,u):
  im=Image.new('RGBA',CELL);bw,bh=base.size;ox=(W-bw)//2;oy=68-56;cx=bw//2
  q=math.tau*u;walk=name.startswith('walk')
  jump=name in ('jump','jump_attack','victory','cheer') or name.startswith('gift') and name in ('gift2','gift7')
- air=round(max(0,bob)*.55) if jump else 0
+ air=round(gift[11]) if gift is not None else round(max(0,bob)*.55) if jump else 0
  if name=='dance7':air=round(max(0,bob)*.5)
  by=oy-air;hip=round(hip*.8);body_y=round(-bob)
  def paste(box,x,y,canvas=im):
@@ -90,6 +87,7 @@ def frame(src,name,u):
  # only the overlapping hem/thigh region to meet the moving pelvis.
  for i,(x0,x1,delta) in enumerate(((0,cx,l),(cx,bw,r))):
   travel=(1 if i else -1)*math.cos(q)*4.8 if walk else (delta*.55 if name.startswith('dance') else 0)
+  if gift is not None:travel=gift[4+i]
   if walk:travel*=.9 if side else .7 if diagonal else .35
   lift=max(0,-delta);top=by+40+body_y;bottom=by+56-round(lift)
   leg=base.crop((x0,40,x1,56)).resize((x1-x0,max(10,bottom-top)),Image.Resampling.NEAREST)
@@ -104,7 +102,7 @@ def frame(src,name,u):
  paste((round(bw*.29),29,round(bw*.71),47),ox+round(bw*.29)+hip,by+29+body_y)
  arm(round(bw*.64),bw,1,ar)
  # Head stays original, with delayed weight-shift for hair and hats.
- hx=ox+hip+round(math.sin(q-.55)*.65 if walk or name.startswith('dance') else math.sin(q)*.3)
+ hx=ox+hip+round(gift[10]*.6 if gift is not None else math.sin(q-.55)*.65 if walk or name.startswith('dance') else math.sin(q)*.3)
  paste((0,0,bw,31),hx,by+body_y)
  if name in ('attack','combo','jump_attack','beam') and .18<u<.83:
   d=ImageDraw.Draw(im);z=(u-.18)/.65;angle=-1.45+z*2.3;hx=49+hip;hy=48+body_y-air;ex=hx+round(17*math.cos(angle));ey=hy+round(17*math.sin(angle));d.line((hx-3,hy+2,hx+3,hy-2),fill='#49384c',width=3);d.line((hx,hy,ex,ey),fill='#433e56',width=4);d.line((hx,hy-1,ex,ey-1),fill='#dbeaf7',width=2);d.point((ex,ey),fill='#ffffff')
@@ -147,7 +145,7 @@ def main():
   x,y=(n%15)*48,(n//15)*56;src=atlas.crop((x,y,x+48,y+56));assert src.getbbox(),n
   for group,actions in GROUPS.items():save_sheet(OUT/f'{n:02d}-{group}.png',actions,lambda a,u:frame(src,a,u))
  for n in range(6):save_sheet(OUT/f'boss-{n}.png',{'idle':16,'attack':24,'hurt':16,'death':24,'escape':16},lambda a,u:boss_frame(n,a,u),(112,112))
- manifest={'cell':list(CELL),'columns':COLS,'anchor':[36,68],'groups':GROUPS,'bossCell':[112,112],'bossActions':{'idle':16,'attack':24,'hurt':16,'death':24,'escape':16},'characters':30,'bosses':6,'artVersion':19,'directionArt':'eight projected directions derived from original front atlas','walkFPS':24,'danceFPS':24}
+ manifest={'giftChoreography':'ten authored one-shot pose timelines; 3.6 seconds','cell':list(CELL),'columns':COLS,'anchor':[36,68],'groups':GROUPS,'bossCell':[112,112],'bossActions':{'idle':16,'attack':24,'hurt':16,'death':24,'escape':16},'characters':30,'bosses':6,'artVersion':19,'directionArt':'eight projected directions derived from original front atlas','walkFPS':24,'danceFPS':24}
  (OUT/'manifest.json').write_text(json.dumps(manifest,separators=(',',':')),encoding='utf8')
  print(f'Built {len(list(OUT.glob("*.png")))} sprite sheets: 30 avatars and 6 bosses; {sum(sum(x.values()) for x in GROUPS.values())} avatar frames each.')
 if __name__=='__main__':main()

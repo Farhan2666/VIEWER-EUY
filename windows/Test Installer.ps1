@@ -92,6 +92,7 @@ try {
     if ((Invoke-RestMethod "$url/local/music/status" -TimeoutSec 5).settings.dance) { throw 'Experimental auto dance must be disabled by default.' }
     if ($page.Content -notmatch 'musicDemoCount' -or $page.Content -notmatch 'musicDanceMode' -or $page.Content -notmatch 'musicGiftDanceTest') { throw 'Dance and gift demo controls missing.' }
     if ((Invoke-WebRequest "$url/music-visual.js" -UseBasicParsing).Content -notmatch 'Side Shuffle') { throw 'Dance choreography missing.' }
+    foreach ($file in @('gift-choreo.js','gift-preview.html')) { if ((Invoke-WebRequest "$url/$file" -UseBasicParsing).StatusCode -ne 200) { throw "Missing gift visual asset $file" } }
     if ($page.Content -notmatch 'raidSpawn' -or $page.Content -notmatch 'sprite-frames.js') { throw 'Raid dashboard missing.' }
     $wardrobe = Invoke-WebRequest "$url/assets/wardrobe-v17.png" -UseBasicParsing
     if ($wardrobe.StatusCode -ne 200 -or $wardrobe.Headers['Content-Type'] -notmatch 'image/png') { throw 'Wardrobe PNG missing from installer.' }

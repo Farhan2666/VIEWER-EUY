@@ -43,11 +43,11 @@ jobs:
       - name: Verify syntax and regression tests
         shell: pwsh
         run: |
-          foreach ($f in @('app.js','raid.js','sprite-frames.js','cosmetics.js','wardrobe-art.js','raid-visual.js','environment.js','living-world.js','live.js','engine.js','party.js','motion.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','music-visual.js','music-ui.js','playlist-overlay.js','brave-extension/worker.js','brave-extension/player.js','brave-extension/popup.js','brave-extension/offscreen.js','brave-extension/beat.js')) {
+          foreach ($f in @('app.js','gift-choreo.js','raid.js','sprite-frames.js','cosmetics.js','wardrobe-art.js','raid-visual.js','environment.js','living-world.js','live.js','engine.js','party.js','motion.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','music-visual.js','music-ui.js','playlist-overlay.js','brave-extension/worker.js','brave-extension/player.js','brave-extension/popup.js','brave-extension/offscreen.js','brave-extension/beat.js')) {
             node --check $f
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-          node --test avatar-visual-beta19.test.js cosmetics.test.js wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs
+          node --test gift-choreo.test.js avatar-visual-beta19.test.js cosmetics.test.js wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Download the released Beta 4 base package
         shell: pwsh

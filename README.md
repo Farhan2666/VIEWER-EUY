@@ -1,5 +1,9 @@
 # Viewer Euy — 0.9.0 Beta 19 (avatar visual candidate)
 
+## Beta 19 — gift visual refinement
+
+Ten distinct 3.6-second authored gift choreography tracks now drive elbows, grounded foot travel, head follow-through and airborne motion using the same body pose channels as the avatar rig. Each effect has original outlined pixel glyphs, anticipation/impact/release timing, body-anchored primary emblems and separate back/front passes. Busy overlays retain their bounded gift effects budget. Gift accounting, XP, trigger deduplication and wardrobe IDs are unchanged. The native rig is also enabled for hosted standard avatars when the source atlas is available; generated fallback sheets remain local-only. Open `gift-preview.html` on a candidate deployment or local server for a 30-avatar isolated animated gallery. No data or gifts are sent. Artwork is still native procedural/rig-based on the original atlas, not 30 newly hand-drawn characters or a RAEA render. Beta 18 and production main remain unchanged.
+
 ## Beta 19 — shared animation asset upgrade for the original 30 avatars
 
 Preserves all 30 original character identities, cosmetics, wardrobe IDs and progression. The native local renderer has improved alternating foot contact and stride, overlapping articulated elbows and shoulders, planted-foot compensation, head follow-through, eight projected movement headings with hysteresis, and distinct half-beat accents for all ten club dance routines. Non-music dance reactions use the same choreography pack. Original custom atlas and power fallback paths remain available.
