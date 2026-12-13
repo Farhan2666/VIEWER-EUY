@@ -2,6 +2,7 @@
 // Original Viewer Euy pixel scenery. Coordinates, obstacle footprints and depth anchors
 // share one logical map; the existing avatar atlas and progression are untouched.
 function createLivingWorld(){
+ const Motion=typeof module!=='undefined'?require('./motion'):ViewerMotion;
  const WIDTH=480,HEIGHT=270,STEP=10,COLS=48,ROWS=27;
  const themes=['garden','palm','battlefield','rooftop'];
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -116,18 +117,21 @@ function createLivingWorld(){
   let n;if(p.ready&&Number.isFinite(p.x)&&Number.isFinite(p.y)){const q=toMap(s,p.x,p.y);n=nearest(s.map,q.x,q.y);}
   else n=pickSpot(s,p,neighbors,random,true);
   Object.assign(p,toScreen(s,n.x,n.y));p.tx=p.x;p.ty=p.y;p.ready=true;p.dir=p.dir||'front';p.walking=false;
-  p.worldKey=s.key;p.worldRoute=[];p.worldUntil=now+.25+random()*1.5;p.worldPartyGoal=null;p.worldPartyGoalAt=0;p.walkSpeed=0;
+  p.worldKey=s.key;p.worldRoute=[];p.worldUntil=now+.25+random()*1.5;p.worldPartyGoal=null;p.worldPartyGoalAt=0;p.walkSpeed=0;p.avoidSide=0;p.worldBlockedAt=null;
  }
- function walk(p,dt,s,scale){
+ function walk(p,dt,s,scale,neighbors=[],now=0){
   const r=p.worldRoute;if(!r?.length){p.walking=false;return;}
   const n=r[0],q=toScreen(s,n.x,n.y),dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);
-  if(d<.6){p.x=q.x;p.y=q.y;r.shift();p.walking=false;return;}
+  if(d<.6){r.shift();p.walking=false;return;}
   const speed=38*s.unit;p.walkSpeed+=(speed-p.walkSpeed)*Math.min(1,dt*9);
   const step=Math.min(d,Math.max(0,dt)*p.walkSpeed),ox=p.x,oy=p.y;
-  p.x+=dx/d*step;p.y+=dy/d*step;constrain(p,s,ox,oy);
-  if(Math.hypot(p.x-ox,p.y-oy)<.001){p.worldRoute=[];p.walking=false;return;}
-  p.tx=q.x;p.ty=q.y;p.gait=(p.gait||0)+step/Math.max(4,26*scale);
-  p.dir=Math.abs(dx)>Math.abs(dy)*1.2?(dx<0?'left':'right'):(dy<0?'back':'front');p.walking=true;
+  const origin=toMap(s,ox,oy),valid=(x,y)=>{const dest=toMap(s,x,y);return s.map.walkable(dest.x,dest.y)&&segment(s.map,origin,dest);};
+  const next=Motion.avoidStep(p,q,step,neighbors,Math.max(6,Math.min(16*s.unit,18*scale)),valid);
+  p.x=next.x;p.y=next.y;constrain(p,s,ox,oy);p.tx=q.x;p.ty=q.y;
+  const mx=p.x-ox,my=p.y-oy,moved=Math.hypot(mx,my);
+  if(moved<.001){p.worldBlockedAt??=now;p.walking=false;if(now-p.worldBlockedAt>1.8){p.worldRoute=[];p.worldUntil=now+.3;p.worldPartyGoal=null;p.worldBlockedAt=null;}return;}
+  p.worldBlockedAt=null;p.gait=(p.gait||0)+moved/Math.max(4,26*scale);
+  p.dir=Motion.direction(mx,my,p.dir);p.walking=true;
  }
  function advance(p,dt,now,s,scale,paused,neighbors,random=Math.random){
   init(p,s,now,neighbors,random);p.worldPartyGoal=null;
@@ -135,14 +139,14 @@ function createLivingWorld(){
   if(!p.worldRoute.length&&now>=p.worldUntil){
    const goal=pickSpot(s,p,neighbors,random),start=toMap(s,p.x,p.y);p.worldRoute=route(s.map,start,goal);p.worldUntil=now+2+random()*3;
   }
-  walk(p,dt,s,scale);
+  walk(p,dt,s,scale,neighbors,now);
   if(!p.worldRoute.length){p.tx=p.x;p.ty=p.y;p.until=now+2;}
   return p;
  }
- function toward(p,target,dt,now,s,scale){
+ function toward(p,target,dt,now,s,scale,neighbors=[]){
   const q=toMap(s,target.x,target.y),n=nearest(s.map,q.x,q.y);
   if(n&&p.worldPartyGoal!==n.id&&now>=p.worldPartyGoalAt){p.worldRoute=route(s.map,toMap(s,p.x,p.y),n);p.worldPartyGoal=n.id;p.worldPartyGoalAt=now+.5;}
-  walk(p,dt,s,scale);p.walking=false;p.until=now+.6;return p;
+  walk(p,dt,s,scale,neighbors,now);p.walking=false;p.until=now+.6;return p;
  }
  function terrain(c,m){
   if(m.theme==='rooftop'){
@@ -152,15 +156,22 @@ function createLivingWorld(){
    for(let y=45;y<255;y+=12)for(let x=17;x<463;x+=12){box(c,x,y,11,11,noise(x+y*7)>.5?'#3e3d55':'#38374f');}
    box(c,10,35,460,5,'#666b85');box(c,10,257,460,5,'#666b85');box(c,10,36,4,224,'#666b85');box(c,466,36,4,224,'#666b85');
    box(c,118,103,244,105,'#242438');box(c,122,107,236,97,'#4a4465');
-   for(let j=0;j<5;j++)for(let i=0;i<10;i++)box(c,124+i*23,111+j*18,21,16,['#5a5078','#4b5677','#60506f'][(i+j)%3]);
+   for(let j=0;j<5;j++)for(let i=0;i<10;i++){const x=124+i*23,y=111+j*18;box(c,x,y,21,16,['#5a5078','#4b5677','#60506f'][(i+j)%3]);box(c,x+1,y+1,19,1,'#9280b6');box(c,x+1,y+14,19,1,'#302c48');box(c,x+10,y+7,2,2,'#776c99');}
+   for(let i=0;i<38;i++){box(c,120+i*6,105,4,1,i%2?'#c897e6':'#85bfdb');box(c,120+i*6,206,4,1,i%2?'#c897e6':'#85bfdb');}
    box(c,180,56,120,31,'#26283e');box(c,182,57,116,3,'#7e7d9d');box(c,186,90,108,5,'#615778');
    for(let i=0;i<20;i++){box(c,20+i*23,39,3,3,i%2?'#e7c48b':'#9b91c0');box(c,20+i*23,254,3,2,'#a7a2c3');}
    return;
   }
   box(c,0,0,WIDTH,HEIGHT,m.grass);
   for(let y=0;y<HEIGHT;y+=6)for(let x=0;x<WIDTH;x+=6){
-   const n=noise(x*73+y*13);if(n<.28)box(c,x,y,6,6,m.dark);else if(n>.72)box(c,x,y,6,6,m.light);
-   if(n>.89){box(c,x+2,y+2,1,3,'#9eaf69');box(c,x+4,y+4,2,1,'#93a65c');}
+   const n=noise(x*73+y*13),coarse=noise(Math.floor(x/24)*91+Math.floor(y/18)*71);
+   // Fine clustered vegetation instead of a uniform checkerboard.
+   if(coarse<.3&&n<.48)box(c,x,y,6,6,m.dark);else if(coarse>.65&&n>.42)box(c,x,y,6,6,m.light);
+   if(n>.67){const gx=x+1+Math.floor(noise(x+y*21)*3),gy=y+2;box(c,gx,gy,2,3,m.dark);box(c,gx-1,gy+1,1,2,m.light);box(c,gx+2,gy-1,1,3,m.light);}
+   if(n>.9){box(c,x+2,y+2,1,2,'#a5b66a');box(c,x+4,y+4,2,1,'#93a65c');}
+   if(n<.035){box(c,x+1,y+3,3,2,'#747c63');box(c,x+1,y+2,2,1,'#a6a68b');}
+   if(m.theme==='garden'&&n>.965){box(c,x+2,y+1,1,4,'#386943');box(c,x+1,y,3,2,'#f6cb87');box(c,x+2,y,1,1,'#fff2c1');}
+   if(m.theme==='palm'&&n>.94){box(c,x+1,y+3,4,2,'#597b3a');box(c,x+2,y+2,2,3,'#829e4e');}
   }
   for(const r of m.paths){
    box(c,r.x-2,r.y-2,r.w+4,r.h+4,m.dark);box(c,r.x,r.y,r.w,r.h,m.theme==='palm'?'#b4945c':'#ac997d');
@@ -168,12 +179,14 @@ function createLivingWorld(){
   for(let y=0;y<HEIGHT;y+=8)for(let x=0;x<WIDTH;x+=12){
    const xx=x+((y/8)%2)*6,n=noise(x*11+y*71);if(m.paths.some(r=>xx>=r.x+2&&xx+10<=r.x+r.w-2&&y>=r.y+2&&y+6<=r.y+r.h-2)){
     if(m.theme==='palm'){if(n>.48)box(c,xx+2,y+3,2+(n>.8?2:0),1,'#9d7e4e');}
-    else {box(c,xx,y,10,6,n>.65?'#c3b091':n<.25?'#9e8a71':'#b7a489');box(c,xx+1,y,8,1,'#d0bb99');}
+    else {const stone=m.theme==='battlefield'?['#827b73','#9b9383','#b7aa93']:['#a48f79','#bca88c','#d1bc9b'];box(c,xx,y,11,7,'#8b7c68');box(c,xx+1,y+1,9,5,stone[n>.68?2:n<.24?0:1]);box(c,xx+2,y+1,7,1,'#d6c3a2');box(c,xx+2,y+5,7,1,'#94826c');if(n>.87){box(c,xx+5,y+3,2,1,'#897f69');box(c,xx+6,y+4,1,1,'#897f69');}}
    }
   }
   for(const r of m.water){
    box(c,r.x,r.y-3,r.w,r.h+6,'#687c67');box(c,r.x,r.y,r.w,r.h,'#25556b');
    box(c,r.x,r.y+2,r.w,Math.max(1,r.h-4),'#347f91');
+   for(let y=r.y+3;y<r.y+r.h-3;y+=4)for(let x=r.x+2;x<r.x+r.w-2;x+=5){const q=noise(x*31+y*53);if(q>.5)box(c,x,y,Math.min(4,r.x+r.w-x),2,q>.83?'#438f9f':'#3d8392');else if(q<.2)box(c,x,y,3,2,'#2c6e86');}
+   for(let x=r.x;x<r.x+r.w;x+=8){box(c,x,r.y-1,6,2,'#8e9e81');box(c,x+2,r.y+1,3,1,'#a5bd9a');}
    for(let i=0;i<Math.floor(r.w/9);i++){const x=r.x+noise(i+17)*r.w,y=r.y+3+noise(i+54)*(r.h-7);box(c,x,y,Math.min(7,r.x+r.w-x),1,'#56a6aa');}
   }
   for(const r of m.bridges){
@@ -181,7 +194,15 @@ function createLivingWorld(){
    for(let y=r.y+2;y<r.y+r.h;y+=5){box(c,r.x+3,y,r.w-6,1,'#75563c');box(c,r.x+3,y+1,r.w-6,1,'#d0ad77');}
    for(const x of [r.x,r.x+r.w-3]){box(c,x,r.y,3,r.h,'#79583d');for(let y=r.y;y<r.y+r.h;y+=13)box(c,x-1,y,5,5,'#d1ad78');}
   }
+  // Map-specific decorative details stay inside existing non-walkable footprints
+  // or are flat ground decals, so navigation and prop depth remain valid.
+  if(m.theme==='garden'){
+   for(const x of [160,320])for(const y of [92,178]){ellipse(c,x,y,13,8,'#8b7f6b');ellipse(c,x,y,10,6,'#d4bf9b');ellipse(c,x,y,6,3,'#a18d77');box(c,x-1,y-4,2,8,'#e4d3ad');box(c,x-5,y-1,10,2,'#e4d3ad');}
+   for(const r of m.paths)for(let x=r.x+8;x<r.x+r.w-8;x+=12){if(r.y>0)box(c,x,r.y+1,7,2,'#dfc99f');}
+  }
+  if(m.theme==='palm'){for(const r of m.paths)for(let k=0;k<20;k++){const x=r.x+5+noise(k+r.x)*Math.max(0,r.w-10),y=r.y+5+noise(k+r.y+8)*Math.max(0,r.h-10);box(c,x,y,3,1,'#c1a16a');box(c,x+1,y+1,2,1,'#967847');}}
   if(m.theme==='battlefield'){
+   for(const [x,y] of [[165,99],[313,99],[166,156],[312,155]]){poly(c,'#9c8563',[[x,y-7],[x+9,y],[x,y+7],[x-9,y]]);poly(c,'#6c6b68',[[x,y-5],[x+6,y],[x,y+5],[x-6,y]]);box(c,x-1,y-2,3,4,'#ddba72');}
    ellipse(c,240,120,29,19,'#706a62');ellipse(c,240,120,26,16,'#c2ac87');ellipse(c,240,120,22,13,'#a29175');
    stroke(c,'#f4ca79',2,[[240,109],[255,120],[240,131],[225,120],[240,109]]);stroke(c,'#e5bb72',1,[[233,120],[240,115],[247,120],[240,125],[233,120]]);
   }
@@ -204,7 +225,9 @@ function createLivingWorld(){
    for(const [dx,dy,rx,ry] of [[0,-37,17,16],[-13,-29,13,12],[14,-29,13,12],[0,-22,19,11]]){
     ellipse(c,x+dx,y+dy,rx,ry,'#244e36');ellipse(c,x+dx-1,y+dy-3,rx-2,ry-2,'#3f7742');ellipse(c,x+dx-4,y+dy-6,rx*.6,ry*.5,'#669a4d');
    }
-   for(let i=0;i<22;i++){const a=noise(i+3)*6.28,rr=noise(i+23)*15;box(c,x+Math.cos(a)*rr,y-33+Math.sin(a)*rr*.7,2,2,i%3?'#82a855':'#315e39');}
+   // Hand-shaped leaf clusters and branch highlights in the cached tree sprite.
+   for(let i=0;i<42;i++){const a=noise(i+3)*6.28,rr=noise(i+23)*18,px=x+Math.cos(a)*rr,py=y-32+Math.sin(a)*rr*.78;box(c,px,py,3,2,i%4===0?'#b0c66b':i%3?'#82a855':'#315e39');box(c,px+1,py-1,2,1,i%3?'#94b55f':'#4f8047');}
+   box(c,x-2,y-17,2,11,'#c29761');box(c,x+2,y-10,2,6,'#4a382d');
   }else if(p.type==='palm'){
    // Oil palm: stout patterned trunk, arching pinnate fronds, clustered orange fruit.
    box(c,x-5,y-39,10,39,'#58412d');box(c,x-3,y-38,5,38,'#9b7750');
@@ -228,6 +251,8 @@ function createLivingWorld(){
    for(let i=0;i<14;i++){const a=i*Math.PI*2/14;box(c,x+Math.cos(a)*(p.rx+1)-2,y-7+Math.sin(a)*(p.ry-1),4,2,'#e0d9c2');}
    box(c,x-5,y-34,10,25,'#8e9085');box(c,x-2,y-33,4,23,'#c1c0ae');ellipse(c,x,y-32,15,6,'#6b7775');ellipse(c,x,y-35,15,6,'#d4d0bb');ellipse(c,x,y-36,11,3,'#67c5d0');
    box(c,x-2,y-45,4,10,'#e4e9d8');box(c,x-5,y-43,10,3,'#c2d8d5');
+   for(let k=0;k<20;k++){const a=k*Math.PI/10,xx=x+Math.cos(a)*(p.rx+1),yy=y-5+Math.sin(a)*(p.ry-1);if(Math.sin(a)>.05){box(c,xx-2,yy,4,3,'#aaa99c');box(c,xx-1,yy,2,1,'#e6ddc4');}}
+   for(const dx of [-7,7]){box(c,x+dx-1,y-30,2,13,'#789b9e');box(c,x+dx,y-29,1,7,'#dcf0de');}
   }else if(p.type==='bench'){
    for(const dx of [-12,10]){box(c,x+dx,y-7,3,9,'#45494a');box(c,x+dx,y-16,3,8,'#45494a');}
    box(c,x-15,y-17,30,7,'#79543a');box(c,x-14,y-17,28,2,'#d1a36b');box(c,x-15,y-9,30,5,'#a97c4d');box(c,x-14,y-9,28,1,'#e3b47a');
@@ -259,6 +284,8 @@ function createLivingWorld(){
    const m=s.map,a=get(m);if(s.full)box(c,0,0,w,h,m.theme==='rooftop'?'#151c33':'#263c30');
    c.save();c.imageSmoothingEnabled=false;c.drawImage(a.ground,s.left,s.top,s.width,s.height);
    c.translate(s.left,s.top);c.scale(s.unit,s.unit);
+   // A handful of subtle animated ground details; expensive terrain is cached.
+   if(m.theme==='rooftop'){for(let i=0;i<16;i++){const k=(i+Math.floor(t*3))%4;box(c,24+i*27,40,4,2,['#bdb5d9','#e7bb8e','#789fca','#ac91cf'][k]);}}
    for(let i=0;i<Math.min(perf.effects,12);i++)for(const r of m.water){
     const x=r.x+(noise(i+6)+t*.032)%1*r.w,y=r.y+4+noise(i+17)*(r.h-8);
     if(!m.bridges.some(b=>x>=b.x-2&&x<=b.x+b.w+2&&y>=b.y&&y<=b.y+b.h))box(c,x,y,Math.min(4,r.x+r.w-x),1,'#8bc7bf');

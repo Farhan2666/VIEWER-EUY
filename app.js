@@ -389,15 +389,15 @@
    if(living){
      if(clubMoving){LW.enter(p,living,t,neighbors,Math.random);const target=LW.toScreen(living,plan.x,plan.y),distance=Math.hypot(p.x-target.x,p.y-target.y);
       if(distance<=13*living.unit&&plan.mode==='dance'){musicDance=true;p.walking=false;p.worldRoute=[];p.worldPartyGoal=null;p.worldPartyGoalAt=0;p.tx=p.x;p.ty=p.y;p.walkSpeed=0;}
-      else{const ox=p.x,oy=p.y;LW.toward(p,target,dt,t,living,scale);p.walking=Math.hypot(p.x-ox,p.y-oy)>.05;if(!p.worldRoute?.length&&distance>13*living.unit&&t>=p.worldPartyGoalAt)p.worldPartyGoal=null;}
+      else{const ox=p.x,oy=p.y;LW.toward(p,target,dt,t,living,scale,neighbors);p.walking=Math.hypot(p.x-ox,p.y-oy)>.05;if(!p.worldRoute?.length&&distance>13*living.unit&&t>=p.worldPartyGoalAt)p.worldPartyGoal=null;}
      }else if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);
     }
     else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,gathering||musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
     const safeX=p.x,safeY=p.y;
    if(first&&state.settings.familiarityEnabled&&!celebrating&&!gathering){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
    if(!celebrating&&!gathering&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
-   if(gathering){const target=gatherLayout.get(v.id),ox=p.x,oy=p.y,oldGait=p.gait||0;if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy);p.walking=d>.05;p.gait=oldGait+d/Math.max(4,26*scale);if(p.walking)p.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");}
-   else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
+   if(gathering){const target=gatherLayout.get(v.id),ox=p.x,oy=p.y,oldGait=p.gait||0;if(living)LW.toward(p,target,dt,t,living,scale,neighbors);else P.move(p,target,dt,t);const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy);p.walking=d>.05;p.gait=oldGait+d/Math.max(4,26*scale);if(p.walking)p.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");}
+   else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale,neighbors);else P.move(p,target,dt,t);}
     if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    if(p.walking&&Number.isFinite(oldVisualX)&&Number.isFinite(oldVisualY))p.visualDir=M.direction8(p.x-oldVisualX,p.y-oldVisualY,p.visualDir||p.dir);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
@@ -441,12 +441,14 @@
    const clip=a.raidClip||SF.choose(action,renderDir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
    const phase=a.raidClip?a.raidPhase:a.musicDance?(a.clubBeat||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
-   let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,renderDir,mood,a.raidClip||action,phase,W);
+   const battle=a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):null;
+   let painted=remake&&SF.drawRig(ctx,v,battle||pose,renderDir,a.raidClip==='hurt'?'sad':a.raidClip==='victory'?'happy':mood,a.raidClip||action,phase,W);
    if(!painted&&localMode&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
-   if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
+   if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){sprite(v,false,false,battle||pose,dir,mood,gold);}
    else if(!painted) sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
 
-   if(!a.musicDance)effects(action,x,y,age,scale);
+   if(a.raidClip)RV.slash(ctx,a,epoch,perf.mode);
+   if(!a.musicDance&&!a.raidClip)effects(action,x,y,age,scale);
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);

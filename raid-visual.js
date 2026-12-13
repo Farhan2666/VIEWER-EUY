@@ -1,6 +1,7 @@
 'use strict';
 const ViewerRaidVisual=(()=>{
- const R=ViewerRaid,S=ViewerSpriteFrames;
+ const R=typeof module!=='undefined'?require('./raid'):ViewerRaid,S=typeof module!=='undefined'?require('./sprite-frames'):ViewerSpriteFrames,Art=typeof module!=='undefined'?require('./raid-art'):ViewerRaidArt;
+ const smooth=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
  function arrange(draw,r,w,h,dt,now){
   if(!r||!draw.length)return;
   const won=r.status==='victory',active=R.live(r);if(!won&&!active)return;
@@ -12,13 +13,16 @@ const ViewerRaidVisual=(()=>{
    const champion=won&&a.v.id===winner,j=won?i-(actors[0]?.v.id===winner?1:0):i,slot=formation[Math.max(0,j)];
    const targetX=champion?w/2:slot.x,targetY=champion?h*.60:slot.y;
    if(!champion)a.scale=Math.min(a.scale,slot.scale);
-   const hit=r.participants[a.v.id],recent=hit&&now-hit.lastAt<1050;
-   const pose=won?(champion?'victory':'cheer'):step.impact?'hurt':recent?(rank.get(a.v.id)%3===0?'combo':'attack'):'stance';
-   a.raidClip=pose;a.raidPhase=won?((now-r.finishedAt)/1200)%1:step.impact?step.phase:recent?Math.min(.999,(now-hit.lastAt)/1050):((now-r.startedAt)/1800)%1;
+   const hit=r.participants[a.v.id],recent=hit&&now-hit.lastAt<1050,style=(rank.get(a.v.id)||0)%3,evade=step.active&&!step.impact&&step.phase>.28;
+   const pose=won?(champion?'victory':'cheer'):step.impact?'hurt':evade?'dodge':recent?['combo','attack','jump_attack'][style]:'stance';
+   a.raidClip=pose;a.raidPhase=won?((now-r.finishedAt)/1500)%1:step.impact?Math.min(.999,(step.phase-.48)/.52):evade?Math.min(.999,(step.phase-.28)/.20):recent?Math.min(.999,(now-hit.lastAt)/1050):((now-r.startedAt)/1800)%1;
    // Presentation-only offsets; keep navigation state and collision positions unchanged.
    const old=a.p.raidPosition??={x:a.x,y:a.y},mix=1-Math.exp(-Math.max(.001,dt)*7);
    old.x+=(targetX-old.x)*mix;old.y+=(targetY-old.y)*mix;
-   a.x=old.x+(step.impact&&!won?Math.sin(step.phase*Math.PI)*Math.sign(old.x-bossX)*5:recent&&!won?Math.sin(Math.PI*Math.min(1,(now-hit.lastAt)/1050))*Math.sign(bossX-old.x)*7:0);a.y=old.y;a.dir=won?'front':a.x<bossX?'right':'left';a.fixed=true;a.socialBusy=true;
+   const dx=bossX-old.x,dy=bossY-old.y,dist=Math.max(1,Math.hypot(dx,dy)),nx=dx/dist,ny=dy/dist,u=a.raidPhase;
+   const thrust=pose==='hurt'?-9*Math.sin(Math.PI*u):pose==='dodge'?-6*Math.sin(Math.PI*u):recent&&!won?13*Math.sin(Math.PI*smooth(u)):0;
+   a.x=old.x+nx*thrust;a.y=old.y+ny*thrust;a.raidAngle=Math.atan2(dy,dx);
+   a.dir=won?'front':Math.abs(dx)<Math.abs(dy)*.45?'back':dx>0?(dy<0?'back-right':'right'):(dy<0?'back-left':'left');a.fixed=true;a.socialBusy=true;
    if(champion)a.scale*=1.35;
   });
  }
@@ -30,11 +34,8 @@ const ViewerRaidVisual=(()=>{
   c.save();
   if(active||age<1.7){
    c.fillStyle='rgba(20,15,35,.25)';c.beginPath();c.ellipse(x,y-3,size*.36,size*.09,0,0,Math.PI*2);c.fill();
-   if(!S.boss(c,r.boss,action,phase,x,y,size)){
-    // Clear loading placeholder; do not disguise an absent image as final boss art.
-    c.fillStyle='#362849';c.beginPath();c.arc(x,y-size*.35,size*.25,0,Math.PI*2);c.fill();c.fillStyle='#f9e2b4';c.font='bold 11px system-ui';c.textAlign='center';c.fillText('BOSS',x,y-size*.33);
-   }
-   if(step.impact){c.strokeStyle='rgba(255,194,118,.65)';c.lineWidth=2;c.beginPath();c.ellipse(x,y,size*(.25+step.phase*.5),size*(.06+step.phase*.14),0,0,Math.PI*2);c.stroke();}
+   Art.boss(c,r.boss,action,phase,x,y,size,typeof document!=='undefined'?()=>document.createElement('canvas'):null);
+   Art.attack(c,r.boss,x,y,size,step,quality);
   }
   const bw=Math.min(w-16,420),bx=(w-bw)/2;
   c.fillStyle='rgba(25,21,38,.94)';c.beginPath();c.roundRect(bx,5,bw,active?62:won?66:40,10);c.fill();c.textAlign='center';c.textBaseline='middle';
@@ -50,5 +51,7 @@ const ViewerRaidVisual=(()=>{
   }else{c.fillText(r.status==='despawned'?'Boss kabur • tidak ada serangan':r.status==='failed'?'Waktu habis • raid gagal':'Raid dihentikan',w/2,23,bw-10);}
   c.restore();
  }
- return {arrange,paint};
+ return {arrange,paint,slash:Art.slash};
 })();
+
+if(typeof module!=='undefined')module.exports=ViewerRaidVisual;
