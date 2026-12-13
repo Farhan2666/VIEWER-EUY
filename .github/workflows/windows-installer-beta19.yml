@@ -1,0 +1,59 @@
+name: Viewer Euy Windows Beta 19
+on:
+  push:
+    branches: ['release/local-0.9-beta.19']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build full sprite sheets
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_sprites.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/verify_sprites.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/verify_wardrobe.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify syntax and regression tests
+        shell: pwsh
+        run: |
+          foreach ($f in @('app.js','raid.js','sprite-frames.js','cosmetics.js','wardrobe-art.js','raid-visual.js','environment.js','living-world.js','live.js','engine.js','party.js','motion.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','music-visual.js','music-ui.js','playlist-overlay.js','brave-extension/worker.js','brave-extension/player.js','brave-extension/popup.js','brave-extension/offscreen.js','brave-extension/beat.js')) {
+            node --check $f
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          node --test avatar-visual-beta19.test.js cosmetics.test.js wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Download the released Beta 4 base package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.9.0-local-beta.4 --repo $env:GITHUB_REPOSITORY --pattern Viewer-Euy-Windows-x64.zip --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build and test the Beta 19 Windows package
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64-beta19.zip'
+          & './windows/Build Installer.ps1' -Beta4Zip (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') -OutputZip $zip
+          & './windows/Test Installer.ps1' -InstallerZip $zip -TestDirectory (Join-Path $env:RUNNER_TEMP 'viewer-euy-smoke')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Windows-x64-beta19
+          path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta19.zip
+          if-no-files-found: error

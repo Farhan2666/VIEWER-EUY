@@ -1,4 +1,11 @@
-# Viewer Euy — 0.9.0 Beta 17 (wardrobe-only correction)
+# Viewer Euy — 0.9.0 Beta 19 (avatar visual candidate)
+
+## Beta 19 — shared animation asset upgrade for the original 30 avatars
+
+Preserves all 30 original character identities, cosmetics, wardrobe IDs and progression. The native local renderer has improved alternating foot contact and stride, overlapping articulated elbows and shoulders, planted-foot compensation, head follow-through, eight projected movement headings with hysteresis, and distinct half-beat accents for all ten club dance routines. Non-music dance reactions use the same choreography pack. Original custom atlas and power fallback paths remain available.
+
+Build generates 126 transparent PNG sheets, 1,044 frame cells per original avatar (31,320 avatar frame cells total), including eight 24-frame walk rows; six existing boss packs remain. These are generated from the original roster, not individually redrawn true directional sprites. Diagonal and rear views are projected/approximated. Runtime uses the shared native layered rig for standard costumes; the generated sheets are fallback assets. Frame counts do not imply every cell is unique. The build verifies alpha, nonempty cells, multiple distinct walk/dance poses and regression tests. Windows candidate is a CI artifact, not a published release. Real LIVE visual quality, outfit seams, FPS and hardware performance still need manual inspection. Beta 18 remains unchanged for rollback.
+
 
 ## Beta 17 — keep the original avatars, redraw the earned outfits
 

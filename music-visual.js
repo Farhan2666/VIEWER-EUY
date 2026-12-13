@@ -38,6 +38,20 @@ function createMusicVisual(){
  [[-6,5,0,0],[1,6,4,0],[-5,6,0,0],[-6,-1,0,4],[-7,7,0,0],[-3,3,3,3],[-7,7,0,0],[-4,4,0,0]],
  [[-5,5,0,0],[-7,3,4,0],[-2,7,0,4],[-3,3,4,4],[-7,7,0,0],[2,6,4,0],[-6,-2,0,4],[-4,4,0,0]]
  ];
+ // Authored off-beat accents: each style adds a distinct preparation or follow-through
+ // between the existing eight main poses, without changing the eight-beat loop.
+ const accents=[
+  [[-1,.5,.3,-.8,-.3],[.5,-1,.4,.8,.3],[-1.2,.2,.3,-.6,-.4],[.2,-1.2,.3,.6,.4]],
+  [[-1.2,.5,.15,-.4,-.3],[-.4,-.4,.15,0,0],[.5,-1.2,.15,.4,.3],[-.4,-.4,.15,0,0]],
+  [[.8,-.8,0,-.25,-.2],[-.8,.8,0,.25,.2],[.8,.8,.1,0,0],[-.6,-.6,0,0,0]],
+  [[-1,-.4,.65,-.4,-.2],[-.4,-1,.65,.4,.2],[-.8,-.8,.6,0,.25],[.6,.6,.15,0,-.2]],
+  [[-.3,-1,.25,-.6,-.3],[-.6,-.3,.35,-.3,-.15],[-1,-.3,.25,.6,.3],[-.3,-.6,.35,.3,.15]],
+  [[-1.1,.4,.15,-.4,-.3],[-.7,-.7,.2,0,0],[.4,-1.1,.15,.4,.3],[-.3,-.8,.2,.2,.15]],
+  [[-.4,.4,.2,-.35,-.15],[.4,-.4,.2,.35,.15],[-.7,.2,.2,-.25,-.15],[.2,-.7,.2,.25,.15]],
+  [[.6,.6,.4,0,-.2],[-.6,-.6,.3,0,.2],[.8,.8,.4,0,-.2],[-.8,-.8,.3,0,.2]],
+  [[-1,.4,.35,.55,.25],[.4,-1,.35,-.55,-.25],[-.8,.3,.3,.4,.2],[.3,-.8,.3,-.4,-.2]],
+  [[-1.1,.2,.4,-.4,-.3],[.2,-1.1,.5,.4,.3],[-.7,-.7,.55,0,.2],[.5,.5,.2,0,-.2]]
+ ];
  function clubPlan(id,index,count,beat){
   if(!Number.isFinite(beat)||index<0||count<1)return null;
   const cycle=Math.floor(Math.max(0,beat)/32),slot=(index+cycle*7)%count;
@@ -58,17 +72,29 @@ function createMusicVisual(){
  function variant(id,mode,position){return Number.isInteger(mode)&&mode>=0&&mode<10?mode:(style(id)+Math.floor(Math.max(0,position||0)/16))%10;}
  function pose(out,b,variant=0,position){
   if(!b)return out;
-  const track=tracks[Number.isInteger(variant)&&variant>=0&&variant<10?variant:0],phase=Number.isFinite(position)?position:Number(b.phase)||0;
+  variant=Number.isInteger(variant)&&variant>=0&&variant<10?variant:0;const track=tracks[variant],phase=Number.isFinite(position)?position:Number(b.phase)||0;
   const at=((phase%8)+8)%8,index=Math.floor(at),u=at-index;
   // Smoothstep avoids jerky joint movement at beat boundaries.
   const mix=u*u*(3-2*u),a=track[index],z=track[(index+1)%8],amp=clamp(.42+(Number(b.energy)||0)*.58,.42,1);
   for(let i=0;i<channels.length;i++)out[channels[i]]=(a[i]+(z[i]-a[i])*mix)*amp;
   // Add a gentle beat pulse without altering the track's silhouette.
-  out.bob=Math.min(6,out.bob+Math.sin(u*Math.PI)**2*(Number(b.bass)||0)*.6);
+  const mid=Math.sin(u*Math.PI)**2,accent=accents[variant][index%4];
+  for(let i=0;i<5;i++){const channel=['armL','armR','bob','hip','head'][i];out[channel]+=accent[i]*mid*amp;}
+  out.bob=clamp(out.bob+mid*(Number(b.bass)||0)*.35,0,6);
+  out.elbowL=clamp(.12-out.armL*.026+.08*mid,0,.38);
+  out.elbowR=clamp(.12-out.armR*.026+.08*mid,0,.38);
   const feet=footwork[Number.isInteger(variant)&&variant>=0&&variant<10?variant:0],f=feet[index],g=feet[(index+1)%8],step=f.map((n,i)=>n+(g[i]-n)*mix);
   out.strideL=step[0]*amp;out.strideR=step[1]*amp;
-  out.legL=-step[2]*amp;out.legR=-step[3]*amp;
-  out.air=variant===7?Math.min(4,out.bob*.65):0;
+  // Except for jump accents, keep one foot grounded; add a small passing lift
+  // to the travelling foot rather than sliding both feet at once.
+  let liftL=step[2],liftR=step[3];const dxL=Math.abs(g[0]-f[0]),dxR=Math.abs(g[1]-f[1]);
+  if(variant!==0&&variant!==7&&dxL+dxR>2){
+   if(dxL>dxR)liftL=Math.max(liftL,mid*2.5);else liftR=Math.max(liftR,mid*2.5);
+  }
+  const jump=variant===7||(variant===3&&liftL>2&&liftR>2);
+  if(!jump){const contact=Math.min(liftL,liftR);liftL-=contact;liftR-=contact;}
+  out.liftL=liftL*amp;out.liftR=liftR*amp;out.legL=-out.liftL;out.legR=-out.liftR;
+  out.air=jump?Math.min(4,out.bob*.65):0;
   out.headScale=1;out.turn=undefined;return out;
  }
  function priority({gift,announcement,power,party,music,visual}={}){return gift?'gift':announcement?'announcement':power?'power':party?'party':music&&(!visual||visual==='dance')?'music':'normal';}
