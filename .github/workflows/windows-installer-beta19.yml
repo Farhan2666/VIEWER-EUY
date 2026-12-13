@@ -30,6 +30,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/verify_wardrobe.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Render generated avatar asset QA previews
+        shell: pwsh
+        run: |
+          python tools/avatar_preview.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viewer-Euy-Beta19-avatar-previews
+          path: avatar-previews/
+          if-no-files-found: error
       - name: Verify syntax and regression tests
         shell: pwsh
         run: |

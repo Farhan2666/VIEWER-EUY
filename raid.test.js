@@ -21,9 +21,9 @@ test('unidentified packets, total-like counts, gifts and demo events cannot dama
  E.apply(s,{id:'demo:fake',username:'fake',type:'like',count:100,roles:['follower']},t+1000);A.equal(s.raid.hp,100);
  L.apply(E,s,L.normalize({type:'gift',data:{user:e.data.user,giftId:'1',giftType:2,diamondCount:1000,msgId:'gift1'}},'streamer',t),t,true);A.equal(s.raid.hp,100);
 });
-test('demo is isolated, counterattack phases and 948 sprite frames per avatar',()=>{
+test('demo is isolated, counterattack phases and 1044 sprite frames per avatar',()=>{
  const s=E.initial();s.settings.raidEnabled=true;s.settings.raidHp=100;R.spawn(s,'demo',t,{demo:true});
  E.apply(s,{id:'demo:x',username:'x',type:'like',roles:['follower'],count:100},t+1000);A.equal(s.raid.status,'victory');A.equal(s.viewers['demo:x'].raidRewarded,undefined);
  const q=setup();A.equal(R.counter(q.raid,t+5000).active,true);A.equal(R.counter(q.raid,t+5800).impact,true);A.equal(R.counter(q.raid,t+7000).active,false);
- A.equal(Object.values(S.groups).flatMap(Object.values).reduce((a,b)=>a+b,0),948);for(let i=0;i<10;i++)A.equal(S.frame('dance'+i,.5).count,24);A.equal(S.choose('walk','back'),'walk_back');A.equal(S.choose('giftfx9'),'gift9');
+ A.equal(Object.values(S.groups).flatMap(Object.values).reduce((a,b)=>a+b,0),1044);for(let i=0;i<10;i++)A.equal(S.frame('dance'+i,.5).count,24);A.equal(S.choose('walk','back'),'walk_back');A.equal(S.choose('giftfx9'),'gift9');
 });

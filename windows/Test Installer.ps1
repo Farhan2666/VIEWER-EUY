@@ -97,7 +97,7 @@ try {
     if ($wardrobe.StatusCode -ne 200 -or $wardrobe.Headers['Content-Type'] -notmatch 'image/png') { throw 'Wardrobe PNG missing from installer.' }
     foreach ($script in @('cosmetics.js','wardrobe-art.js')) { if ((Invoke-WebRequest "$url/$script" -UseBasicParsing).StatusCode -ne 200) { throw "Missing $script" } }
     $manifest = Invoke-RestMethod "$url/sprites/manifest.json" -TimeoutSec 5
-    if ($manifest.characters -ne 30 -or $manifest.bosses -ne 6 -or @(Get-ChildItem (Join-Path $root 'app\sprites') -Filter '*.png').Count -ne 126) { throw 'Sprite pack incomplete.' }
+    if ($manifest.artVersion -ne 19 -or $manifest.characters -ne 30 -or $manifest.bosses -ne 6 -or @(Get-ChildItem (Join-Path $root 'app\sprites') -Filter '*.png').Count -ne 126) { throw 'Sprite pack incomplete.' }
     $sprite = Invoke-WebRequest "$url/sprites/00-battle.png" -UseBasicParsing
     if ($sprite.StatusCode -ne 200 -or $sprite.Headers['Content-Type'] -notmatch 'image/png') { throw 'Sprite endpoint failed.' }
     $deny = $false
