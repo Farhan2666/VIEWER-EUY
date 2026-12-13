@@ -15,7 +15,11 @@ def gift_pose(i,u):
  track=GIFT_TRACKS[i];u=max(0,min(1,u));j=1
  while j<len(track)-1 and u>track[j][0]:j+=1
  a,b=track[j-1],track[j];z=(u-a[0])/(b[0]-a[0]);z=z*z*(3-2*z)
- return [a[k]+(b[k]-a[k])*z for k in range(1,len(a))]
+ p=[a[k]+(b[k]-a[k])*z for k in range(1,len(a))]
+ air=max(0,min(1,(p[11]-.01)/.79));ease=air*air*(3-2*air)
+ contact=min(p[6],p[7])*(1-ease)
+ p[6]=max(0,p[6]-contact);p[7]=max(0,p[7]-contact)
+ return p
 
 CELL=(72,76); W,H=CELL; COLS=24
 # Each row is one independent loop/action. All cells use the same foot anchor (36,68).

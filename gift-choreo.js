@@ -14,6 +14,10 @@ function createGiftChoreo(){
   let j=1;while(j<track.length-1&&u>track[j][0])j++;
   const a=track[j-1],b=track[j],z=smooth((u-a[0])/(b[0]-a[0]));
   for(let k=0;k<keys.length;k++)out[keys[k]]=a[k+1]+(b[k+1]-a[k+1])*z;
+  // A crossfade between two grounded steps must not lift both feet.
+  // Ease the constraint out only once the body actually leaves the floor.
+  const contact=Math.min(out.liftL,out.liftR)*(1-smooth((out.air-.01)/.79));
+  out.liftL=Math.max(0,out.liftL-contact);out.liftR=Math.max(0,out.liftR-contact);
   out.legL=-out.liftL;out.legR=-out.liftR;return out;
  }
  function phase(i,u){

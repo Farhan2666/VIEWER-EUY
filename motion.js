@@ -77,7 +77,8 @@ function createMotion(){
   const time=Math.max(0,t+(idle?phase:0)),sample=time*fps(action);
   const at=action==="peek"||isGiftFx(action)||isPower(action)?Math.min(n-1,sample):sample%n,index=Math.floor(at),mix=at-index;
   const a=sequence[index],b=sequence[(index+1)%n];
-  for(const channel of poseChannels)out[channel]=a[channel]+(b[channel]-a[channel])*mix;
+  if(isGiftFx(action))Gift.pose(Number(action.slice(-1)),Math.min(1,time/3.6),out);
+  else for(const channel of poseChannels)out[channel]=a[channel]+(b[channel]-a[channel])*mix;
   out.frame=index;out.blink=idle?Math.floor(time*6)%31<2:a.blink;out.turn=a.turn;if(!isGiftFx(action))delete out.air;
   return out;
  }
