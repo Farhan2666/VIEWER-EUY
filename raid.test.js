@@ -11,7 +11,7 @@ test('tap-only victory, ranking, durable rewards for guest and deduplication',()
 });
 test('no-hit despawn, inactivity, timeout, cancel and no duplicate boss',()=>{
  const s=setup();A.equal(R.spawn(s,'x',t+1),false);A.equal(R.tick(s,t+14999),false);A.ok(R.tick(s,t+15000));A.equal(s.raid.status,'despawned');A.equal(s.raid.winner,null);
- const q=setup(500);tap(q,'101',1);A.equal(R.tick(q,t+20999),false);A.ok(R.tick(q,t+21000));A.equal(q.raid.status,'despawned');A.equal(q.viewers['live:streamer:101'].raidRewarded,undefined);
+ const q=setup(500);tap(q,'101',1);R.tick(q,t+20999);A.equal(q.raid.status,'active');A.ok(R.tick(q,t+21000));A.equal(q.raid.status,'despawned');A.equal(q.viewers['live:streamer:101'].raidRewarded,undefined);
  const f=setup(1000);for(let i=1;i<=15;i++)tap(f,'101',1,t+i*9000);tap(f,'101',1,t+149000);const before=f.viewers['live:streamer:101'].xp;A.ok(R.tick(f,t+150000));A.equal(f.raid.status,'failed');A.equal(f.viewers['live:streamer:101'].xp,before+25);
  const c=setup();A.ok(R.finish(c,'cancelled',t+2000));A.equal(c.raid.status,'cancelled');
 });

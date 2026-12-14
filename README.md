@@ -149,3 +149,7 @@ Enable Music in the local dashboard. Install `app/brave-extension` as an unpacke
 ## Beta 20 candidate — raid, navigation and world art
 
 Seven authored combat clips (attack, combo, jump attack, hurt, dodge, victory and cheer), original runtime pixel art for all six bosses with distinct telegraphed effects, and direction-aware strikes. Predictive right-side passing with sticky detours is used for normal and living-world locomotion; static map obstacles remain authoritative. Garden, palm plantation, battlefield and rooftop use finer ground clusters, shaded paving/water, detailed props and animated accents; original map graph and avatar progression are unchanged. Runtime boss art works without the CI-generated sheets, in both web and Windows. Native canvas artwork, not hand-drawn high-resolution game assets or a verified RAEA render. Candidate only until browser visual QA and tests pass.
+
+## Beta 21 — raid combat rules (candidate)
+
+Each original avatar keeps a stable sword, bow or magic class (10 per class). Eligible avatars enter a raid with 100 temporary HP. Boss counterattacks resolve once at each authoritative impact time; recent tappers guard (8 damage) and heal with taps, while passive players take 50–60 damage and can faint. A new accepted tap revives a downed avatar at 50 HP and still applies its original tap damage. Raid health is separate from XP, levels, unlocks and rewards. Existing tap deduplication and winner ranking remain intact. Old snapshots without combat state remain accepted.
