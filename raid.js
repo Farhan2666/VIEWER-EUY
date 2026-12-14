@@ -31,7 +31,7 @@ function createRaid(){
  }
  function counterDamage(s,now){
   const r=s.raid;if(!r||!live(r))return false;
-  let changed=enroll(s,now),cycle=Math.max(-1,Math.min(46,Math.floor((now-r.startedAt-5720)/6500)));
+  r.damageCycle??=-1;let changed=enroll(s,now),cycle=Math.max(-1,Math.min(46,Math.floor((now-r.startedAt-5720)/6500)));
   const prev=Number.isInteger(r.damageCycle)?r.damageCycle:-1;
   if(cycle<=prev)return changed;
   // Apply every elapsed impact once, including after a delayed dashboard tick.

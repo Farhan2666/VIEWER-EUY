@@ -58,6 +58,10 @@ function createSpriteFrames(){
   attack:[[.18,1,4,.22,.35,-3,2,0,0,-2,-3,-1,0],[.39,-3,-10,.2,.13,-4,6,0,1,1,5,1,0],[.56,-4,-7,.28,.22,-3,4,0,0,1,3,1,0],[.78,-1,2,.18,.25,-1,2,0,0,-.5,0,-.4,0]],
   combo:[[.15,2,4,.25,.3,-2,2,0,0,-1,-2,-1,0],[.32,-8,-3,.12,.22,-5,3,1,0,1,-3,1,0],[.48,3,2,.3,.3,-1,2,0,0,-1,1,-1,0],[.66,-3,-10,.2,.12,-3,6,0,1,2,5,1,0],[.84,-4,-5,.22,.24,-2,2,0,0,.4,1,0,0]],
   jump_attack:[[.16,3,4,.32,.35,-3,3,0,0,-3,-1,-1,0],[.35,-8,-9,.15,.18,-4,4,2,2,4,2,1,7],[.52,-3,-10,.23,.12,-4,5,1,1,3,4,1,5],[.7,3,1,.28,.22,-3,3,0,0,-3,0,-1,0],[.88,-3,-4,.2,.2,-1,1,0,0,.4,0,0,0]],
+  bow:[[.12,-4,2,.16,.2,-2,2,0,0,-.5,-1,-1,0],[.30,-8,-2,.12,.38,-3,3,0,0,-1,-2,-1,0],[.43,-8,-6,.12,.18,-3,3,0,0,1,2,1,0],[.60,-5,-4,.2,.28,-2,2,0,0,.4,1,.5,0],[.80,-3,1,.14,.18,-1,1,0,0,0,0,0,0]],
+  cast:[[.14,3,3,.30,.34,-3,3,0,0,-2,-1,-1,0],[.31,-6,-7,.25,.35,-4,4,0,0,-1,0,-1,0],[.43,-8,-10,.15,.12,-4,5,0,0,2,4,1,0],[.64,-5,-6,.2,.25,-2,3,0,0,1,2,.5,0],[.84,-2,2,.15,.18,-1,1,0,0,0,0,0,0]],
+  faint:[[.35,2,3,.30,.34,-3,3,0,0,-4,-3,-2,0],[.75,1,1,.25,.25,-3,3,0,0,-3,0,0,0]],
+  revive:[[.20,4,3,.32,.32,-3,3,0,0,-3,-2,-2,0],[.56,-5,-5,.22,.22,-2,2,0,0,1,1,1,0],[.78,-3,-3,.14,.14,-1,1,0,0,.4,0,0,0]],
   hurt:[[.14,-4,-5,.28,.3,-4,2,0,0,-2,-5,-2,0],[.35,3,-6,.22,.32,-5,4,2,0,1,-5,-2,0],[.62,-2,-2,.2,.2,-3,2,0,0,-1,-2,-.8,0]],
   dodge:[[.16,-2,2,.2,.25,-2,2,0,0,-2,-1,-1,0],[.4,3,-5,.3,.22,-6,3,1,0,-1,-5,-2,0],[.68,-4,-3,.2,.2,-2,4,0,1,.5,-2,1,0]],
   victory:[[.18,2,2,.25,.25,-2,2,0,0,-2,0,-1,0],[.4,-9,-9,.15,.15,-3,3,2,2,3,0,1,5],[.62,-7,-8,.2,.2,-3,3,0,0,-1,0,.6,0],[.82,-4,-5,.2,.2,-1,1,0,0,.6,0,.4,0]],
@@ -73,7 +77,7 @@ function createSpriteFrames(){
  function drawRig(ctx,v,p={},dir='front',mood='neutral',action='idle',phase=0,W){
   const t=rigTile(v,dir,W);if(!t)return false;
   const hip=clamp(p.hip,-7,7)*.8,bob=clamp(p.bob,-4,8)*.75,air=clamp(p.air,0,8),side=dir==='left'||dir==='right',diagonal=dir.includes('-'),rear=rearFacing(dir),left=dir==='left'||dir.endsWith('-left'),faceDir=rear?'back':side?dir:'front';
-  const stride=action==='dance'||['attack','combo','jump_attack','hurt','dodge','victory','cheer'].includes(action)?1:side?.9:diagonal?.72:.36,fl=clamp(p.strideL,-10,10)*stride,fr=clamp(p.strideR,-10,10)*stride;
+  const stride=action==='dance'||['attack','combo','jump_attack','hurt','dodge','victory','cheer','bow','cast','revive','faint'].includes(action)?1:side?.9:diagonal?.72:.36,fl=clamp(p.strideL,-10,10)*stride,fr=clamp(p.strideR,-10,10)*stride;
   const depth=action==='walk'&&!side?(diagonal?.2:.32):0,depthSign=rear?-1:1;
   const ll=clamp(Number.isFinite(p.liftL)?p.liftL:-p.legL,0,8)*.85,lr=clamp(Number.isFinite(p.liftR)?p.liftR:-p.legR,0,8)*.85,sit=clamp(p.sittingBlend,0,1)*5;
   const part=(x,y,w,h,dx=x,dy=y)=>ctx.drawImage(t,x,y,w,h,Math.round(dx),Math.round(dy),w,h);
