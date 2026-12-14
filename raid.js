@@ -40,9 +40,11 @@ function createRaid(){
    for(const f of Object.values(r.fighters)){
     const v=s.viewers[f.id];if(!v||v.hidden||v.departed||!v.active||f.joinedAt>at||f.hp<=0)continue;
     const guarded=f.lastTapAt>0&&f.lastTapAt<=at&&at-f.lastTapAt<=4500;
-    f.hp=Math.max(0,f.hp-(guarded?8:damage[r.boss]));f.hitAt=at;if(!f.hp)f.downAt=at;
+    f.hp=Math.max(0,f.hp-(guarded?8:damage[r.boss]));f.hitAt=at;if(!f.hp)f.downAt=at;changed=true;
    }
-   r.damageCycle=i;changed=true;
+   // Advance the damage cursor even when no eligible fighter was hit.
+   // Only actual health/enrollment changes should request a new overlay revision.
+   r.damageCycle=i;
   }
   return changed;
  }
