@@ -7,6 +7,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: viewer-euy-beta-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   package-and-test:
     runs-on: windows-latest
