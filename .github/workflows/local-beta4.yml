@@ -89,6 +89,7 @@ jobs:
           name: Viewer-Euy-Windows-x64-beta4
           path: ${{ runner.temp }}/Viewer-Euy-Windows-x64.zip
           if-no-files-found: error
+          retention-days: 7
       - name: Publish prerelease only after tests and package verification
         shell: pwsh
         env:

@@ -57,6 +57,7 @@ jobs:
           name: Viewer-Euy-Windows-x64-beta17
           path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta17.zip
           if-no-files-found: error
+          retention-days: 7
 
       - name: Publish prerelease after all checks
         shell: pwsh

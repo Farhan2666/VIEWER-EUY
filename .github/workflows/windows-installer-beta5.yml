@@ -31,3 +31,4 @@ jobs:
           name: Viewer-Euy-Windows-x64-beta5
           path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta5.zip
           if-no-files-found: error
+          retention-days: 7

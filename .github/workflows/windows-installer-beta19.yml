@@ -40,6 +40,7 @@ jobs:
           name: Viewer-Euy-Beta19-avatar-previews
           path: avatar-previews/
           if-no-files-found: error
+          retention-days: 7
       - name: Verify syntax and regression tests
         shell: pwsh
         run: |
@@ -67,3 +68,4 @@ jobs:
           name: Viewer-Euy-Windows-x64-beta19
           path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta19.zip
           if-no-files-found: error
+          retention-days: 7
