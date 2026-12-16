@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galeri Hero Pixel · Viewer Euy</title>
+<style>
+:root{color-scheme:dark;--bg:#0e121b;--surface:#181f2d;--line:#323e52;--ink:#f0f4fc;--muted:#acbacf;--lime:#baf479}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button,input,select,a{color:inherit;font:inherit;border:1px solid var(--line);background:#232d40;border-radius:9px;padding:9px 12px;min-width:0}
+a{text-decoration:none}button,select,a,input[type=range]{cursor:pointer}button:hover,a:hover{border-color:#95b1db}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button[aria-pressed=true],.primary{color:#17260e;background:var(--lime);font-weight:700;border-color:var(--lime)}
+header,main{max-width:1176px;margin:auto;padding:0 24px}
+header,.row,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+header{padding-top:24px;padding-bottom:22px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,31px);line-height:1.25}h2{font-size:23px}
+.brand{font-size:12px;color:var(--lime);letter-spacing:2px;font-weight:750;margin-bottom:4px}
+main{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);gap:18px;padding-bottom:24px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+small,#summary,#design,#info,#result,#message{color:var(--muted);font-size:13px}
+#search{width:100%;margin:0 0 12px;background:var(--bg)}
+#tabs{display:flex;gap:6px}#tabs button{flex:1;font-size:13px;padding:8px 3px}
+#result{margin:12px 0 8px}
+#tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:clamp(310px,55vh,590px);overflow:auto;scrollbar-color:#4a5975 transparent;padding:3px;align-content:start}
+#tiles button{display:grid;place-items:center;background:#111824;border-color:#2d384b;padding:6px 1px;font-size:12px;line-height:1.2;color:#e6ecfa;overflow-wrap:anywhere}
+#tiles button:hover{background:#263147}
+#tiles button[aria-pressed=true]{border-color:var(--lime);background:#26362d;color:var(--lime)}
+canvas{image-rendering:pixelated;display:block}
+#tiles canvas{margin-bottom:4px}
+aside{display:flex;flex-direction:column;gap:8px}
+#panel{align-self:start}
+#design{margin:2px 0 0}
+#command{font:600 14px ui-monospace,monospace;color:var(--lime);background:#111824}
+.stage{position:relative;margin:15px 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+background:linear-gradient(#151d3044 1px,transparent 1px) center/22px 22px,linear-gradient(90deg,#151d3044 1px,transparent 1px) center/22px 22px,radial-gradient(ellipse at 50% 60%,#394d69,#1c293d 65%,#101825)}
+#view{width:100%;height:auto}
+#notice{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;color:#fff;text-shadow:0 1px 3px #000}
+#notice:empty{display:none}
+.stage .bar{position:absolute;left:14px;right:14px;top:12px;font-size:12px;color:#d5def0;pointer-events:none}
+#position{font-variant-numeric:tabular-nums}
+.controls{display:grid;grid-template-columns:1.7fr 1fr;gap:12px}
+label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}select{color:var(--ink);width:100%;font-size:15px}
+#timeline{flex:1;width:80px;min-width:50px;accent-color:var(--lime);padding:0}
+#player{margin-top:14px;margin-bottom:10px}
+#player button{font-size:14px;min-width:75px}
+#message{min-height:1.5em}
+[hidden]{display:none!important}
+@media(max-width:820px){main{grid-template-columns:1fr;gap:12px}header,main{padding-left:14px;padding-right:14px}header{padding-top:15px;padding-bottom:14px}section{padding:13px}#panel{grid-row:1}#tiles{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));max-height:320px}h2{font-size:20px}#command,button,a{font-size:13px}#design{font-size:12px}.stage{margin-top:10px}.stage .bar{font-size:11px;top:6px}select{font-size:13px;padding:8px}#message:empty{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">VIEWER EUY</div><h1>Galeri Hero Pixel</h1><div id="summary"></div></div>
+ <nav class="row"><a id="dashboard" href="/?demo=1&amp;local=1">Dashboard</a><a id="raid" class="primary" target="_blank" rel="noopener">Uji raid grup ↗</a></nav>
+</header>
+<main>
+ <section aria-label="Koleksi karakter">
+  <input id="search" type="search" placeholder="Cari hero atau nama desain" aria-label="Cari hero atau nama desain" autocomplete="off">
+  <div id="tabs"><button id="all">Semua</button><button id="new">Baru</button><button id="old">Awal</button></div>
+  <p id="result" aria-live="polite"></p>
+  <div id="tiles" aria-label="Pilih karakter"></div>
+ </section>
+ <section id="panel" aria-label="Pemutar animasi">
+  <div class="bar">
+   <div><h2 id="title"></h2><p id="design"></p></div>
+   <button id="command" title="Salin perintah chat"></button>
+  </div>
+  <div class="stage">
+   <canvas id="view" width="640" height="332" aria-label="Animasi karakter"></canvas>
+   <div class="bar"><span id="role"></span><span id="position"></span></div><span id="notice" role="status"></span>
+  </div>
+  <div class="controls">
+   <label>Aksi<select id="clip"></select></label>
+   <label>Arah<select id="dir">
+    <option value="S">Depan</option><option value="SE">Depan kanan</option>
+    <option value="E">Kanan</option><option value="NE">Belakang kanan</option>
+    <option value="N">Belakang</option><option value="NW">Belakang kiri</option>
+    <option value="W">Kiri</option><option value="SW">Depan kiri</option>
+   </select></label>
+  </div>
+  <div id="player" class="row"><button id="pause">Jeda</button><input id="timeline" type="range" min="0" max="1" value="0" aria-label="Pilih frame"><button id="replay">Ulang</button></div>
+  <p id="info"></p><p id="message" aria-live="polite"></p>
+  <small id="help"></small>
+ </section>
+</main>
+<script src="ml-hero-catalog.js"></script>
+<script src="ml-heroes.js"></script>
+<script>
+'use strict';
+const M=ViewerMLHeroes,$=id=>document.getElementById(id),ctx=$('view').getContext('2d');
+const online=location.protocol==='http:'||location.protocol==='https:',roles={bow:'Jarak jauh',magic:'Sihir',sword:'Jarak dekat'};
+const labels={idle:'Diam',walk:'Jalan',run:'Lari',attack:'Serangan',basic_attack:'Serangan dasar',
+ enhanced_attack:'Serangan lanjutan',enhanced:'Serangan lanjutan',skill1:'Skill 1',skill2:'Skill 2',skill_1:'Skill 1',skill_2:'Skill 2',
+ ultimate:'Ultimate',passive:'Pasif',hit:'Terkena serangan',death:'Kalah',respawn:'Bangkit',victory:'Kemenangan',
+ dodge:'Menghindar',recall:'Recall',stun:'Stun'};
+const human=k=>labels[k]||k.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
+const norm=s=>s.toLowerCase().replace(/[\s'’_-]+/gu,'');
+const cards=new Map(),ordered=[...M.additions,...M.ids.filter(id=>!M.additions.includes(id))];
+const sheet=new Image(),buffer=document.createElement('canvas');buffer.width=640;buffer.height=332;
+const tmp=buffer.getContext('2d');
+let current,filter='all',frameIndex=0,playing=true,dirty=true,clock=0,waiting=0;
+$('summary').textContent=M.ids.length+' karakter · '+M.additions.length+' baru · 8 arah';
+$('dashboard').hidden=$('raid').hidden=!online;
+if(online&&location.hostname!=='127.0.0.1')$('dashboard').href='/';
+$('help').textContent=online?'Klik perintah di samping nama untuk menyalinnya. Tombol uji raid membuka grup karakter ini di tab baru.':'Galeri offline. Jalankan START_LOCAL_ML.cmd untuk membuka dashboard dan simulasi raid.';
+for(const [key,n] of [['all',M.ids.length],['new',M.additions.length],['old',M.ids.length-M.additions.length]]){
+ $(key).textContent+=' '+n;$(key).onclick=()=>{filter=key;list();};
+}
+for(const id of ordered){
+ const h=M.catalog[id],b=document.createElement('button'),icon=document.createElement('canvas');
+ b.type='button';b.title=h.name+(h.design?' · '+h.design:'');
+ icon.width=72;icon.height=58;icon.setAttribute('aria-hidden','true');
+ b.append(icon,h.name);b.onclick=()=>choose(id);cards.set(id,{b,icon});$('tiles').append(b);
+}
+sheet.onload=()=>M.ids.forEach((id,i)=>{
+ const a=M.catalog[id].clips.idle,g=cards.get(id).icon.getContext('2d');
+ const z=Math.min(68/a.w,54/a.h);
+ const w=Math.round(a.w*z),h=Math.round(a.h*z);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(sheet,(i%9)*160,Math.floor(i/9)*160,a.w,a.h,Math.floor((72-w)/2),Math.floor((58-h)/2),w,h);
+});
+sheet.src='assets/ml-heroes/portraits.png';
+function list(){
+ const q=norm($('search').value);let count=0,first='';
+ for(const [id,{b}] of cards){
+  const h=M.catalog[id],fresh=h.batch==='local2';
+  const match=(filter==='all'||(filter==='new')===fresh)&&[h.name,h.design||'',id].some(s=>norm(s).includes(q));
+  b.hidden=!match;if(match){count++;first ||= id;}
+ }
+ for(const key of ['all','new','old'])$(key).setAttribute('aria-pressed',String(key===filter));
+ $('result').textContent=count?count+' karakter ditampilkan':'Karakter tidak ditemukan. Coba nama lain.';
+ if(count&&(!current||cards.get(current).b.hidden))choose(first);
+ $('tiles').scrollTop=0;
+}
+$('search').oninput=list;
+function choose(id){
+ const h=M.catalog[id],last=$('clip').value;
+ if(current)cards.get(current).b.setAttribute('aria-pressed','false');
+ current=id;cards.get(id).b.setAttribute('aria-pressed','true');
+ $('title').textContent=h.name;
+ $('design').textContent=[h.batch==='local2'?'Baru':'Koleksi awal',h.original?'Desain orisinal '+h.design:h.design||'',Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
+ $('command').textContent='!hero '+id.replaceAll('-',' ');
+ $('role').textContent=roles[h.role];$('message').textContent='';
+ $('raid').href=M.previewURL(id);
+ $('clip').replaceChildren(...Object.keys(h.clips).map(k=>new Option(human(k),k)));
+ $('clip').value=Object.hasOwn(h.clips,last)?last:'idle';
+ restart();
+}
+$('command').onclick=async()=>{
+ const text=$('command').textContent;
+ try{await navigator.clipboard.writeText(text);$('message').textContent='Perintah disalin.';}
+ catch{$('message').textContent='Ketik '+text+' di chat saat mode hero aktif.';}
+};
+function clip(){return M.catalog[current].clips[$('clip').value];}
+function play(active){playing=active;clock=0;$('pause').textContent=active?'Jeda':'Putar';}
+function restart(){
+ const a=clip();
+ frameIndex=0;play(true);dirty=true;waiting=0;ctx.clearRect(0,0,640,332);
+ $('timeline').max=a.frames-1;$('timeline').value='0';
+ $('info').textContent=a.frames+' frame per arah · '+a.fps+' FPS'+(a.combinedVfx?' · Efek terpasang':'')+' · '+(a.loop?'Berulang':'Sekali putar');
+ $('notice').textContent='Memuat sprite…';
+}
+$('clip').onchange=$('dir').onchange=$('replay').onclick=restart;
+$('pause').onclick=()=>{if(!playing&&frameIndex===clip().frames-1)frameIndex=0;play(!playing);dirty=true;};
+$('timeline').oninput=()=>{play(false);frameIndex=Number($('timeline').value);dirty=true;waiting=0;};
+function draw(now){
+ const a=clip(),period=1000/a.fps;
+ if(playing&&!dirty&&now-clock>=period){
+  const steps=Math.max(1,Math.min(3,Math.floor((now-clock)/period)));
+  if(!a.loop&&frameIndex===a.frames-1)play(false);
+  else{
+   frameIndex=a.loop?(frameIndex+steps)%a.frames:Math.min(a.frames-1,frameIndex+steps);
+   clock=Math.max(clock+steps*period,now-period);dirty=true;
+  }
+ }
+ if(dirty){
+  const base=M.catalog[current].bodyScale;
+  const scale=Math.min(base*3.85,290/Math.max(a.px,a.w-a.px,1),230/Math.max(1,a.py),68/Math.max(1,a.h-a.py))/base;
+  tmp.clearRect(0,0,640,332);tmp.save();tmp.translate(320,252);
+  tmp.fillStyle='#0d15266b';tmp.beginPath();tmp.ellipse(0,4,86,13,0,0,Math.PI*2);tmp.fill();
+  const ok=M.drawClip(tmp,current,$('clip').value,$('dir').value,(frameIndex+.25)/a.frames,scale);
+  tmp.restore();
+  if(ok){
+   ctx.clearRect(0,0,640,332);ctx.drawImage(buffer,0,0);dirty=false;
+   if(!clock||waiting)clock=now;
+   waiting=0;$('notice').textContent='';
+   $('position').textContent=(frameIndex+1)+' / '+a.frames;
+   $('timeline').value=frameIndex;
+  }else{
+   waiting ||= now;
+   if(now-waiting>5000)$('notice').textContent='Sprite belum terbaca. Pastikan seluruh ZIP sudah diekstrak.';
+  }
+ }
+ requestAnimationFrame(draw);
+}
+const initial=M.resolve(new URLSearchParams(location.search).get('hero'));
+if(M.valid(initial))choose(initial);
+list();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

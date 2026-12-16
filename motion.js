@@ -170,6 +170,47 @@ function blendPose(p,target,action,dt,walking=false){
   for(let y=0;y<3;y++)for(let x=0;x<5;x++)consider(left+(right-left)*(x+.5)/5,top+(floor-top)*(y+.5)/3);
   return best;
  }
+ // Predictive local steering. Keep the route; prefer passing on the right relative
+ // to each actor's heading so head-on encounters do not oscillate left/right.
+ function avoidStep(p,target,step,neighbors,radius,valid=()=>true){
+  const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy);
+  if(!Number.isFinite(d)||d<.001||step<=0)return {x:p.x,y:p.y,blocked:true};
+  step=Math.min(step,d);radius=Math.max(4,radius||12);
+  const ux=dx/d,uy=dy/d,near=[],look=Math.min(d,radius*2.5);
+  for(const n of neighbors||[]){
+   if(n===p||!n.ready||!Number.isFinite(n.x)||!Number.isFinite(n.y))continue;
+   const ox=n.x-p.x,oy=n.y-p.y,dist=Math.hypot(ox,oy);
+   if(dist>radius*3.4+step)continue;
+   const ahead=ox*ux+oy*uy,side=ox*(-uy)+oy*ux;
+   // Only nearby bodies or predicted intersections need avoidance.
+   const nvx=n.walking&&Number.isFinite(n.tx)?n.tx-n.x:0,nvy=n.walking&&Number.isFinite(n.ty)?n.ty-n.y:0;
+   const nd=Math.hypot(nvx,nvy),lead=nd>0?Math.min(nd,look*.5):0;
+   const px=n.x+(nd?nvx/nd*lead:0),py=n.y+(nd?nvy/nd*lead:0);
+   near.push({n,dist,ahead,side,px,py});
+  }
+  const risk=near.some(z=>z.dist<radius*1.1||(z.ahead>0&&z.ahead<look+radius&&Math.abs(z.side)<radius*1.12));
+  if(!risk&&valid(p.x+ux*step,p.y+uy*step)){p.avoidSide=0;return {x:p.x+ux*step,y:p.y+uy*step,blocked:false};}
+  // A preferred side is sticky during the encounter. A blocked wall may
+  // override it, but a new random route is not selected every frame.
+  const pref=p.avoidSide||1;
+  let best=null,bestCost=Infinity;
+  for(const angle of [0,.38*pref,.75*pref,1.15*pref,1.6*pref,-.55*pref,-1.0*pref,-1.6*pref,2.15*pref,-2.15*pref]){
+   const cs=Math.cos(angle),sn=Math.sin(angle),vx=ux*cs-uy*sn,vy=uy*cs+ux*sn;
+   const x=p.x+vx*step,y=p.y+vy*step;if(!valid(x,y))continue;
+   const hx=p.x+vx*look,hy=p.y+vy*look;
+   let cost=(1-cs)*1.3+(angle*pref<0?.42:0),blocked=false;
+   for(const z of near){
+    const after=Math.hypot(x-z.n.x,y-z.n.y),pred=Math.min(Math.hypot(hx-z.n.x,hy-z.n.y),Math.hypot(hx-z.px,hy-z.py));
+    // Do not make an existing overlap worse; let overlapped spawns separate.
+    if(after<radius*.74&&after<z.dist-.001){blocked=true;break;}
+    cost+=Math.max(0,radius-after)*.25+Math.max(0,radius*1.35-pred)*.23;
+    if(z.ahead>0&&z.ahead<look+radius&&Math.abs(z.side)<radius&&angle===0)cost+=2.4;
+   }
+   if(!blocked&&cost<bestCost){best={x,y,blocked:false,angle};bestCost=cost;}
+  }
+  if(best){if(Math.abs(best.angle)>.2)p.avoidSide=Math.sign(best.angle);return best;}
+  return {x:p.x,y:p.y,blocked:true};
+ }
  function advance(p,dt,now,w,h,scale,paused=false,random=Math.random,crowd=null){
   const pad=Math.min(w/2-1,Math.max(18,26*scale)),floor=h-35,top=Math.max(46*scale+6,floor-Math.min(120,h*.24));
   const span=Math.min(w-2*pad,Math.max(115,w*.48)),left=(w-span)/2,right=(w+span)/2;
@@ -204,7 +245,11 @@ function blendPose(p,target,action,dt,walking=false){
   const speed=Math.min(48,Math.sqrt(2*78*Math.max(0,d-1)))*Math.max(.7,Math.min(scale,1.5));
   p.walkSpeed=(p.walking?p.walkSpeed??speed:0);p.walkSpeed+=(speed-p.walkSpeed)*Math.min(1,dt*9);
   const step=Math.min(d,dt*p.walkSpeed);
-  p.x+=dx/d*step;p.y+=dy/d*step;p.gait=(p.gait||0)+step/Math.max(8,26*scale);p.dir=direction(dx,dy,p.dir);p.walking=true;return p;
+  const ox=p.x,oy=p.y,q=use?avoidStep(p,{x:p.tx,y:p.ty},step,neighbors,Math.max(6,Math.min(area.rx,24*scale)),(x,y)=>x>=pad&&x<=w-pad&&y>=upper&&y<=lower):{x:p.x+dx/d*step,y:p.y+dy/d*step};
+  p.x=q.x;p.y=q.y;const moved=Math.hypot(p.x-ox,p.y-oy);
+  p.walking=moved>.001;p.gait=(p.gait||0)+moved/Math.max(8,26*scale);p.dir=direction(p.x-ox,p.y-oy,p.dir);
+  if(q.blocked){p.avoidSince??=now;if(now-p.avoidSince>1.5){p.tx=p.x;p.ty=p.y;p.until=now+.45;p.avoidSince=null;}}else p.avoidSince=null;
+  return p;
  }
  function idleSocial(random=Math.random){
   let pair=null,nextAt=0;
@@ -280,7 +325,7 @@ function blendPose(p,target,action,dt,walking=false){
   return heading8[(Math.round(angle/step)+8)%8];
  }
  function direction(dx,dy,old="front"){if(Math.abs(dx)<.25&&Math.abs(dy)<.25)return old;if(Math.abs(dx)>Math.abs(dy)*(["left","right"].includes(old)?0.95:1.38))return dx<0?"left":"right";return dy<0?"back":"front";}
- return {separate,moods,mood,pose,powerPhase,reactionAge,visualReaction,locomotionPose,blendPose,frames,layout,direction,direction8,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
+ return {avoidStep,separate,moods,mood,pose,powerPhase,reactionAge,visualReaction,locomotionPose,blendPose,frames,layout,direction,direction8,clamp,advance,idleSocial,spaceValue,crowdArea,crowdCost,chooseSpot,placeBubble,overlaps};
 }
 const ViewerMotion=createMotion();
 if(typeof module!=='undefined')module.exports=ViewerMotion;

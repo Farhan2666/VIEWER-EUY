@@ -3,7 +3,7 @@
  const account=await ViewerAccount.ready;if(account.mode==="gate")return;
  const query=new URLSearchParams(location.search);
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
- const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual,C=ViewerCosmetics;
+ const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual,C=ViewerCosmetics,ML=ViewerMLHeroes;
  const E=ViewerEngine,M=ViewerMotion,G=ViewerGiftChoreo,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
@@ -41,7 +41,7 @@
   liveHost=L.creator(host);liveAccepted=0;
   // Keep historical progress, but never display simulated viewers during a live session.
   for(const v of Object.values(state.viewers))v.active=false;
-  state.party=null;publish();
+  state.party=null;state.raid=null;publish();
   try{liveConnection=L.connect({host:liveHost,jwt,onStatus:liveStatus,onEvents:events=>{const n=L.apply(E,state,events);liveAccepted+=n;if(n&&liveFlush==null)liveFlush=setTimeout(flushLive,180);}});}catch{liveStatus({status:"error"});}
  }
  async function localRequest(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(5000)});const d=await r.json();if(!r.ok)throw Error(d.error||"Bridge lokal tidak merespons");return d;}
@@ -335,8 +335,26 @@
  frameDue=Math.max(frameDue+interval,now-interval+1);
  const gap=Math.max(0,now-last);
  if(raidPreview){
-  const stamp=Date.now();if(!testAt){testAt=now||1;state.settings={...state.settings,raidEnabled:true,raidHp:1200,raidIdle:15,raidBoss:1};for(let i=0;i<12;i++){const v=E.apply(state,{id:'demo:raid'+i,type:'join',username:'raider'+(i+1),roles:['follower']},stamp).viewer;v.base=i;v.outfit=i;}R.spawn(state,'demo-raid',stamp,{demo:true});}
-  const step=Math.floor((now-testAt)/1000);if(step>testStep){testStep=step;if(!raidNoHits&&step>=2&&R.live(state.raid))for(let i=0;i<8;i++)E.apply(state,{id:'demo:raid'+i,type:'like',count:Math.max(3,36-i*4),eventId:'raid-demo-'+step+'-'+i,roles:['follower']},stamp);}R.tick(state,stamp);
+  const stamp=Date.now(),members=query.get('ml')==='1'?(ML.groups[Number(query.get('mlGroup'))]||ML.groups[0]).members:null;
+  if(!testAt){
+   testAt=now||1;
+   state.settings={...state.settings,raidEnabled:true,raidHp:4200,raidIdle:15,raidBoss:1,mlHeroMode:!!members};
+   for(let i=0;i<(members?.length||12);i++){
+    const hero=members?.[i];
+    const v=E.apply(state,{id:'demo:raid'+i,type:'join',username:hero||'raider'+(i+1),roles:['follower']},stamp).viewer;
+    v.base=i%30;v.outfit=v.base;
+    if(hero)v.mlHero=hero;
+   }
+   R.spawn(state,'demo-raid',stamp,{demo:true});
+  }
+  const step=Math.floor((now-testAt)/1000);
+  if(step>testStep){
+   testStep=step;
+   if(!raidNoHits&&step>=2&&R.live(state.raid)){
+    for(let i=0;i<(members?.length||8);i++)E.apply(state,{id:'demo:raid'+i,type:'like',count:Math.max(3,36-i*4),eventId:'raid-demo-'+step+'-'+i,roles:['follower']},stamp);
+   }
+  }
+  R.tick(state,stamp);
  }else if(overlayTest){
   if(!testAt)testAt=now||1;
   const step=Math.floor((now-testAt)/4000);
@@ -364,7 +382,7 @@
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
   const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvasRatio!==dpr||canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;canvasRatio=dpr;labelDensity=dpr>=1.5?2:1;}
-  const raid=localMode||raidPreview?R.visible(state.raid,epoch):null,announcement=P.announcementActive(state,epoch),party=announcement?null:P.active(state,epoch),visible=current(party,epoch);
+  const raid=R.visible(state.raid,epoch),announcement=P.announcementActive(state,epoch),party=announcement?null:P.active(state,epoch),visible=current(party,epoch);
   if(canvasPainted||visible.length||party||raid||environment.environmentMode!=="off")ctx.clearRect(0,0,w,h);
   canvasPainted=!!(visible.length||party||raid||environment.environmentMode!=="off");
   const living=LW.scene(w,h,environment),baseScale=Math.max(.45,Math.min((Number(state.settings.scale)||1)*1.35,h/105,w/75)),scale=living?Math.max(.22,Math.min(baseScale,living.unit*.9)):baseScale,ids=new Set(),draw=[],neighbors=[];
@@ -389,15 +407,15 @@
    if(living){
      if(clubMoving){LW.enter(p,living,t,neighbors,Math.random);const target=LW.toScreen(living,plan.x,plan.y),distance=Math.hypot(p.x-target.x,p.y-target.y);
       if(distance<=13*living.unit&&plan.mode==='dance'){musicDance=true;p.walking=false;p.worldRoute=[];p.worldPartyGoal=null;p.worldPartyGoalAt=0;p.tx=p.x;p.ty=p.y;p.walkSpeed=0;}
-      else{const ox=p.x,oy=p.y;LW.toward(p,target,dt,t,living,scale);p.walking=Math.hypot(p.x-ox,p.y-oy)>.05;if(!p.worldRoute?.length&&distance>13*living.unit&&t>=p.worldPartyGoalAt)p.worldPartyGoal=null;}
+      else{const ox=p.x,oy=p.y;LW.toward(p,target,dt,t,living,scale,neighbors);p.walking=Math.hypot(p.x-ox,p.y-oy)>.05;if(!p.worldRoute?.length&&distance>13*living.unit&&t>=p.worldPartyGoalAt)p.worldPartyGoal=null;}
      }else if(celebrating||gathering)LW.enter(p,living,t,neighbors,Math.random);else LW.advance(p,dt,t,living,scale,blocksWalk||(!reaction&&t<(p.socialUntil||0)),neighbors);
     }
     else {p.worldKey=null;M.advance(p,dt,t,w,h,scale,gathering||musicDance||blocksWalk||(!reaction&&t<(p.socialUntil||0)),Math.random,celebrating?null:crowd);}
     const safeX=p.x,safeY=p.y;
    if(first&&state.settings.familiarityEnabled&&!celebrating&&!gathering){const near=P.familiarNear(v,positions);if(near){p.x=M.clamp(near.x+18,Math.min(w/2,26*scale),Math.max(w/2,w-26*scale));p.y=near.y;p.tx=p.x;p.ty=p.y;}}
    if(!celebrating&&!gathering&&visual?.action==="panic"){const edge=Math.min(w/2-1,Math.max(18,26*scale));p.x=M.clamp(p.x+Math.sin(eventAge*5)*dt*90,edge,w-edge);p.tx=p.x;p.ty=p.y;}
-   if(gathering){const target=gatherLayout.get(v.id),ox=p.x,oy=p.y,oldGait=p.gait||0;if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy);p.walking=d>.05;p.gait=oldGait+d/Math.max(4,26*scale);if(p.walking)p.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");}
-   else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale);else P.move(p,target,dt,t);}
+   if(gathering){const target=gatherLayout.get(v.id),ox=p.x,oy=p.y,oldGait=p.gait||0;if(living)LW.toward(p,target,dt,t,living,scale,neighbors);else P.move(p,target,dt,t);const dx=p.x-ox,dy=p.y-oy,d=Math.hypot(dx,dy);p.walking=d>.05;p.gait=oldGait+d/Math.max(4,26*scale);if(p.walking)p.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?"left":"right"):(dy<0?"back":"front");}
+   else if(celebrating&&!power&&!giftVisual){const target=P.target(party,v.id,partyIds,w,h,scale,age);if(living)LW.toward(p,target,dt,t,living,scale,neighbors);else P.move(p,target,dt,t);}
     if(living)LW.constrain(p,living,safeX,safeY);else if(ground)V.clampPosition(p,ground);
    if(p.walking&&Number.isFinite(oldVisualX)&&Number.isFinite(oldVisualY))p.visualDir=M.direction8(p.x-oldVisualX,p.y-oldVisualY,p.visualDir||p.dir);
    const celebration=celebrating?(party.hostId===v.id?(party.tier==="big"?(age<3?"peek":"coins"):party.tier==="medium"?"dance":"gift"):partyMoves[partyIndices.get(v.id)%partyMoves.length]):null;
@@ -425,7 +443,9 @@
   }
   if(!party&&!announcement&&spacing>0){M.separate(draw,w,h,scale,spacing,dt);for(const a of draw){const p=positions.get(a.v.id),ox=p.x,oy=p.y;p.x=a.x;p.y=a.y;if(living)LW.constrain(p,living,ox,oy);else if(ground)V.clampPosition(p,ground);a.x=p.x;a.y=p.y;}}
   if(raid)RV.arrange(draw,raid,w,h,dt,epoch);else for(const a of draw){const q=a.p.raidPosition;if(q){const mix=1-Math.exp(-dt*7);q.x+=(a.x-q.x)*mix;q.y+=(a.y-q.y)*mix;if(Math.hypot(a.x-q.x,a.y-q.y)<1)delete a.p.raidPosition;else{a.x=q.x;a.y=q.y;}}}
-  draw.sort((a,b)=>a.y-b.y);let propCursor=0;const powerLimit=perf.mode==="low"?3:perf.mode==="balanced"?5:8;const powered=new Set(draw.filter(a=>a.power).sort((a,b)=>a.power.age-b.power.age).slice(0,powerLimit).map(a=>a.v.id));
+  draw.sort((a,b)=>a.y-b.y);
+   // Hero raid slots are presentation positions and may cross a tall foreground tree.
+   let propCursor=living&&raid?.mlHeroMode?drawLiving.props(ctx,living,Infinity,0,epoch/1000):0;const powerLimit=perf.mode==="low"?3:perf.mode==="balanced"?5:8;const powered=new Set(draw.filter(a=>a.power).sort((a,b)=>a.power.age-b.power.age).slice(0,powerLimit).map(a=>a.v.id));
    const gifts=draw.filter(a=>a.giftVisual).sort((a,b)=>a.giftVisual.age-b.giftVisual.age);
    const fxBudget=perf.mode==="low"?4:8,fullGiftFx=new Set(gifts.slice(0,fxBudget).map(a=>a.v.id));
    for(const a of draw){
@@ -438,15 +458,21 @@
    // New full-frame assets for standard outfits; preserve custom/earned costumes and power renderer.
    const remake=state.settings.remakeSprites!==false&&!state.atlas&&!gold&&!a.power;
    const renderDir=!a.raidClip&&!a.fixed&&['walk','idle','chat','hearts'].includes(action)?a.p.visualDir||dir:dir;
-   const clip=a.raidClip||SF.choose(action,renderDir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
+   const clip=a.raidClip==='walk'?SF.choose('walk',renderDir):a.raidClip||SF.choose(action,renderDir,a.musicDance?MV.variant(v.id,musicFrame.settings.danceMode,danceClock):MV.style(v.id));
    const phase=a.raidClip?a.raidPhase:a.musicDance?(a.clubBeat||0)/8:action==='walk'?(a.p.gait||0):action==='idle'?t/2: /^giftfx/.test(action)?Math.min(.999,age/3.6):Math.min(.999,age/({dance:2.7,jump:1,chat:1.25,wave:1.35,cheer:1.7,clap:1.5,spin:2,sit:2.1,sleep:2.7,panic:1.6}[action]||2.5));
    // Raid battle frames are used for standard avatars; legacy costume/power paths remain available.
-   let painted=remake&&SF.drawRig(ctx,v,a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):pose,renderDir,mood,a.raidClip||action,phase,W);
+   const useHero=state.settings.mlHeroMode===true&&ML.pick(v)!==null;
+   if(a.raidTilt&&!useHero){ctx.translate(-Math.sin(a.raidTilt)*13,0);ctx.rotate(a.raidTilt);}
+   const battle=a.raidClip==='walk'?M.pose('walk',a.raidPhase):a.raidClip?SF.battlePose(a.raidClip,a.raidPhase):null;
+   const hero=useHero?ML.draw(ctx,v,a.raidClip||action,renderDir,phase,epoch/1000,a.p.raidAttackCount):null;
+   if(hero){a.mlPainted=true;a.mlRelease=hero.release;a.mlCombinedVfx=hero.combinedVfx;}
+   let painted=!!hero||remake&&SF.drawRig(ctx,v,battle||pose,renderDir,a.raidClip==='hurt'?'sad':a.raidClip==='victory'?'happy':mood,a.raidClip||action,phase,W);
    if(!painted&&localMode&&remake&&(v.outfit??v.base)===v.base&&!W.selectedAccessory(v)&&!a.musicDance)painted=SF.draw(ctx,v.base,clip,phase,a.raidClip&&dir==='left');
-   if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){const fallback={stance:'idle',attack:'wave',combo:'jump',hurt:'panic',victory:'cheer',cheer:'clap'}[a.raidClip]||'idle';sprite(v,false,false,M.pose(fallback,(a.raidPhase||0)*1.5,0,{}),dir,mood,gold);}
+   if(!painted&&a.raidClip&&!a.giftVisual&&!a.power){sprite(v,false,false,battle||pose,dir,mood,gold);}
    else if(!painted) sprite(v,false,false,pose,dir,mood,gold);ctx.restore();
 
-   if(!a.musicDance)effects(action,x,y,age,scale);
+   if(a.raidClip){if(!a.mlCombinedVfx)RV.slash(ctx,a,epoch,perf.mode);RV.health(ctx,a);}
+   if(!a.musicDance&&!a.raidClip)effects(action,x,y,age,scale);
    }
    if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);
@@ -456,7 +482,7 @@
    if(state.settings.showUsername!==false){text(fitLabel("@"+v.username.replace(/^@/,""),105,10),x,ly,10,"#e0e5ef");ly+=13;}text((v.roles.includes("host")?"HOST · ":"")+"Lv. "+v.level,x,ly,10,"#ffdb83");if(state.settings.showTitles&&P.title(v))text(P.title(v),x,ly+11,9,"#c9b3ff");
   }
   if(party)partyFront(party,w,partyConfig,particles);
-  if(raid)RV.paint(ctx,raid,w,h,epoch,perf.mode);
+  if(raid){RV.paint(ctx,raid,w,h,epoch,perf.mode);for(const a of draw)if(a.raidClip)RV.ranged(ctx,a,perf.mode);}
   const stats=drawBubbles(draw,w,h,epoch);
   if(announcement&&!raid){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu"+(party?" · Pesta "+party.tier:"");if($("capacity").textContent!==label)$("capacity").textContent=label;}
@@ -474,7 +500,7 @@
  }
  function renderTable(){if(overlay)return;tableDirty=false;const tbody=$("viewers");tbody.replaceChildren();const search=$("viewerSearch").value.trim().toLowerCase();for(let v of Object.values(state.viewers).filter(v=>(!localMode||L.keepLocalViewer(v))&&(!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search))).sort((a,b)=>b.level-a.level)){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");const levelCell=cell();if(localMode){const input=document.createElement("input"),save=document.createElement("button");input.type="number";input.min="1";input.max="10000";input.step="1";input.value=v.level;input.style.width="78px";input.setAttribute("aria-label","Level "+v.username);save.type="button";save.textContent="Simpan";save.onclick=()=>{const n=Number(input.value);if(!Number.isSafeInteger(n)||n<1||n>10000){status("Level harus 1 sampai 10000.");return;}if(n<v.level&&!confirm("Turunkan level @"+v.username+" dari "+v.level+" ke "+n+"?"))return;if(E.setLevel(state,v.id,n)){publish();status("Level @"+v.username+" diatur ke "+n+". Menyimpan ke data lokal…");}};levelCell.append(input,save);}else levelCell.textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;const old=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=old>=30&&E.outfits(v).includes(old)?old:v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(W.outfitName(id),String(id)));outfit.value=String(v.outfit>34&&v.outfit<60?34:v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;delete v.style;publish()}};const wardrobeCell=cell();wardrobeCell.append(outfit);if(localMode){const style=document.createElement("select");style.setAttribute("aria-label","Style "+v.username);style.add(new Option("Original","0"));for(const s of C.unlocked(v))style.add(new Option(s.name+" (#"+s.id+")",String(s.id)));style.value=String(C.current(v)?.id||0);style.onchange=()=>{if(C.choose(v,Number(style.value)))publish();};wardrobeCell.append(style);const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Mix & match";details.append(summary);for(const slot of C.slots){const select=document.createElement("select"),label=document.createElement("label");label.textContent=slot+" ";select.add(new Option("Default","-1"));select.add(new Option("Off","0"));for(const x of C.items[slot].filter(x=>C.allowed(v,x)))select.add(new Option(x.name,String(x.id)));select.value=String(v.gear&&Object.hasOwn(v.gear,slot)?v.gear[slot]:-1);select.onchange=()=>{if(C.setGear(v,slot,Number(select.value)))publish();};label.append(select);details.append(label);}wardrobeCell.append(details);}let accessory=document.createElement("select");accessory.add(new Option("Otomatis","0"));accessory.add(new Option("Nonaktif","-1"));for(let n=1;n<=W.accessoryLevel(v);n++)accessory.add(new Option(W.accessoryName(n),String(n)));accessory.value=String(v.accessory??0);accessory.onchange=()=>{v.accessory=Number(accessory.value);publish()};cell().append(accessory);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
  const roleNames={all:"Semua",follower:"Follower",friend:"Teman",moderator:"Moderator",subscriber:"Subscriber",trusted:"Pilihan streamer",host:"Host LIVE"};
- function renderSettings(){if(overlay)return;for(const id of ['wardrobeGender','wardrobeTier'])$(id).onchange=()=>{galleryDirty=true;renderGallery();};if(localMode){const rc=R.config(state.settings);for(const k of Object.keys(R.defaults)){const el=$(k);if(typeof rc[k]==='boolean')el.checked=rc[k];else el.value=rc[k];}}const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
+ function renderSettings(){if(overlay)return;for(const id of ['wardrobeGender','wardrobeTier'])$(id).onchange=()=>{galleryDirty=true;renderGallery();};if(localMode||accountMode||account.mode==='demo'){const rc=R.config(state.settings);for(const k of Object.keys(R.defaults)){const el=$(k);if(typeof rc[k]==='boolean')el.checked=rc[k];else el.value=rc[k];}}const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit; $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
  function event(type,extra={}){if(liveConnection){status("Putuskan mode LIVE sebelum menggunakan simulator.");return;}let username=E.clean($("user").value,40).replace(/^@/,"");if(!username){status("Masukkan username.");return}let role=$("role").value;let r=E.apply(state,{type,id:"demo:"+username.toLowerCase(),username,roles:role?[role]:[],message:$("msg").value,...extra});if(r.ignored){status("Viewer sudah keluar. Tekan Masuk untuk kembali.");return;}let ok=publish(r.speech,r.viewer);if(ok)status("Event simulasi: "+type);}
  if(!overlay){
   $("liveConnect").onclick=()=>{const host=L.creator($("liveHost").value),jwt=$("liveJWT").value.trim();startLive(host,jwt);$("liveJWT").value="";};
@@ -550,15 +576,28 @@
    cloudStatus("Akun terhubung • data tersimpan otomatis");if(!account.user.liveConfigured)$("liveStatus").textContent="Koneksi LIVE sedang disiapkan pengelola; akun dan pengaturan dapat digunakan.";if(!account.row.state)publish();
   }
  }
- if(!overlay&&localMode){
+ if(!overlay&&(localMode||accountMode||account.mode==='demo')){
   $('raidTools').hidden=false;let nextRaid=0;
   const spawnRaid=()=>{if(!liveConnection||!cloud.key){status('Hubungkan LIVE dulu; gunakan Uji raid untuk simulasi.');return false;}const ok=R.spawn(state,crypto.randomUUID(),Date.now());if(ok){publish();status('World Boss muncul!');}else status('Aktifkan raid atau tunggu event sebelumnya selesai.');return ok;};
   for(const k of Object.keys(R.defaults))$(k).onchange=()=>{state.settings[k]=typeof R.defaults[k]==='boolean'?$(k).checked:Number($(k).value);state.settings={...state.settings,...R.config(state.settings)};nextRaid=0;R.tick(state);publish();renderSettings();};
   $('raidSpawn').onclick=spawnRaid;$('raidStop').onclick=()=>{if(R.finish(state,'cancelled',Date.now()))publish();};
   const demo=mode=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',raidPreview:mode});window.open(u.href,'_blank','noopener');};
   $('raidTest').onclick=()=>demo('fight');$('raidIdleTest').onclick=()=>demo('idle');
+  $('mlHeroTools').hidden=false;
+  $('mlHeroMode').onchange=()=>{if(R.live(state.raid)){status('Ganti mode hero setelah raid selesai.');renderSettings();return;}state.settings.mlHeroMode=$('mlHeroMode').checked;if(state.settings.mlHeroMode)ML.warmup();publish();renderSettings();};
+  {
+   $('mlJump').hidden=false;
+   $('mlCount').textContent=ML.ids.length+' karakter · '+ML.additions.length+' baru';
+   const select=$('mlGroup');
+   ML.groups.forEach((group,i)=>select.add(new Option(group.label,String(i))));
+   const members=()=>ML.groups[Number(select.value)].members;
+   const showGroup=()=>{$('mlNames').textContent=members().map(id=>ML.catalog[id].name).join(', ');};
+   select.onchange=showGroup;showGroup();
+   $('mlRaidPreview').onclick=()=>window.open(ML.previewURL(members()[0]),'_blank','noopener');
+  }
   $('raidAssetTest').onclick=()=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',dancePreview:'-1'});window.open(u.href,'_blank','noopener');};
   setInterval(()=>{if(serverStopped||serverStopping)return;const now=Date.now(),c=R.config(state.settings);if(R.tick(state,now))publish('',null,true);if(!liveConnection||!cloud.key||!c.raidEnabled||!c.raidAuto)nextRaid=0;else{if(!nextRaid)nextRaid=now+c.raidInterval*60000;if(now>=nextRaid&&!R.visible(state.raid,now)){if(spawnRaid())nextRaid=now+c.raidInterval*60000;}}const r=state.raid;const label=r?R.names[r.boss]+' • '+r.status+' • '+r.hp+'/'+r.maxHp+' HP • '+R.rank(r).length+' peserta'+(r.winner?' • Juara @'+r.winner.username:''):nextRaid?'Raid otomatis berikutnya '+Math.ceil((nextRaid-now)/60000)+' menit':'Belum ada raid';if($('raidStatus').textContent!==label)$('raidStatus').textContent=label;},250);
  }
+ if(state.settings.mlHeroMode||(raidPreview&&query.get('ml')==='1'))ML.warmup();
  syncAtlas();if(remoteToken)pollOverlay();if(directHost){$("liveOverlayStatus").hidden=false;startLive(directHost,directJWT);}requestAnimationFrame(frame);
 })();

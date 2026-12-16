@@ -145,3 +145,19 @@ Host identity is matched to the connected TikTok username; an ordinary host comm
 
 ### Local Beta 10 — Rooftop Club and music (experimental)
 Enable Music in the local dashboard. Install `app/brave-extension` as an unpacked extension in Brave, pair a dedicated YouTube tab, then allow tab audio capture or use control-only mode. Direct video links work without a key; title searches require a user-provided YouTube Data API key (memory only). Requests `!song`, `!sr` and optional `!artist` share a bounded queue; host `!skip` controls it. Existing avatar commands are reserved. Beat frames are separate from viewer progress; music preferences and queue are stored in `Viewer Euy.data/music.json`. No audio recordings or ad skipping. The Rooftop map is selectable manually, with optional automatic switch during playback. The visual effect uses gentle lighting, shared beat analysis and ten deterministic pose variations, and yields to host announcements/gift/power actions. Actual Brave playback and capture continuity remain experimental; use manual Skip if necessary. Only broadcast music you have permission to use. See `brave-extension/README.md`.
+
+## Beta 20 candidate — raid, navigation and world art
+
+Seven authored combat clips (attack, combo, jump attack, hurt, dodge, victory and cheer), original runtime pixel art for all six bosses with distinct telegraphed effects, and direction-aware strikes. Predictive right-side passing with sticky detours is used for normal and living-world locomotion; static map obstacles remain authoritative. Garden, palm plantation, battlefield and rooftop use finer ground clusters, shaded paving/water, detailed props and animated accents; original map graph and avatar progression are unchanged. Runtime boss art works without the CI-generated sheets, in both web and Windows. Native canvas artwork, not hand-drawn high-resolution game assets or a verified RAEA render. Candidate only until browser visual QA and tests pass.
+
+## Beta 21 — raid combat rules (candidate)
+
+Each original avatar keeps a stable sword, bow or magic class (10 per class). Eligible avatars enter a raid with 100 temporary HP. Boss counterattacks resolve once at each authoritative impact time; recent tappers guard (8 damage) and heal with taps, while passive players take 50–60 damage and can faint. A new accepted tap revives a downed avatar at 50 HP and still applies its original tap damage. Raid health is separate from XP, levels, unlocks and rewards. Existing tap deduplication and winner ranking remain intact. Old snapshots without combat state remain accepted.
+
+Beta 21 presentation: stable melee/front, bow/left rear and magic/right rear slots; actual walk-in before a sword swing, authored bow/cast body poses and aimed projectiles, raid-only HP bar, faint rotation, and tap-triggered get-up. Both account dashboards and the local dashboard expose raid controls; web LIVE still needs its configured provider. Test the isolated preview with `?overlay=1&test=1&raidPreview=fight`. Authoritative boss HP still decrements when a tap is accepted; animation follows it without counting damage twice.
+
+## Beta 21 ML 2
+
+67 hero pixel dengan 1.035 klip. Mode Hero Pixel ML dapat diaktifkan pada dashboard lokal, akun, dan demo. `!hero <nama>`, `!hero auto`, dan `!hero classic` tersedia ketika mode aktif; pilihan dan XP tersimpan. Gunakan galeri hero atau uji raid untuk menguji kelima grup. Serangan memakai kelas melee, bow, magic dan aturan raid Viewer Euy (bukan damage skill ML asli).
+
+Installer tetap memakai port default 17851 dan folder data lama. Jalankan `node --test *.test.js local-bridge/bridge.test.cjs tools/ml-runtime.test.cjs` dan `python3 tools/verify_ml_pages.py`. Pengujian LIVE fisik dan instalasi Windows harus dilakukan pada perangkat.

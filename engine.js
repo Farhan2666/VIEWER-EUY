@@ -1,7 +1,7 @@
 'use strict';
 function createEngine(){
  const P=typeof module!=='undefined'?require('./party'):ViewerParty,R=typeof module!=='undefined'?require('./raid'):ViewerRaid;
- const C=typeof module!=='undefined'?require('./cosmetics'):ViewerCosmetics;
+ const C=typeof module!=='undefined'?require('./cosmetics'):ViewerCosmetics,ML=typeof module!=='undefined'?require('./ml-heroes'):ViewerMLHeroes;
  const roles=["all","follower","friend","moderator","subscriber","trusted","host"];
  const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults,...R.defaults};
  const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null,announcement:null,raid:null});
@@ -39,7 +39,8 @@ function createEngine(){
    case "chat":{
     if(!message)break;
     if((s.settings.blockedWords||[]).some(w=>w&&message.toLowerCase().includes(String(w).toLowerCase())))break;
-    if(command[0]==="!cowok"||command[0]==="!cewek"){v.gender=command[0]==="!cowok"?"male":"female";const previous=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=previous>=30&&outfits(v).includes(previous)?previous:v.base;}
+    if(command[0]==="!hero"&&s.settings.mlHeroMode===true){const hero=ML.resolve(command.slice(1).join(" "));let label="Hero tidak tersedia";if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto"){delete v.mlHero;label="Hero otomatis";}else if(hero==="classic"||ML.valid(hero)){v.mlHero=hero;label=hero==="classic"?"Avatar original":ML.catalog[hero].name;}if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}
+    else if(command[0]==="!cowok"||command[0]==="!cewek"){v.gender=command[0]==="!cowok"?"male":"female";const previous=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=previous>=30&&outfits(v).includes(previous)?previous:v.base;}
     else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];delete v.style;}
     else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){const list=outfits(v),index=Number(command[1])-1;const outfit=list[index]??(list.includes(index)?index:undefined);if(outfit!==undefined){v.outfit=outfit;delete v.style;}}
     else if(command[0]==="!style"&&/^\d+$/.test(command[1]||"")){const ok=C.choose(v,Number(command[1]));if(allowed(s,v,"bubble")){v.bubble=ok?(C.current(v)?.name||"Original")+" equipped":"Style terkunci";v.bubbleAt=now;}}
