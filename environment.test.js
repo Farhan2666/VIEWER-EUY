@@ -5,7 +5,7 @@ test('manual theme persists and automatic theme rotates across time slots',()=>{
  A.equal(V.resolve(manual,0).theme,'city');A.equal(V.resolve(manual,900000).theme,'city');
  const auto={environmentAuto:true,environmentInterval:1};
  A.deepEqual(Array.from({length:3},(_,i)=>V.resolve(auto,i*60000).theme),['garden','palm','battlefield']);
- A.equal(V.resolve(auto,180000).theme,'garden');
+ A.deepEqual([3,4,5,6].map(i=>V.resolve(auto,i*60000).theme),['mbg','kopdes','sd','garden']);
 });
 test('configuration is bounded, weather override independent of automatic theme',()=>{
  const c=V.config({environmentMode:'bad',environmentInterval:0,renderQuality:'bad',environmentTheme:'invalid'});

@@ -5,6 +5,7 @@
  const accountMode=account.mode==="account",localMode=location.hostname==="127.0.0.1"&&query.get("local")==="1";if(account.mode==="demo")document.querySelector("main").hidden=false;
  const R=ViewerRaid,SF=ViewerSpriteFrames,RV=ViewerRaidVisual,C=ViewerCosmetics,ML=ViewerMLHeroes;
  const E=ViewerEngine,M=ViewerMotion,G=ViewerGiftChoreo,F=ViewerFaces,W=ViewerWardrobe,P=ViewerParty,L=ViewerLive,V=ViewerEnvironment,LW=ViewerWorld,$=id=>document.getElementById(id);let key="viewer-euy:demo:v2";
+ let visitPreview=null;
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
  const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
@@ -377,7 +378,7 @@
  if(musicFrame?.playing&&musicFrame.settings.autoClub){environment.theme="rooftop";environment.environmentMode="full";}
  danceClock=MV.clock(danceClock,musicBeat?.locked?musicBeat:null,dt);
  clubEnergy+=( (musicBeat?.energy||0)-clubEnergy)*Math.min(1,dt*2.5);
- if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
+ if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",mbg:"Desa · Dapur MBG",kopdes:"Desa · Kopdes",sd:"Desa · SD Negeri",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
   const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
@@ -474,7 +475,12 @@
    if(a.raidClip){if(!a.mlCombinedVfx)RV.slash(ctx,a,epoch,perf.mode);RV.health(ctx,a);}
    if(!a.musicDance&&!a.raidClip)effects(action,x,y,age,scale);
    }
-   if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
+   if(living){drawLiving.props(ctx,living,Infinity,propCursor,epoch/1000);if(!raid&&!party&&!announcement){
+     const testing=!overlay&&visitPreview?.theme===environment.theme&&epoch-visitPreview.start<12000;
+     const age=testing?(epoch-visitPreview.start)/1000:LW.visitAt(environment.theme,epoch);
+     if(age!==null)drawLiving.visit(ctx,living,age,draw);
+    }
+    drawLiving.finish(ctx,living,environment,epoch/1000,perf);}
    for(const a of draw)if(powered.has(a.v.id))powerFront(a,perf,w);
    for(const a of gifts){if(fullGiftFx.has(a.v.id))giftEffects(a,perf);else giftFallback(a);}
    if(dancePreview)text(fitLabel("DEMO DANCE"+(previewGift?" + GIFT":"")+" • "+(previewMode<0?"AUTO":MV.danceNames[previewMode]),Math.max(60,w-30),12),w/2,20,12,"#e2cbff");
@@ -524,6 +530,14 @@
   $("levelPreview").onclick=()=>{if(liveConnection){status("Putuskan mode LIVE sebelum simulasi.");return;}for(let i=0;i<12;i++){const gender=i<6?"male":"female",lv=[1,10,20,30,40,50][i%6],username="style_"+(gender==="male"?"m":"f")+"_"+lv,id="demo:"+username;const v=E.apply(state,{id,type:"join",username,roles:["follower"]}).viewer;v.base=gender==="male"?1:15;v.gender=gender;v.xp=12*(lv-1)**2;v.level=lv;v.outfit=lv===1?v.base:29+lv/10;v.accessory=0;v.action="idle";}publish();status("12 avatar demo dengan level 1–50. Data viewer lain tidak diubah.");};
   $("resetAtlas").onclick=()=>{state.atlas="";$("atlas").value="";atlasSource="";syncAtlas();publish();status("30 avatar bawaan dan ekspresi pixel aktif.");};
   $("atlas").onchange=()=>{const file=$("atlas").files[0];if(!file||file.type!=="image/png"||file.size>1000000){status("Pilih atlas PNG maksimal 1 MB");return}let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{if(im.width!==360||im.height!==88){status("Atlas harus 360 × 88");return}state.atlas=reader.result;if(publish())status("Atlas 30 karakter dimuat")};im.onerror=()=>status("PNG tidak valid");im.src=reader.result};reader.readAsDataURL(file)};
+  if($("visitTest"))$("visitTest").onclick=()=>{
+   const env=V.resolve(state.settings);
+   if(!['mbg','kopdes','sd','palm'].includes(env.theme)||!['full','light'].includes(env.environmentMode)||!env.previewEnabled){
+    status('Aktifkan pratinjau dan pilih Dapur MBG, Kopdes, SD Negeri atau Hutan Sawit di mode Dunia (bagian bawah) atau Dunia penuh.');return;
+   }
+   if(R.visible(state.raid,Date.now())||P.active(state,Date.now())||P.announcementActive(state,Date.now())){status('Tunggu sampai event utama selesai.');return;}
+   visitPreview={theme:env.theme,start:Date.now()};status('Uji kunjungan 12 detik di pratinjau saja.');
+  };
   for(const k of Object.keys(V.defaults))$(k).onchange=()=>{const el=$(k);state.settings={...state.settings,...V.config({...state.settings,[k]:typeof V.defaults[k]==="boolean"?el.checked:el.value,...(k==="environmentTheme"?{environmentAuto:false}:{})})};if(k==="environmentTheme")$("environmentAuto").checked=false;if(k==="previewEnabled"&&!state.settings.previewEnabled)ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);publish();};
   renderSettings();renderTable();
   if(localMode){
