@@ -196,7 +196,14 @@ function Install-Viewer([int]$PreferredPort) {
     }
 
     if (Test-Path -LiteralPath $previous) {
-        try { [IO.Directory]::Delete($previous, $true) }
+        try {
+            if ($Verify) { [IO.Directory]::Delete($previous, $true) }
+            else {
+                $archive = "$root.rollback.$([guid]::NewGuid())"
+                Move-ViewerDirectory $previous $archive
+                Write-Host "Cadangan aplikasi: $archive"
+            }
+        }
         catch { Write-Warning "Instalasi berhasil. Cadangan masih ada di $previous." }
     }
     if (!$Verify) {

@@ -4,7 +4,7 @@ const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../a
 const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs'),{createMusic}=require('./music.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
-const staticFiles=new Set(['index.html','playlist.html','playlist-overlay.js','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','ml-heroes.js','hero-preview.html','README.md']);
+const staticFiles=new Set(['studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','ml-heroes.js','hero-preview.html','README.md']);
 async function read(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1000000)throw Error('Request terlalu besar');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
@@ -62,7 +62,7 @@ async function main(){
    const spriteFile=/^map-lite\/(?:garden|palm|battlefield|rooftop|mbg|kopdes|sd)\.webp$/.test(file)||/^assets\/ml-heroes\/[a-z-]+\/[a-z0-9_-]+\.png$/.test(file)||file==='assets/ml-heroes/portraits.png'||file==='assets/ml-heroes/catalog.json'||file==='assets/roster-30.png'||file==='assets/wardrobe-v17.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
    if(req.method!=='GET'||(!staticFiles.has(file)&&!spriteFile))return json(404,{error:'Tidak ditemukan'});
    if(spriteFile&&!fs.existsSync(path.join(root,file)))return json(404,{error:'Sprite belum dibangun'});
-   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});
+   res.writeHead(200,{'Content-Type':file.endsWith('.css')?'text/css; charset=utf-8':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});
    fs.createReadStream(path.join(root,file)).on('error',()=>res.destroy()).pipe(res);
   }catch(e){if(!res.headersSent)json(400,{error:'Permintaan lokal gagal'});else res.destroy();}
  });

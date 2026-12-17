@@ -41,7 +41,8 @@ const ViewerMLHeroes=(()=>{
  const previewURL=id=>'/?overlay=1&test=1&local=1&raidPreview=fight&ml=1&mlGroup='+groupFor(id);
  const dirMap={front:'S','front-right':'SE',right:'E','back-right':'NE',back:'N','back-left':'NW',left:'W','front-left':'SW'};
  const cache=new Map(),loading=new Map(),failed=new Set(),lastPose=new WeakMap();
- const LIMIT=128*1024*1024,rows=typeof document!=='undefined'&&typeof document.createElement==='function';
+ const compact=typeof navigator!=="undefined"&&(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.deviceMemory<=4);
+ const LIMIT=(compact?48:128)*1024*1024,rows=typeof document!=='undefined'&&typeof document.createElement==='function';
  let bytes=0,portraits=null;
  // A single sheet covers the first pose of every character while bigger pages decode.
  function warmup(){
@@ -83,7 +84,7 @@ const ViewerMLHeroes=(()=>{
   if(!load)return null;
   const pending=loading.get(page.url);
   if(pending){pending.wanted.add(row);return null;}
-  if(loading.size>=4)return null;
+  if(loading.size>=(compact?2:4))return null;
   const im=new Image(),wanted=new Set([row]);
   loading.set(page.url,{im,wanted});
   im.onload=()=>{
