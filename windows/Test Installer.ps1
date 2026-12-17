@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.21-ml.2') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.21-ml.3') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -73,6 +73,12 @@ try {
         throw 'The launcher did not reopen the saved port.'
     }
     $page = Invoke-WebRequest "$url/?demo=1&local=1" -UseBasicParsing
+    if ($page.Content -notmatch 'visitTest' -or $page.Content -notmatch 'mobile1') { throw 'HD village or compact renderer missing.' }
+    foreach ($theme in @('garden','palm','battlefield','rooftop','mbg','kopdes','sd')) {
+        $bg = Invoke-WebRequest "$url/map-lite/$theme.webp" -UseBasicParsing
+        if ($bg.StatusCode -ne 200 -or $bg.Headers['Content-Type'] -notcontains 'image/webp' -or $bg.RawContentLength -lt 1000) { throw "Invalid map $theme" }
+    }
+    if ((Invoke-WebRequest "$url/ml-heroes.js" -UseBasicParsing).StatusCode -ne 200) { throw 'ML script missing.' }
     if ($page.Content -notmatch 'stopServer' -or $page.Content -notmatch 'living-world.js' -or $page.Content -notmatch 'value="palm"') { throw 'Beta 6 dashboard controls missing.' }
     if ((Invoke-WebRequest "$url/living-world.js" -UseBasicParsing).Content -notmatch 'ViewerWorld') { throw 'Living world script missing.' }
     if ($page.Content -notmatch 'giftFxTest' -or (Invoke-WebRequest "$url/motion.js" -UseBasicParsing).Content -notmatch 'giftfx' -or (Invoke-WebRequest "$url/live.js" -UseBasicParsing).Content -notmatch 'gift-preview') { throw 'Beta 7 gift runtime missing.' }

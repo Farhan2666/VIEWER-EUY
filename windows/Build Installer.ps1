@@ -31,9 +31,11 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'sprites') -Destination $appRoot -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'assets') -Destination $appRoot -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot 'brave-extension') -Destination $appRoot -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'map-lite') -Destination $appRoot -Recurse -Force
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 21 - Windows x64'
+        'Viewer Euy Local 0.9.0 Beta 21 ML 3 - Windows x64'
+        'Pembaruan ML 3: tujuh map HD, kunjungan desa, 67 hero dan perbaikan tampilan ringan.'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
         'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'

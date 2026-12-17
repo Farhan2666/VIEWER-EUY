@@ -59,10 +59,10 @@ async function main(){
    }
    if(u.pathname==='/'&&req.method==='GET'&&!u.search){res.writeHead(302,{Location:'/?demo=1&local=1'});return res.end();}
    const file=u.pathname==='/'?'index.html':u.pathname.slice(1);
-   const spriteFile=/^assets\/ml-heroes\/[a-z-]+\/[a-z0-9_-]+\.png$/.test(file)||file==='assets/ml-heroes/portraits.png'||file==='assets/ml-heroes/catalog.json'||file==='assets/roster-30.png'||file==='assets/wardrobe-v17.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
+   const spriteFile=/^map-lite\/(?:garden|palm|battlefield|rooftop|mbg|kopdes|sd)\.webp$/.test(file)||/^assets\/ml-heroes\/[a-z-]+\/[a-z0-9_-]+\.png$/.test(file)||file==='assets/ml-heroes/portraits.png'||file==='assets/ml-heroes/catalog.json'||file==='assets/roster-30.png'||file==='assets/wardrobe-v17.png'||/^sprites\/(?:[0-2][0-9]-(?:move|battle|dance|gift)|boss-[0-5])\.png$/.test(file)||file==='sprites/manifest.json';
    if(req.method!=='GET'||(!staticFiles.has(file)&&!spriteFile))return json(404,{error:'Tidak ditemukan'});
    if(spriteFile&&!fs.existsSync(path.join(root,file)))return json(404,{error:'Sprite belum dibangun'});
-   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});
+   res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':file.endsWith('.json')?'application/json; charset=utf-8':'text/plain; charset=utf-8'});
    fs.createReadStream(path.join(root,file)).on('error',()=>res.destroy()).pipe(res);
   }catch(e){if(!res.headersSent)json(400,{error:'Permintaan lokal gagal'});else res.destroy();}
  });
