@@ -213,7 +213,7 @@
  }
  function paintBubble(m,box,anchor){
   const {x,y,w,h}=box,tail=M.clamp(anchor.x,x+7,x+w-7);
-  if(!m.image){const im=document.createElement("canvas");im.width=Math.ceil(w*2);im.height=Math.ceil(h*2);const c=im.getContext("2d");c.scale(2,2);c.fillStyle="#fff";c.beginPath();c.roundRect(0,0,w,h,7);c.fill();c.font="600 12px system-ui";c.fillStyle="#202131";c.textAlign="center";c.textBaseline="middle";m.lines.forEach((line,i)=>c.fillText(line,w/2,12+i*15));m.image=im;}
+  if(!m.image){const im=document.createElement("canvas");im.width=Math.ceil(w*2);im.height=Math.ceil(h*2);const c=im.getContext("2d");c.scale(2,2);c.fillStyle="#fff";c.beginPath();c.roundRect?c.roundRect(0,0,w,h,7):c.rect(0,0,w,h);c.fill();c.font="600 12px system-ui";c.fillStyle="#202131";c.textAlign="center";c.textBaseline="middle";m.lines.forEach((line,i)=>c.fillText(line,w/2,12+i*15));m.image=im;}
   ctx.drawImage(m.image,x,y,w,h);ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(tail-4,y+h-1);ctx.lineTo(tail+4,y+h-1);ctx.lineTo(tail,y+h+5);ctx.fill();
  }
  function drawBubbles(draw,w,h,epoch){
@@ -320,7 +320,7 @@
   const host=state.viewers[party.hostId];if(!host)return;
   ctx.save();ctx.font="bold 12px system-ui";let label=(party.tier==="big"?"PARTY! ":"Gift! ")+"@"+host.username.replace(/^@/,"")+(c.comboEnabled&&party.combo>1?" ×"+party.combo:"");
   label=fitLabel(label,w-28,12);const width=Math.min(w-12,ctx.measureText(label).width+24);
-  ctx.fillStyle="#30263b";ctx.beginPath();ctx.roundRect((w-width)/2,5,width,23,8);ctx.fill();ctx.fillStyle="#ffdc85";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,w/2,16);ctx.restore();
+  ctx.fillStyle="#30263b";ctx.beginPath();ctx.roundRect?ctx.roundRect((w-width)/2,5,width,23,8):ctx.rect((w-width)/2,5,width,23);ctx.fill();ctx.fillStyle="#ffdc85";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,w/2,16);ctx.restore();
  }
  const reactionActions=new Set(["chat","gift","dance","coins","peek","levelup","hearts","wave","jump","cheer","clap","spin","sit","sleep","panic"]);
  const happyActions=new Set(["gift","dance","coins","peek","levelup","wave","jump","cheer","clap","spin"]);
@@ -328,9 +328,22 @@
  const ambientSocial=M.idleSocial();
  let canvasRatio=0,canvasPainted=false,previewInView=true,frameDue=0,paintCount=0,metricAt=performance.now(),lastStatusAt=0,budget={level:0,slow:0,fast:0,changed:performance.now()};
  if(!overlay&&typeof IntersectionObserver==="function")new IntersectionObserver(([entry])=>{previewInView=entry.isIntersecting;}).observe(canvas);
+ const phone=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad/i.test(navigator.userAgent);
+ let failures=0;
+ canvas.addEventListener('contextrestored',()=>{canvasRatio=0;drawLiving.recover();});
  function frame(now){
+  try{paintFrame(now);}
+  catch(error){
+   if(!failures)console.error('Viewer Euy render',error);
+   failures++;drawLiving.recover();canvasRatio=0;
+   if(!overlay)status('Memulihkan tampilan dengan mode hemat grafis.');
+   setTimeout(()=>requestAnimationFrame(frame),Math.min(2000,100*failures));
+  }
+ }
+ function paintFrame(now){
  if(serverStopped)return;
- const started=performance.now(),cfg=V.config(state.settings),perf=V.profile(cfg.renderQuality,budget.level,!overlay),interval=1000/perf.fps;
+ const started=performance.now(),cfg=V.config(state.settings),perf=V.profile(cfg.renderQuality,budget.level,!overlay),interval=1000/(phone?Math.min(30,perf.fps):perf.fps);
+ perf.mobile=phone;
  if(!frameDue||now-frameDue>250)frameDue=now;
  if(now+1<frameDue){requestAnimationFrame(frame);return;}
  frameDue=Math.max(frameDue+interval,now-interval+1);
@@ -381,7 +394,7 @@
  if(!overlay&&now-lastStatusAt>=1000){lastStatusAt=now;$("environmentStatus").textContent="Tema aktif: "+({garden:"Taman air mancur",palm:"Hutan sawit",battlefield:"Medan peperangan",rooftop:"Rooftop Club",mbg:"Desa · Dapur MBG",kopdes:"Desa · Kopdes",sd:"Desa · SD Negeri",village:"Desa klasik",beach:"Pantai klasik",city:"Kota malam klasik",snow:"Salju klasik"}[environment.theme])+(environment.environmentAuto?" (otomatis)":" (manual)");$("renderStatus").textContent=cfg.previewEnabled?"Preview: "+Math.round(paintCount*1000/Math.max(1,now-metricAt))+" FPS • kualitas "+perf.mode:"Preview dijeda; overlay tetap aktif.";metricAt=now;paintCount=0;}
  if((overlay||cfg.previewEnabled&&previewInView)&&w>50&&h>85){
   // Keep a full HD overlay sharp without spending four times the fill on high-DPI displays.
-  const dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(perf.pixels/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+  const dpr=Math.min(devicePixelRatio||1,phone?1.5:2,Math.sqrt((phone?Math.min(680000,perf.pixels):perf.pixels)/(w*h))),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvasRatio!==dpr||canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;canvasRatio=dpr;labelDensity=dpr>=1.5?2:1;}
   const raid=R.visible(state.raid,epoch),announcement=P.announcementActive(state,epoch),party=announcement?null:P.active(state,epoch),visible=current(party,epoch);
   if(canvasPainted||visible.length||party||raid||environment.environmentMode!=="off")ctx.clearRect(0,0,w,h);
@@ -492,7 +505,7 @@
   const stats=drawBubbles(draw,w,h,epoch);
   if(announcement&&!raid){const host=state.viewers[announcement.hostId];if(host?.bubble)text(fitLabel("HOST: "+host.bubble,Math.max(60,w-30),13),w/2,20,13,"#ffdb83");}
   if(!overlay&&$("capacity")){let label=draw.length+" avatar · "+stats.shown+" komentar tampil · "+stats.waiting+" menunggu"+(party?" · Pesta "+party.tier:"");if($("capacity").textContent!==label)$("capacity").textContent=label;}
-  paintCount++;if(cfg.renderQuality==="auto")budget=V.frameBudget(budget,performance.now()-started,gap,now);
+  failures=0;paintCount++;if(cfg.renderQuality==="auto")budget=V.frameBudget(budget,performance.now()-started,gap,now);
  }if(!overlay&&galleryDirty)renderGallery();last=now;requestAnimationFrame(frame);}
  let tableInView=true,tableDirty=false,tableTimer=null;
  function scheduleTable(){

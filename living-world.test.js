@@ -36,7 +36,27 @@ test('renderer caches ground and depth sprites',()=>{
  let count=0,composites=0;
  const ctx={fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},ellipse(){},save(){},restore(){},translate(){},scale(){},rect(){},clip(){},drawImage(){composites++;}};
  const r=W.createRenderer(()=>{count++;return {getContext:()=>ctx};}),e=V.resolve({environmentTheme:'palm',environmentAuto:false,environmentMode:'full',environmentTime:'night'},0),s=W.scene(960,540,e),perf=V.profile('low');
- r.base(ctx,s,0,perf,960,540);const created=count;A.equal(created,1+s.map.props.length);
+ r.base(ctx,s,0,perf,960,540);const created=count;A.equal(created,1);
  let cursor=r.props(ctx,s,270,0,0);A.ok(cursor>0&&cursor<s.map.props.length);cursor=r.props(ctx,s,Infinity,cursor,0);A.equal(cursor,s.map.props.length);r.finish(ctx,s,e,0,perf);
- r.base(ctx,s,1,perf,960,540);A.equal(count,created);A.ok(composites>=s.map.props.length+2);
+ r.base(ctx,s,1,perf,960,540);A.equal(count,created);A.ok(composites>=s.map.props.length);
+});
+test('phone full garden never requires a full HD surface, including after map switches',()=>{
+ const fake={fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},ellipse(){},save(){},restore(){},translate(){},scale(){},rect(){},clip(){},drawImage(){}};
+ const buffers=[];
+ const r=W.createRenderer(()=>{const b={getContext:()=>fake};buffers.push(b);return b;});
+ for(const theme of [...W.themes,'garden']){
+  const s=W.scene(360,300,{theme,environmentMode:'full'});
+  r.base(fake,s,0,{mobile:true,mode:'high',effects:4},360,300);
+  A.equal(r.props(fake,s,Infinity,0,0),s.map.props.length);
+  A.equal(buffers.filter(b=>b.width>1).length,1);
+  A.ok(buffers.at(-1).width*buffers.at(-1).height<300000);
+ }
+});
+test('unavailable 2D canvas falls back to immediate garden drawing',()=>{
+ let draws=0;
+ const c={fillRect(){draws++},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},ellipse(){},save(){},restore(){},translate(){},scale(){},rect(){},clip(){}};
+ const r=W.createRenderer(()=>({getContext:()=>null}));
+ const s=W.scene(960,540,{theme:'garden',environmentMode:'full'});
+ r.base(c,s,1,{effects:1},960,540);
+ A.equal(r.props(c,s,Infinity,0,1),s.map.props.length);A.ok(draws>20);
 });

@@ -70,14 +70,14 @@ function createLivingWorld(){
  }
  // Wall time, shared by dashboard and overlay. One regular visit plus an occasional encore.
  function visitAt(theme,ms){
-  if(!Object.hasOwn(visits,theme))return null;
+  if(!Object.prototype.hasOwnProperty.call(visits,theme))return null;
   const minute=Math.floor(ms/60000),t=ms/1000-minute*60,n=minute*7+Object.keys(visits).indexOf(theme);
   const start=t<32?5+noise(n)*13:noise(n+19)<.35?34+noise(n+9)*9:Infinity;
   return t>=start&&t<start+12?t-start:null;
  }
  function renderVisit(c,s,age,art,targets=[],landings=[]){
   const theme=s.map.theme;
-  if(!art||age==null||age<0||age>=12||!Object.hasOwn(visits,theme))return;
+  if(!art||age==null||age<0||age>=12||!Object.prototype.hasOwnProperty.call(visits,theme))return;
   const [key,name,label,item]=visits[theme],palm=theme==='palm';
   const move=Math.min(1,age/2,(12-age)/2),x=240,y=(palm?55:78)+move*(palm?21:40);
   c.save();c.beginPath();c.rect(s.left,s.top,s.width,s.height);c.clip();
@@ -563,33 +563,75 @@ function createLivingWorld(){
   }
  }
  function createRenderer(makeCanvas){
-  const cache=new Map();
-  let art=null;
+  let active=null,art=null,compact=false,forced=false;
+  const release=im=>{if(im&&im.getContext){im.width=im.height=1;}};
+  function reset(){
+   if(active){release(active.atlas);release(active.ground);}
+   active=null;
+  }
   if(typeof Image!=='undefined'){
    const pending={};
    Promise.all(Object.entries({...worldTextures,...villageImages}).map(([key,src])=>new Promise((resolve,reject)=>{
     const im=pending[key]=new Image();
     im.onload=resolve;im.onerror=reject;im.src='data:image/webp;base64,'+src;
-   }))).then(()=>{art=pending;cache.clear();}).catch(()=>{}); // vector fallback for old browsers
+   }))).then(()=>{art=pending;if(active)active.dirty=true;}).catch(()=>{});
+  }
+  function liteGround(a){
+   if(typeof Image==='undefined')return;
+   const im=new Image();
+   im.decoding='async';
+   im.onload=()=>{if(active===a)a.ground=im;};
+   im.onerror=()=>{if(active===a)a.failed=true;};
+   im.src='map-lite/'+a.theme+'.webp';
   }
   function get(m){
-   if(cache.has(m.theme))return cache.get(m.theme);
-   const ground=makeCanvas(),gc=ground.getContext('2d');
-   const scale=gc.createLinearGradient?4:1;
-   ground.width=WIDTH*scale;ground.height=HEIGHT*scale;
-   gc.scale(scale,scale);gc.imageSmoothingEnabled=false;
-   if(scale===4)terrain(gc,m,art);else box(gc,0,0,WIDTH,HEIGHT,m.grass);
-   const sprites=m.props.map(p=>{
-    const im=makeCanvas();im.width=96*2;im.height=84*2;
-    const c=im.getContext('2d');c.scale(2,2);c.imageSmoothingEnabled=false;sprite(c,p,m,art);return im;
-   });
-   if(cache.size>=2)cache.delete(cache.keys().next().value);
-   const item={ground,sprites};cache.set(m.theme,item);return item;
+   if(!active||active.theme!==m.theme||active.compact!==compact){
+    reset();
+    active={theme:m.theme,compact,dirty:true,ground:null,atlas:null};
+    if(compact)liteGround(active);
+   }
+   const a=active;
+   if(!a.dirty)return a;
+   a.dirty=false;
+   if(!compact){
+    try{
+     const ground=a.ground||makeCanvas();a.ground=ground;
+     ground.width=WIDTH*4;ground.height=HEIGHT*4;
+     const gc=ground.getContext('2d');
+     if(!gc)throw Error('terrain canvas');
+     gc.scale(4,4);gc.imageSmoothingEnabled=false;
+     if(gc.createLinearGradient)terrain(gc,m,art);else box(gc,0,0,WIDTH,HEIGHT,m.grass);
+    }catch(err){
+     forced=compact=true;return get(m);
+    }
+   }
+   // Reuse one texture for all props instead of allocating a canvas per tree.
+   a.r=compact?1:2;
+   try{
+    const atlas=a.atlas||makeCanvas();a.atlas=atlas;
+    atlas.width=576*a.r;atlas.height=Math.ceil(m.props.length/6)*84*a.r;
+    const ctx=atlas.getContext('2d');if(!ctx)throw Error('atlas canvas');
+    ctx.scale(a.r,a.r);ctx.imageSmoothingEnabled=false;
+    m.props.forEach((p,i)=>{
+     ctx.save();ctx.translate(i%6*96,Math.floor(i/6)*84);
+     ctx.beginPath();ctx.rect(0,0,96,84);ctx.clip();sprite(ctx,p,m,art);ctx.restore();
+    });
+   }catch(err){release(a.atlas);a.atlas=null;}
+   return a;
   }
   function base(c,s,t,perf,w,h){
+   compact=forced||!!perf.mobile||perf.mode==='low'||(w<800&&typeof Image!=='undefined');
    const m=s.map,a=get(m);if(s.full)box(c,0,0,w,h,m.theme==='rooftop'?'#151c33':'#263c30');
-   c.save();c.imageSmoothingEnabled=false;c.drawImage(a.ground,s.left,s.top,s.width,s.height);
+   c.save();c.imageSmoothingEnabled=false;
+   if(a.ground)c.drawImage(a.ground,s.left,s.top,s.width,s.height);
    c.translate(s.left,s.top);c.scale(s.unit,s.unit);
+   if(!a.ground){
+    box(c,0,0,WIDTH,HEIGHT,m.grass);
+    for(const p of m.paths)box(c,p.x,p.y,p.w,p.h,'#cbb081');
+    for(const r of m.water)box(c,r.x,r.y,r.w,r.h,'#347f91');
+    for(const r of m.bridges)box(c,r.x,r.y,r.w,r.h,'#bb9864');
+    if(art&&districts.includes(m.theme))place(c,art,({mbg:'dapur_mbg',kopdes:'kopdes',sd:'sd_negeri'})[m.theme],240,78,71);
+   }
    // A handful of subtle animated ground details; expensive terrain is cached.
    if(m.theme==='rooftop'){for(let i=0;i<16;i++){const k=(i+Math.floor(t*3))%4;box(c,24+i*27,40,4,2,['#bdb5d9','#e7bb8e','#789fca','#ac91cf'][k]);}}
    for(let i=0;i<Math.min(perf.effects,12);i++)for(const r of m.water){
@@ -599,13 +641,15 @@ function createLivingWorld(){
    c.restore();
   }
   function props(c,s,depth,cursor,t){
-   const {sprites}=get(s.map);c.save();c.translate(s.left,s.top);c.scale(s.unit,s.unit);c.imageSmoothingEnabled=false;
+   const {atlas,r:res}=get(s.map);c.save();c.translate(s.left,s.top);c.scale(s.unit,s.unit);c.imageSmoothingEnabled=false;
    while(cursor<s.map.props.length&&s.top+s.map.props[cursor].y*s.unit<=depth){
-    const p=s.map.props[cursor],image=sprites[cursor];
-    if((p.type==='tree'||p.type==='palm')&&c.transform){
+    const p=s.map.props[cursor],sx=cursor%6*96*res,sy=Math.floor(cursor/6)*84*res;
+    if(!atlas){
+     c.save();c.translate(p.x-48,p.y-58);sprite(c,p,s.map,art);c.restore();
+    }else if((p.type==='tree'||p.type==='palm')&&c.transform){
      c.save();c.translate(p.x,p.y);c.transform(1,0,Math.sin(t*1.6+p.x*.08)*(p.type==='palm'?.023:.011),1,0,0);
-     c.drawImage(image,-48,-58,96,84);c.restore();
-    }else c.drawImage(image,p.x-48,p.y-58,96,84);
+     c.drawImage(atlas,sx,sy,96*res,84*res,-48,-58,96,84);c.restore();
+    }else c.drawImage(atlas,sx,sy,96*res,84*res,p.x-48,p.y-58,96,84);
     if(p.type==='fountain'){
      for(let i=0;i<8;i++){const phase=(t*.95+i/8)%1,dx=(i%2?1:-1)*(2+phase*11),dy=-43+phase*29;box(c,p.x+dx,p.y+dy,1+(i%3===0?1:0),3,'#d0f5ed');}
      const r=4+(t*8)%10;stroke(c,'#b2e1dc',1,[[p.x-r,p.y-5],[p.x-r/2,p.y-3],[p.x+r/2,p.y-3],[p.x+r,p.y-5]]);
@@ -639,7 +683,7 @@ function createLivingWorld(){
    lastAge=age;lastTheme=s.map.theme;
    renderVisit(c,s,age,art,targets,landings);
   }
-  return {base,props,finish,visit};
+  return {base,props,finish,visit,reset,recover(){forced=true;reset();}};
  }
  return {visitAt,WIDTH,HEIGHT,themes,maps,scene,toMap,toScreen,nearest,segment,route,constrain,enter:init,advance,toward,createRenderer};
 }
