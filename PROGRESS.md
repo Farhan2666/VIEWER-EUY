@@ -1,2 +1,5 @@
 # Viewer Euy Beta 22 · 17 Desember 2026
 Base b05e1d9 (Lokal 3), main b3f3499 (Lokal 2). Dashboard studio.js + studio.css reuses legacy controls. Windows and web use identical sources. Local profiles in browser per origin and account. Drag/resize applies to world canvas, including anchored FX, not external playlist sources. Local update notification uses public version.json and requires manual install. Run node --test *.test.js local-bridge/*.test.cjs tools/ml-runtime.test.cjs. Chromium desktop/mobile viewport and local bridge tested including map changes, preset reload and studioBox projection. Before stable release verify Windows installation, LIVE, music bridge and physical Android. Never package Paket.data or credentials.
+
+## Beta 22.1
+Dashboard keeps demo controls and avatar spacing visible in both modes. Avatar > Tampilan groups scale, cap and bubble spacing. Event > Simulator permits confirmed deletion scoped to demo: accounts. Hidden advanced settings now expand inline. Prior release 6ada86e. Production promotion still pending.

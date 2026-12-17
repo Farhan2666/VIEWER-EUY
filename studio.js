@@ -38,13 +38,57 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  live.querySelector('h2').textContent='TikTok LIVE';
  live.querySelectorAll('p:not([id])').forEach(e=>e.className='simpleHide');
  oldPreview.querySelector('h2').textContent='Uji avatar';oldPreview.append(sec('msg')); // both sets of simulator controls
+ // Keep original inputs and listeners, including preset and local sync.
+ const tools=create('section','<div class="demoRow"><button id="demoAdd">+ 8 avatar demo</button><button id="demoClear">Bersihkan demo</button><button id="demoMore">Simulator</button></div>','avatarTools');
+ $('left').insertBefore(tools,presets);
+ $('demoAdd').onclick=()=>$('seed').click();
+ $('demoClear').onclick=()=>$('clearDemo').click();
+ $('demoMore').onclick=()=>go('Event','Simulator');
+ $('clearDemo').textContent='Bersihkan avatar demo';
+ $('demoClear').title=$('clearDemo').title='Keluarkan avatar demo dari layar. Level dan XP tetap tersimpan.';
+ const distance=$('avatarSpacing').closest('label');
+ const hint=distance.nextElementSibling;
+ hint.textContent='0% bebas · 55% seimbang · 100% renggang';
+ distance.firstChild.textContent='Jarak avatar ';
+ tools.append(distance,hint);
+ $('avatarSpacing').addEventListener('input',()=>$('avatarSpacingValue').textContent=$('avatarSpacing').value+'%');
+ const layout=create('section','<h2>Tampilan avatar</h2>','avatarLayout');
+ work.append(layout);
+ for(const id of ['scale','limit','spacing','expressions','nickname','username'])layout.append($(id).closest('label'));
+ const jump=create('button','Atur jarak avatar di Dashboard');jump.onclick=()=>{go('Dashboard');$('avatarSpacing').focus();tools.scrollIntoView({block:'center'})};layout.append(jump);
+ const more=create('button','Ukuran & batas avatar');more.onclick=()=>go('Avatar','Tampilan');tools.append(more);
+ sec('partyTest').querySelector('h2').after($('giftReward').closest('label'));
+ for(const [id,unit] of [['scale','×'],['spacing',' px']]){
+  const input=$(id),value=create('output');input.before(value);
+  const update=()=>value.textContent=input.value+unit;input.addEventListener('input',update);update();
+ }
+ oldPreview.querySelector('.row').after($('capacity'),$('status'));
+ const erase=create('button','Hapus data demo','eraseDemo');
+ $('clearDemo').after(erase);
+ erase.onclick=()=>{
+  const state=get(),ids=Object.keys(state.viewers).filter(id=>id.startsWith('demo:'));
+  if(!ids.length)return say('Tidak ada data demo.');
+  if(ViewerRaid.live(state.raid))return say('Tunggu hingga raid berakhir.');
+  if(!confirm('Hapus '+ids.length+' akun demo beserta XP dan levelnya? Data penonton LIVE tetap tersimpan.'))return;
+  for(const id of ids)delete state.viewers[id];
+  const demo=id=>typeof id==='string'&&id.startsWith('demo:');
+  if(demo(state.announcement?.hostId))state.announcement=null;
+  if(demo(state.party?.hostId))state.party=null;
+  else if(state.party)state.party.participants=state.party.participants.filter(id=>!demo(id));
+  for(const v of Object.values(state.viewers))if(Array.isArray(v.familiar))v.familiar=v.familiar.filter(x=>!demo(x?.id));
+  if(publish())say('Data demo dihapus.');
+ };
+
+ $('renderStatus').hidden=true;
+ const roster=create('details','<summary>Daftar hero dan perintah</summary>');$('mlNames').before(roster);roster.append($('mlNames'));
+ const help=create('details','<summary>Panduan perintah simulator</summary>');const commands=sec('msg').querySelector('p');if(commands){commands.before(help);help.append(commands)}
  const info=create('section','<h2>Antarmuka</h2><label>Aksen <select id="accent"><option>Emerald</option><option>Biru</option><option>Ungu</option><option>Emas</option></select></label><p>Alt + P untuk preview, Alt + D untuk dashboard, Alt + M untuk musik lokal. Tekan / untuk mencari.</p><div id="updates"></div>');
  const links=create('section','<h2>Output siaran</h2><div class="row" id="links"></div><p>Atur posisi dunia di Dashboard. Samakan rasio sumber di Studio dengan preview. Playlist memakai sumber terpisah.</p>');
  for(const id of ['open','copy','liveCopy','studioTest']){const b=create('button');b.textContent=$(id).textContent;b.hidden=$(id).hidden;b.onclick=()=>$(id).click();links.querySelector('#links').append(b)}
  const pages={
  Dashboard:{Utama:home},
  Penonton:{Daftar:sec('viewers'),Akses:sec('permissions')},
- Avatar:{Hero:sec('mlHeroMode'),Outfit:sec('styleGallery'),Atlas:sec('atlas')},
+ Avatar:{Tampilan:layout,Hero:sec('mlHeroMode'),Outfit:sec('styleGallery'),Atlas:sec('atlas')},
  Dunia:{'Map & performa':sec('environmentMode')},
  Event:{'Boss raid':sec('raidSpawn'),Simulator:oldPreview},
  Gift:{'Gift & pesta':sec('partyTest')},
@@ -66,6 +110,8 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
   if([0,4,7].includes(i))sidebar.append(create('small',['STUDIO','INTERAKSI','SISTEM'][[0,4,7].indexOf(i)]));
   const b=create('button','<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg><span>'+name+'</span>');b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>go(name);sidebar.append(b);buttons[name]=b;
  });
+ for(const term of ['hapus avatar demo','bersihkan demo','sembunyikan demo'])search.set(term,['Dashboard','Utama',$('demoClear')]);
+ search.set('jarak avatar',['Dashboard','Utama',distance]);
  for(const k of search.keys())$('features').append(new Option(k,k));
  header.hidden=true;
  const history=create('section','<h2>Aktivitas terbaru</h2><div id="activity"></div>');
@@ -85,13 +131,14 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  main.addEventListener('click',e=>{if(small.matches&&!sidebar.contains(e.target)&&e.target!==$('menu'))compact(true)},true);
  function go(name,label){
   const items=pages[name];if(!buttons[name])return;
+  for(const id of ['scale','spacing'])$(id).dispatchEvent(new Event('input'));
   label??=Object.keys(items)[0];nodes.forEach(n=>n.hidden=n!==items[label]);
   for(const k in buttons)buttons[k].classList.toggle('active',k===name);
   $('heading').textContent=name;tabs.replaceChildren();tabs.hidden=Object.keys(items).length<2;
   for(const k in items){const b=create('button');b.textContent=k;b.classList.toggle('activeTab',k===label);b.onclick=()=>go(name,k);tabs.append(b)}
   if(small.matches)compact(true);window.scrollTo(0,0);
  }
- function find(){const q=$('find').value.trim().toLowerCase();if(!q)return;const match=search.get($('find').value)||[...search].find(([s])=>s.toLowerCase().includes(q))?.[1];if(!match)return say('Fitur tidak ditemukan');if(match[2]?.closest('.simpleHide')){$('mode').value='Lanjutan';$('mode').onchange()}go(match[0],match[1]);$('find').value='';match[2]?.scrollIntoView({block:'center'})}
+ function find(){const q=$('find').value.trim().toLowerCase();if(!q)return;const match=search.get($('find').value)||[...search].find(([s])=>s.toLowerCase().includes(q))?.[1];if(!match)return say('Fitur tidak ditemukan');if(match[2]?.closest('details'))match[2].closest('details').open=true;if(match[2]?.closest('.simpleHide')){$('mode').value='Lanjutan';$('mode').onchange()}go(match[0],match[1]);$('find').value='';match[2]?.scrollIntoView({block:'center'})}
  $('find').onchange=find;$('find').onkeydown=e=>{if(e.key==='Enter')find()};
  const actions=[['⚔','Mulai boss','raidSpawn'],['◈','Uji gift','giftFxTest'],['▧','Ganti map','Dunia'],['♫','Musik','Musik'],['✦','Uji pesta','partyTest'],['◉','Uji raid','raidTest'],['+','8 avatar demo','seed'],['■','Stop boss','raidStop'],['♙','Penonton','Penonton'],['↗','Overlay','Overlay']];
  function refreshQuick(){
@@ -153,10 +200,15 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  };
  function style(){
   document.documentElement.style.setProperty('--a',({Emerald:'#76e5ba',Biru:'#80b8ff',Ungu:'#bf9cff',Emas:'#ebc47b'})[prefs.accent]||'#76e5ba');
-  work.classList.toggle('advanced',prefs.mode==='Lanjutan')
+  work.classList.toggle('advanced',prefs.mode==='Lanjutan');for(const group of work.querySelectorAll('.advancedGroup'))group.open=prefs.mode==='Lanjutan'
  }
  for(const id of ['accent','mode']){if(prefs[id])$(id).value=prefs[id];$(id).onchange=()=>{prefs[id]=$(id).value;save();style()}}
- for(const id of ['raidIdle','raidQuiet','raidReward','environmentInterval','avatarSpacing','spacing','partyMaxParticipants','musicLights','musicDanceMode'])$(id)?.closest('label')?.classList.add('simpleHide');
+ for(const ids of [['raidIdle','raidQuiet','raidReward'],['environmentInterval'],['partyMaxParticipants'],['musicLights','musicDanceMode']]){
+  const group=create('details','<summary>Pengaturan lanjutan</summary>');group.className='advancedGroup';
+  const anchor=$(ids[0]).closest('label');anchor.before(group);
+  for(const id of ids)group.append($(id).closest('label'));
+ }
+ for(const group of work.querySelectorAll('.advancedGroup'))group.open=prefs.mode==='Lanjutan';
  document.addEventListener('keydown',e=>{
   if(e.target.closest('input,select,textarea,[contenteditable]')||e.repeat)return;
   if(e.key==='Escape'){compact(small.matches||prefs.mini);draft=null;redraw()}
