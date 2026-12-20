@@ -57,7 +57,7 @@ function page(file,search,w,h){
 async function gallery(){
  const p=page('hero-preview.html','hero-preview.html',640,332);await p.start();
  const m=p.run('ViewerMLHeroes'),els=p.ids;
- assert.equal(els.tiles.children.length,67);
+ assert.equal(els.tiles.children.length,133);
  for(let i=0;i<4;i++)await p.tick();
  assert.equal(els.title.textContent,'Aamon');assert.equal(els.notice.textContent,'');
  els.new.onclick();assert.equal(els.tiles.children.filter(t=>!t.hidden).length,53);
@@ -77,7 +77,7 @@ async function gallery(){
   if(['ling','basalt','gusion','hanabi','aamon','diggie','baxia'].includes(id))fs.writeFileSync('trial/'+id+'-stage.png',a);
   assert.equal(els.notice.textContent,'');
  }
- assert.equal(idle.size,67);
+ assert.equal(idle.size,133);
  p.run('cards.get("ling").b.onclick()');
  els.clip.value='tempest_land';els.clip.onchange();els.dir.value='NW';els.dir.onchange();
  for(let i=0;i<65;i++)await p.tick();
@@ -114,7 +114,7 @@ async function dashboard(){
  const p=page('index.html','?demo=1&local=1',1024,294);
  await p.start();
  const els=p.ids;assert.equal(els.mlHeroTools.hidden,false);
- assert.equal(els.mlGroup.children.length,5);assert.match(els.mlCount.textContent,/67 karakter/);
+ assert.equal(els.mlGroup.children.length,10);assert.match(els.mlCount.textContent,/133 karakter/);
  els.mlHeroMode.checked=true;els.mlHeroMode.onchange();
  assert.equal(els.mlHeroMode.checked,true);
  for(let i=0;i<5;i++){

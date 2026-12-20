@@ -141,7 +141,7 @@ function choose(id){
  current=id;cards.get(id).b.setAttribute('aria-pressed','true');
  $('title').textContent=h.name;
  $('design').textContent=[h.batch==='local2'?'Baru':'Koleksi awal',h.original?'Desain orisinal '+h.design:h.design||'',Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
- $('command').textContent='!hero '+id.replaceAll('-',' ');
+ $('command').textContent='!'+id.replaceAll('-',' ');
  $('role').textContent=roles[h.role];$('message').textContent='';
  $('raid').href=M.previewURL(id);
  $('clip').replaceChildren(...Object.keys(h.clips).map(k=>new Option(human(k),k)));

@@ -59,6 +59,7 @@ function createEngine(){
     else if(command[0]==="!hide"){v.hidden=true;delete v.powerFx;}
     else if(command[0]==="!show")v.hidden=false;
     else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
+    else if(message.startsWith("!")&&s.settings.mlHeroMode===true){const hero=ML.resolve(message.slice(1).trim());if(ML.valid(hero)){let label=ML.catalog[hero].name;if(R.live(s.raid))label="Ganti hero setelah raid selesai";else v.mlHero=hero;if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}}
     else if(!message.startsWith("!")){
       if(cooldown("chat",20000))xp=5;
       const spoken=message;

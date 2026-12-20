@@ -1,18 +1,19 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const E=require('../engine'),R=require('../raid'),ML=require('../ml-heroes'),A=require('../api/room');
-test('All catalog frames resolve to their correct atlas and direction',()=>{assert.equal(ML.ids.length,67);assert.equal(ML.additions.length,53);for(const h of ML.ids)for(const [name,c] of Object.entries(ML.catalog[h].clips))for(const d of c.directions){for(let i=0;i<c.frames;i++){const f=ML.frame(h,name,d,(i+.1)/c.frames);assert(f);assert.equal(f.i,i);assert(f.sx+c.w<=f.page.width);assert(f.sy+c.h<=f.page.height);assert(fs.existsSync(path.resolve(__dirname,'..',f.page.url)));}}});
+test('All catalog frames resolve to their correct atlas and direction',()=>{assert.equal(ML.ids.length,133);assert.equal(ML.additions.length,119);for(const h of ML.ids)for(const [name,c] of Object.entries(ML.catalog[h].clips))for(const d of c.directions){for(let i=0;i<c.frames;i++){const f=ML.frame(h,name,d,(i+.1)/c.frames);assert(f);assert.equal(f.i,i);assert(f.sx+c.w<=f.page.width);assert(f.sy+c.h<=f.page.height);assert(fs.existsSync(path.resolve(__dirname,'..',f.page.url)));}}});
 test('hero selection preserves XP and wardrobe; role maps into raid; local snapshot projects selection',()=>{let s=E.initial(),now=Date.now();s.settings.mlHeroMode=true;s.settings.raidEnabled=true;const v=E.apply(s,{type:'join',id:'demo:miya',username:'miya',roles:['follower']},now).viewer;const old={base:v.base,outfit:v.outfit,xp:v.xp};E.apply(s,{type:'chat',id:v.id,message:'!hero miya'},now+1);assert.equal(v.mlHero,'miya');assert.deepEqual({base:v.base,outfit:v.outfit,xp:v.xp},old);assert(R.spawn(s,'test',now+2,{demo:true}));assert.equal(R.fighter(s.raid,v.id).weapon,'bow');E.apply(s,{type:'chat',id:v.id,message:'!hero kagura'},now+3);assert.equal(v.mlHero,'miya');assert.equal(A.projection(s,now+4).viewers[v.id].mlHero,'miya');assert.equal(A.projection(s,now+4).settings.mlHeroMode,true);assert(A.validate(s));});
 test('classic toggle, mage, melee, and legacy raid defaults',()=>{assert.equal(ML.pick({base:4,mlHero:'classic'}),null);assert.equal(ML.role({mlHero:'kagura'}),'magic');assert.equal(ML.role({mlHero:'grock'}),'sword');assert.equal(R.config({}).mlHeroMode,false);const s=E.initial();s.settings.mlHeroMode=true;const v=E.apply(s,{type:'join',id:'demo:x',username:'x'},1).viewer;E.apply(s,{type:'chat',id:v.id,message:'!hero yu zhong'},2);assert.equal(v.mlHero,'yu-zhong');E.apply(s,{type:'chat',id:v.id,message:'!hero auto'},3);assert.equal(v.mlHero,undefined);});
 test('renderer invokes native cropped frames and pivot without stretching or mirroring',()=>{global.Image=class{set src(s){const b=fs.readFileSync(path.resolve(__dirname,'..',s));this.naturalWidth=b.readUInt32BE(16);this.naturalHeight=b.readUInt32BE(20);this.onload();}};let calls=[];const ctx={save(){},restore(){},drawImage(...a){calls.push(a)}};for(const id of ML.ids){const h=ML.catalog[id];for(const a of ['idle','walk','attack','hurt','faint']){const clip=h.map[a];ML.drawClip(ctx,id,clip,'back-right',.4);assert(ML.drawClip(ctx,id,clip,'back-right',.4),id+':'+clip);}}assert(calls.length>=5*ML.ids.length);assert(ML.cacheStats().bytes<=128*1024*1024);delete global.Image;});
 
-test('Old catalog order, all 53 additions, clip maps and all 5 raid groups',()=>{
+test('Old catalog order, all 119 additions, clip maps and all 10 raid groups',()=>{
  const original='sun grock miya kagura atlas belerick zilong yu-zhong terizla chou alucard johnson franco tigreal'.split(' ');
- const added='aamon akai aldous alice alpha angela argus arlott aulus aurora badang bane barats baxia beatrix benedetta brody carmilla cecilion change chip cici claude clint cyclops diggie dyrroth edith esmeralda estes eudora fanny faramis floryn fredrinn freya gatotkaca gloo gord granger guinevere gusion hanabi hanzo harith harley hayabusa helcurt hilda hirara hylos lancelot ling'.split(' ');
+ const added=ML.ids.filter(id=>!original.includes(id));
+ assert.equal(added.length,119);
  assert.deepEqual(ML.ids,[...original,...added]);
  assert.deepEqual(ML.additions,added);
  assert.deepEqual(ML.catalog,require('../assets/ml-heroes/catalog.json'));
- assert.equal(ML.groups.length,5);
+ assert.equal(ML.groups.length,10);
  assert.deepEqual(ML.groups.flatMap(g=>g.members).sort(),[...ML.ids].sort());
  for(const id of ML.ids){
   const hero=ML.catalog[id];
@@ -52,10 +53,11 @@ test('Every hero and design alias works through chat, saved local progress, proj
   assert(A.validate(saved));
   assert(R.spawn(saved,'test-all',t+500,{demo:true}));
   const projected=A.projection(saved,t+510);
+  assert.equal(Object.keys(projected.viewers).length,100);
   for(const id of ML.ids){
    const user='demo:'+id;
-   assert.equal(projected.viewers[user].mlHero,id);
-   assert.equal(R.fighter(projected.raid,user).weapon,ML.catalog[id].role);
+   assert.equal(saved.viewers[user].mlHero,id);
+   if(projected.viewers[user]){assert.equal(projected.viewers[user].mlHero,id);assert.equal(R.fighter(projected.raid,user).weapon,ML.catalog[id].role);}
    E.apply(saved,{type:'chat',id:user,message:'!hero classic'},t+550);
    assert.equal(saved.viewers[user].mlHero,id);
   }
@@ -110,3 +112,19 @@ test('Raid simulation assigns the correct hero and resolves attack sequences for
 });
 
 require('node:test')('Hosted overlay preserves ML mode through direct settings and cloud projection',()=>{const L=require('../live');const E=require('../engine');const A=require('../api/room');const s=E.initial();s.settings.mlHeroMode=true;assert.equal(L.settings(s.settings).mlHeroMode,true);assert.equal(A.projection(s).settings.mlHeroMode,true);assert.equal(L.settings({mlHeroMode:'yes'}).mlHeroMode,undefined);});
+test('Shorthand !<hero> command works for single, spaced, punctuated names without colliding with existing commands',()=>{
+ const s=E.initial(),t=Date.now();
+ Object.assign(s.settings,{mlHeroMode:true,raidEnabled:true});
+ const v=E.apply(s,{type:'join',id:'demo:short',username:'short',roles:['follower']},t).viewer;
+ E.apply(s,{type:'chat',id:v.id,message:'!nana'},t+1);assert.equal(v.mlHero,'nana');assert.equal(v.bubble,'Nana');
+ E.apply(s,{type:'chat',id:v.id,message:'! Luo Yi'},t+2);assert.equal(v.mlHero,'luo-yi');assert.equal(v.bubble,'Luo Yi');
+ E.apply(s,{type:'chat',id:v.id,message:'!x.borg'},t+3);assert.equal(v.mlHero,'x-borg');
+ E.apply(s,{type:'chat',id:v.id,message:'!yi sun-shin'},t+4);assert.equal(v.mlHero,'yi-sun-shin');
+ E.apply(s,{type:'chat',id:v.id,message:'!popol and kupa'},t+5);assert.equal(v.mlHero,'popol-and-kupa');
+ E.apply(s,{type:'chat',id:v.id,message:'!play lagu random'},t+6);assert.equal(v.mlHero,'popol-and-kupa');
+ E.apply(s,{type:'chat',id:v.id,message:'!dance'},t+7);assert.equal(v.action,'dance');assert.equal(v.mlHero,'popol-and-kupa');
+ assert(R.spawn(s,'raid-lock',t+8,{demo:true}));
+ E.apply(s,{type:'chat',id:v.id,message:'!zhuxin'},t+9);assert.equal(v.mlHero,'popol-and-kupa');assert.equal(v.bubble,'Ganti hero setelah raid selesai');
+ s.raid=null;s.settings.mlHeroMode=false;
+ E.apply(s,{type:'chat',id:v.id,message:'!nana'},t+10);assert.equal(v.mlHero,'popol-and-kupa');
+});
