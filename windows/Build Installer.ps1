@@ -35,7 +35,7 @@ try {
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
         'Viewer Euy Local 0.9.0 Beta 22.1 - Windows x64'
-        'Pembaruan ML 3: tujuh map HD, kunjungan desa, 67 hero dan perbaikan tampilan ringan.'
+        'Pembaruan ML 3: tujuh map HD, kunjungan desa, 133 hero dan perbaikan tampilan ringan.'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'
         'Host dapat muncul tanpa follow diri sendiri; komentar biasa mengumpulkan avatar selama 12 detik.'

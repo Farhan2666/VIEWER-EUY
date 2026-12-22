@@ -1,7 +1,7 @@
 name: Viewer Euy Windows Beta 22
 on:
   push:
-    branches: ['release/local-0.9-beta.22']
+    branches: ['main', 'release/local-0.9-beta.22']
   workflow_dispatch:
 
 permissions:

@@ -3,7 +3,7 @@ function createEngine(){
  const P=typeof module!=='undefined'?require('./party'):ViewerParty,R=typeof module!=='undefined'?require('./raid'):ViewerRaid;
  const C=typeof module!=='undefined'?require('./cosmetics'):ViewerCosmetics,ML=typeof module!=='undefined'?require('./ml-heroes'):ViewerMLHeroes;
  const roles=["all","follower","friend","moderator","subscriber","trusted","host"];
- const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:180000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults,...R.defaults};
+ const defaults={avatar:["follower","friend","moderator"],bubble:["follower","friend","moderator"],tts:["friend","moderator","trusted"],ttsEnabled:false,ttsMode:"command",voiceRate:1,voicePitch:1,voiceVolume:.8,scale:1,limit:24,showNickname:false,showUsername:true,blockedWords:[],giftRewardCoins:100,avatarTimeout:60000,spacing:6,maxRows:3,expressions:true,avatarSpacing:55,...P.defaults,...R.defaults};
  const initial=()=>({viewers:{},settings:JSON.parse(JSON.stringify(defaults)),atlas:"",revision:0,party:null,announcement:null,raid:null});
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
@@ -25,7 +25,7 @@ function createEngine(){
   if(!Object.hasOwn(s.viewers,id)){let seed=Array.from(id).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);let base=seed%30;s.viewers[id]={id,username:clean(e.username||id,40),name:clean(e.nickname||e.username||id,32),base,gender:base<15?"male":"female",outfit:base,xp:0,level:1,roles:[],giftOutfits:[],last:{},likes:0,lastSeen:now,active:false,hidden:false,action:"idle",actionAt:0,bubble:"",bubbleAt:0};}
   const v=s.viewers[id];if(e.username)v.username=clean(e.username,40);if(Array.isArray(e.roles))v.roles=e.roles.filter(r=>roles.includes(r)&&r!=="all");if(e.type==="follow"&&!v.roles.includes("follower"))v.roles.push("follower");
   v.eventIds??=[];if(e.eventId){const eid=clean(e.eventId,128);if(v.eventIds.includes(eid))return {viewer:v,speech:"",duplicate:true};v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();}
-  let xp=0,message=clean(e.message,140),command=message.toLowerCase().split(/\s+/),speech="",requestedAction="";
+  let xp=0,message=clean(e.message,140),cmdText=message.startsWith("!")?"!"+message.slice(1).trim():message,command=cmdText.toLowerCase().split(/\s+/),speech="",requestedAction="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
   if(e.type==="leave"){v.active=false;v.departed=true;delete v.giftFx;delete v.powerFx;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
   if(e.type==="chat"&&v.roles.includes("host")){v.departed=false;v.hidden=false;}
@@ -59,7 +59,7 @@ function createEngine(){
     else if(command[0]==="!hide"){v.hidden=true;delete v.powerFx;}
     else if(command[0]==="!show")v.hidden=false;
     else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
-    else if(message.startsWith("!")&&s.settings.mlHeroMode===true){const hero=ML.resolve(message.slice(1).trim());if(ML.valid(hero)){let label=ML.catalog[hero].name;if(R.live(s.raid))label="Ganti hero setelah raid selesai";else v.mlHero=hero;if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}}
+    else if(message.startsWith("!")&&s.settings.mlHeroMode===true){const hero=ML.resolve(message.slice(1).trim());if(hero==="auto"||hero==="classic"||ML.valid(hero)){let label=hero==="auto"?"Hero otomatis":hero==="classic"?"Avatar original":ML.catalog[hero].name;if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto")delete v.mlHero;else v.mlHero=hero;if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}}
     else if(!message.startsWith("!")){
       if(cooldown("chat",20000))xp=5;
       const spoken=message;

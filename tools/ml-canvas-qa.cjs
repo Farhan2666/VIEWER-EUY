@@ -65,7 +65,7 @@ async function gallery(){
  els.all.onclick();els.search.value='Basalt Warden';els.search.oninput();
  assert.equal(els.title.textContent,'Gatotkaca');
  els.search.value="CHANG’E";els.search.oninput();assert.equal(els.title.textContent,"Chang'e");
- await els.command.onclick();assert.equal(p.global.clipboard,'!hero change');
+ await els.command.onclick();assert.equal(p.global.clipboard,'!change');
  els.search.value='';els.search.oninput();const idle=new Set();
  for(const id of m.ids){
   p.run('cards.get("'+id+'").b.onclick()');

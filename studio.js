@@ -119,7 +119,8 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  let previous='';
  function recent(){
    if(home.hidden||document.hidden)return;
-   const rows=Object.values(get().viewers).filter(v=>v.active&&!v.hidden).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4).map(v=>String(v.username||v.nickname||'Viewer')+' · Lv. '+(v.level||1));
+   const cur=get(),now=Date.now(),timeout=cur.settings?.avatarTimeout||60000;
+   const rows=Object.values(cur.viewers).filter(v=>v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<timeout).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4).map(v=>String(v.username||v.nickname||'Viewer')+' · Lv. '+(v.level||1));
    const sign=rows.join('|')||'Belum ada avatar aktif';
    if(sign===previous)return;previous=sign;$('activity').replaceChildren();
    for(const row of rows.length?rows:[sign]){const item=create('p');item.textContent=row;$('activity').append(item)}

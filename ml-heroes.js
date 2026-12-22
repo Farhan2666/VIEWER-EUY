@@ -5,13 +5,16 @@ const ViewerMLHeroes=(()=>{
  const valid=id=>typeof id==='string'&&Object.hasOwn(catalog,id);
  const additions=Object.freeze(ids.filter(id=>catalog[id].batch==='local2'));
  const aliases=new Map();
- const normalize=name=>String(name??'').toLowerCase().replace(/[\s'’_-]+/gu,'');
+ const normalize=name=>String(name??'').toLowerCase().replace(/&/g,'and').replace(/[\s'’_.\-!?,]+/gu,'');
  for(const id of ids){
   for(const label of [id,catalog[id].name,catalog[id].design].filter(Boolean)){
    const key=normalize(label);
    if(aliases.has(key)&&aliases.get(key)!==id)throw Error('Ambiguous hero name '+label);
    aliases.set(key,id);
   }
+ }
+ for(const [alias,target] of [['popol','popol-and-kupa'],['popolkupa','popol-and-kupa'],['yss','yi-sun-shin'],['yisun','yi-sun-shin'],['gatot','gatotkaca'],['lapu','lapu-lapu']]){
+  if(valid(target)&&!aliases.has(alias))aliases.set(alias,target);
  }
  function resolve(value){
   const key=String(value??'').trim().toLowerCase();
