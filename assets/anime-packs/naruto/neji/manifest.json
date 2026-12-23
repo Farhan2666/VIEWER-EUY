@@ -1,0 +1,537 @@
+{
+  "name": "Neji",
+  "pack": "naruto",
+  "gender": "male",
+  "role": "sword",
+  "aliases": [],
+  "signatureSkill": "Hakke Kaiten",
+  "bodyScale": 0.68,
+  "map": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "stance": "idle",
+    "chat": "idle",
+    "dance": "dance",
+    "wave": "wave",
+    "jump": "jump",
+    "cheer": "cheer",
+    "clap": "cheer",
+    "spin": "spin",
+    "sit": "sit",
+    "sleep": "sleep",
+    "panic": "panic",
+    "hearts": "cheer",
+    "gift": "cheer",
+    "coins": "cheer",
+    "peek": "cheer",
+    "levelup": "cheer",
+    "victory": "cheer",
+    "attack": "attack",
+    "combo": "skill",
+    "jump_attack": "skill",
+    "bow": "attack",
+    "cast": "skill",
+    "skill": "skill",
+    "hurt": "hurt",
+    "dodge": "hurt",
+    "faint": "faint",
+    "revive": "cheer"
+  },
+  "clips": {
+    "idle": {
+      "w": 46,
+      "h": 74,
+      "px": 22,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/idle-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 368,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "walk": {
+      "w": 40,
+      "h": 74,
+      "px": 19,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/walk-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 320,
+          "height": 592
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "run": {
+      "w": 81,
+      "h": 76,
+      "px": 40,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/run-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 648,
+          "height": 608
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "dance": {
+      "w": 47,
+      "h": 80,
+      "px": 23,
+      "py": 77,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 12,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/dance-0.png",
+          "start": 0,
+          "columns": 12,
+          "width": 564,
+          "height": 640
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "wave": {
+      "w": 61,
+      "h": 74,
+      "px": 33,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/wave-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 488,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "jump": {
+      "w": 56,
+      "h": 85,
+      "px": 29,
+      "py": 80,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/jump-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 560,
+          "height": 680
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "cheer": {
+      "w": 55,
+      "h": 80,
+      "px": 29,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/cheer-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 550,
+          "height": 640
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "spin": {
+      "w": 41,
+      "h": 78,
+      "px": 20,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 16,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/spin-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 328,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sit": {
+      "w": 49,
+      "h": 60,
+      "px": 24,
+      "py": 56,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/sit-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 294,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sleep": {
+      "w": 52,
+      "h": 60,
+      "px": 28,
+      "py": 54,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/sleep-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 416,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "panic": {
+      "w": 43,
+      "h": 76,
+      "px": 21,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/panic-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 344,
+          "height": 608
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "attack": {
+      "w": 82,
+      "h": 79,
+      "px": 44,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 18,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/attack-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 820,
+          "height": 632
+        }
+      ],
+      "events": [
+        {
+          "frame": 2,
+          "event": "anticipation"
+        },
+        {
+          "frame": 4,
+          "event": "impact"
+        },
+        {
+          "frame": 7,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "skill": {
+      "w": 77,
+      "h": 92,
+      "px": 39,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/skill-0.png",
+          "start": 0,
+          "columns": 16,
+          "width": 1232,
+          "height": 736
+        }
+      ],
+      "events": [
+        {
+          "frame": 3,
+          "event": "anticipation"
+        },
+        {
+          "frame": 8,
+          "event": "impact"
+        },
+        {
+          "frame": 12,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "hurt": {
+      "w": 54,
+      "h": 77,
+      "px": 26,
+      "py": 71,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/hurt-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 324,
+          "height": 616
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "faint": {
+      "w": 70,
+      "h": 82,
+      "px": 48,
+      "py": 70,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/neji/faint-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 560,
+          "height": 656
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    }
+  }
+}

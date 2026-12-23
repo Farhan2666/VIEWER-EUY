@@ -1,0 +1,537 @@
+{
+  "name": "Deidara",
+  "pack": "naruto",
+  "gender": "male",
+  "role": "bow",
+  "aliases": [],
+  "signatureSkill": "C3 Katsu!",
+  "bodyScale": 0.68,
+  "map": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "stance": "idle",
+    "chat": "idle",
+    "dance": "dance",
+    "wave": "wave",
+    "jump": "jump",
+    "cheer": "cheer",
+    "clap": "cheer",
+    "spin": "spin",
+    "sit": "sit",
+    "sleep": "sleep",
+    "panic": "panic",
+    "hearts": "cheer",
+    "gift": "cheer",
+    "coins": "cheer",
+    "peek": "cheer",
+    "levelup": "cheer",
+    "victory": "cheer",
+    "attack": "attack",
+    "combo": "skill",
+    "jump_attack": "skill",
+    "bow": "attack",
+    "cast": "skill",
+    "skill": "skill",
+    "hurt": "hurt",
+    "dodge": "hurt",
+    "faint": "faint",
+    "revive": "cheer"
+  },
+  "clips": {
+    "idle": {
+      "w": 44,
+      "h": 74,
+      "px": 19,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/idle-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 352,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "walk": {
+      "w": 45,
+      "h": 73,
+      "px": 23,
+      "py": 71,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/walk-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 360,
+          "height": 584
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "run": {
+      "w": 81,
+      "h": 75,
+      "px": 40,
+      "py": 73,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/run-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 648,
+          "height": 600
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "dance": {
+      "w": 49,
+      "h": 80,
+      "px": 25,
+      "py": 77,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 12,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/dance-0.png",
+          "start": 0,
+          "columns": 12,
+          "width": 588,
+          "height": 640
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "wave": {
+      "w": 62,
+      "h": 74,
+      "px": 32,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/wave-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 496,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "jump": {
+      "w": 56,
+      "h": 85,
+      "px": 28,
+      "py": 80,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/jump-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 560,
+          "height": 680
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "cheer": {
+      "w": 56,
+      "h": 80,
+      "px": 28,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/cheer-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 560,
+          "height": 640
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "spin": {
+      "w": 43,
+      "h": 78,
+      "px": 22,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 16,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/spin-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 344,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sit": {
+      "w": 47,
+      "h": 60,
+      "px": 20,
+      "py": 56,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/sit-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 282,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sleep": {
+      "w": 49,
+      "h": 60,
+      "px": 24,
+      "py": 54,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/sleep-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 392,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "panic": {
+      "w": 45,
+      "h": 75,
+      "px": 22,
+      "py": 73,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/panic-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 360,
+          "height": 600
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "attack": {
+      "w": 81,
+      "h": 77,
+      "px": 41,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 18,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/attack-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 810,
+          "height": 616
+        }
+      ],
+      "events": [
+        {
+          "frame": 2,
+          "event": "anticipation"
+        },
+        {
+          "frame": 4,
+          "event": "impact"
+        },
+        {
+          "frame": 7,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "skill": {
+      "w": 116,
+      "h": 92,
+      "px": 58,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/skill-0.png",
+          "start": 0,
+          "columns": 16,
+          "width": 1856,
+          "height": 736
+        }
+      ],
+      "events": [
+        {
+          "frame": 3,
+          "event": "anticipation"
+        },
+        {
+          "frame": 8,
+          "event": "impact"
+        },
+        {
+          "frame": 12,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "hurt": {
+      "w": 47,
+      "h": 77,
+      "px": 20,
+      "py": 71,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/hurt-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 282,
+          "height": 616
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "faint": {
+      "w": 70,
+      "h": 82,
+      "px": 48,
+      "py": 70,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/deidara/faint-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 560,
+          "height": 656
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    }
+  }
+}

@@ -1,0 +1,311 @@
+{
+  "pack": "naruto",
+  "label": "Anime: Naruto",
+  "format": "viewer-euy-8dir-v1",
+  "characters": [
+    {
+      "index": 0,
+      "id": "naruto",
+      "name": "Naruto",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/01_naruto.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 1,
+      "id": "sasuke",
+      "name": "Sasuke",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/02_sasuke.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 2,
+      "id": "kakashi",
+      "name": "Kakashi",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/03_kakashi.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 3,
+      "id": "itachi",
+      "name": "Itachi",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/04_itachi.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 4,
+      "id": "gaara",
+      "name": "Gaara",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/05_gaara.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 5,
+      "id": "shikamaru",
+      "name": "Shikamaru",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/06_shikamaru.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 6,
+      "id": "rock-lee",
+      "name": "Rock Lee",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [
+        "lee"
+      ],
+      "raw": "raw/07_rock-lee.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 7,
+      "id": "neji",
+      "name": "Neji",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/08_neji.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 8,
+      "id": "minato",
+      "name": "Minato",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/09_minato.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 9,
+      "id": "jiraiya",
+      "name": "Jiraiya",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/10_jiraiya.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 10,
+      "id": "obito",
+      "name": "Obito",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [
+        "tobi"
+      ],
+      "raw": "raw/11_obito.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 11,
+      "id": "madara",
+      "name": "Madara",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/12_madara.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 12,
+      "id": "pain",
+      "name": "Pain",
+      "gender": "male",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/13_pain.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 13,
+      "id": "kiba",
+      "name": "Kiba",
+      "gender": "male",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/14_kiba.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 14,
+      "id": "deidara",
+      "name": "Deidara",
+      "gender": "male",
+      "role": "bow",
+      "aliases": [],
+      "raw": "raw/15_deidara.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 15,
+      "id": "sakura",
+      "name": "Sakura",
+      "gender": "female",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/16_sakura.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 16,
+      "id": "hinata",
+      "name": "Hinata",
+      "gender": "female",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/17_hinata.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 17,
+      "id": "tsunade",
+      "name": "Tsunade",
+      "gender": "female",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/18_tsunade.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 18,
+      "id": "ino",
+      "name": "Ino",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/19_ino.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 19,
+      "id": "tenten",
+      "name": "Tenten",
+      "gender": "female",
+      "role": "bow",
+      "aliases": [],
+      "raw": "raw/20_tenten.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 20,
+      "id": "temari",
+      "name": "Temari",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/21_temari.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 21,
+      "id": "konan",
+      "name": "Konan",
+      "gender": "female",
+      "role": "bow",
+      "aliases": [],
+      "raw": "raw/22_konan.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 22,
+      "id": "kushina",
+      "name": "Kushina",
+      "gender": "female",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/23_kushina.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 23,
+      "id": "kurenai",
+      "name": "Kurenai",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/24_kurenai.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 24,
+      "id": "anko",
+      "name": "Anko",
+      "gender": "female",
+      "role": "bow",
+      "aliases": [],
+      "raw": "raw/25_anko.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 25,
+      "id": "mei",
+      "name": "Mei",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/26_mei.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 26,
+      "id": "karin",
+      "name": "Karin",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/27_karin.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 27,
+      "id": "shizune",
+      "name": "Shizune",
+      "gender": "female",
+      "role": "bow",
+      "aliases": [],
+      "raw": "raw/28_shizune.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 28,
+      "id": "rin",
+      "name": "Rin",
+      "gender": "female",
+      "role": "magic",
+      "aliases": [],
+      "raw": "raw/29_rin.png",
+      "empty_cells": 0
+    },
+    {
+      "index": 29,
+      "id": "sarada",
+      "name": "Sarada",
+      "gender": "female",
+      "role": "sword",
+      "aliases": [],
+      "raw": "raw/30_sarada.png",
+      "empty_cells": 0
+    }
+  ]
+}

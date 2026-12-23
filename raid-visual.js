@@ -84,7 +84,7 @@ const ViewerRaidVisual=(()=>{
  function arrange(draw,r,w,h,dt,now){
   if(!r?.fighters||r.status==='victory')return arrangeLegacy(draw,r,w,h,dt,now);
   if(!R.live(r))return;
-  const actors=draw.filter(a=>R.fighter(r,a.v.id)&&!a.giftVisual&&!a.power);
+  const actors=draw.filter(a=>R.fighter(r,a.v.id)&&!a.giftVisual);
   for(const a of actors)a.fighter=R.fighter(r,a.v.id);
   const slots=(r.mlHeroMode&&heroSlots(actors,w,h))||arenaSlots(actors,w,h),size=Math.max(32,Math.min(180,w*.34,h*.48)),bossX=w*.5,bossY=h*.52,step=R.counter(r,now);
   for(const a of actors){
@@ -92,6 +92,10 @@ const ViewerRaidVisual=(()=>{
    if(p.raidId!==r.id){p.raidId=r.id;p.raidPosition=r.mlHeroMode&&r.demo?{x:slot.x,y:slot.y}:{x:a.x,y:a.y};p.raidSeen=0;p.raidPending=0;p.raidAttackStart=null;p.raidGait=0;}
    const pos=p.raidPosition??={x:a.x,y:a.y},dx=slot.x-pos.x,dy=slot.y-pos.y,d=Math.hypot(dx,dy);
    a.scale=Math.min(a.scale,slot.scale);a.raidWeapon=f.weapon;a.raidHp=f.hp;a.raidTarget={x:bossX,y:bossY-size*.36};
+   if(a.power){
+    a.x=pos.x;a.y=pos.y;a.dir=bossX>=pos.x?'right':'left';a.fixed=true;a.socialBusy=true;
+    continue;
+   }
    const down=f.hp<=0,reviving=f.reviveAt>0&&now-f.reviveAt<450;
    if(f.attackAt>p.raidSeen){p.raidSeen=f.attackAt;p.raidPending=f.attackAt;}
    if(down){p.raidAttackStart=null;p.raidPending=0;}

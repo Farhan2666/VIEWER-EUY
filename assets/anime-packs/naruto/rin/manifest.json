@@ -1,0 +1,537 @@
+{
+  "name": "Rin",
+  "pack": "naruto",
+  "gender": "female",
+  "role": "magic",
+  "aliases": [],
+  "signatureSkill": "Sh\u014dsen Jutsu",
+  "bodyScale": 0.68,
+  "map": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "stance": "idle",
+    "chat": "idle",
+    "dance": "dance",
+    "wave": "wave",
+    "jump": "jump",
+    "cheer": "cheer",
+    "clap": "cheer",
+    "spin": "spin",
+    "sit": "sit",
+    "sleep": "sleep",
+    "panic": "panic",
+    "hearts": "cheer",
+    "gift": "cheer",
+    "coins": "cheer",
+    "peek": "cheer",
+    "levelup": "cheer",
+    "victory": "cheer",
+    "attack": "attack",
+    "combo": "skill",
+    "jump_attack": "skill",
+    "bow": "attack",
+    "cast": "skill",
+    "skill": "skill",
+    "hurt": "hurt",
+    "dodge": "hurt",
+    "faint": "faint",
+    "revive": "cheer"
+  },
+  "clips": {
+    "idle": {
+      "w": 38,
+      "h": 74,
+      "px": 18,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/idle-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 304,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "walk": {
+      "w": 39,
+      "h": 74,
+      "px": 18,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/walk-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 312,
+          "height": 592
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "run": {
+      "w": 81,
+      "h": 76,
+      "px": 40,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/run-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 648,
+          "height": 608
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "dance": {
+      "w": 47,
+      "h": 79,
+      "px": 23,
+      "py": 77,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 12,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/dance-0.png",
+          "start": 0,
+          "columns": 12,
+          "width": 564,
+          "height": 632
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "wave": {
+      "w": 54,
+      "h": 73,
+      "px": 27,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/wave-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 432,
+          "height": 584
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "jump": {
+      "w": 48,
+      "h": 85,
+      "px": 24,
+      "py": 80,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/jump-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 480,
+          "height": 680
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "cheer": {
+      "w": 51,
+      "h": 79,
+      "px": 25,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/cheer-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 510,
+          "height": 632
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "spin": {
+      "w": 41,
+      "h": 78,
+      "px": 20,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 16,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/spin-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 328,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sit": {
+      "w": 41,
+      "h": 60,
+      "px": 19,
+      "py": 56,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/sit-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 246,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sleep": {
+      "w": 47,
+      "h": 60,
+      "px": 24,
+      "py": 54,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/sleep-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 376,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "panic": {
+      "w": 42,
+      "h": 76,
+      "px": 20,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/panic-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 336,
+          "height": 608
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "attack": {
+      "w": 78,
+      "h": 78,
+      "px": 39,
+      "py": 73,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 18,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/attack-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 780,
+          "height": 624
+        }
+      ],
+      "events": [
+        {
+          "frame": 2,
+          "event": "anticipation"
+        },
+        {
+          "frame": 4,
+          "event": "impact"
+        },
+        {
+          "frame": 7,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "skill": {
+      "w": 75,
+      "h": 91,
+      "px": 37,
+      "py": 77,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/skill-0.png",
+          "start": 0,
+          "columns": 16,
+          "width": 1200,
+          "height": 728
+        }
+      ],
+      "events": [
+        {
+          "frame": 3,
+          "event": "anticipation"
+        },
+        {
+          "frame": 8,
+          "event": "impact"
+        },
+        {
+          "frame": 12,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "hurt": {
+      "w": 48,
+      "h": 78,
+      "px": 22,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/hurt-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 288,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "faint": {
+      "w": 69,
+      "h": 82,
+      "px": 48,
+      "py": 70,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/rin/faint-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 552,
+          "height": 656
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    }
+  }
+}

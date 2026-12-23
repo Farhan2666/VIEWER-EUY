@@ -38,3 +38,46 @@ test('a real gift remains independently visible during transformation',()=>{
  A.equal(L.apply(E,s,L.normalize(gift,host,t+1000),t+1000,true),1);const v=projection(s,t+1100).viewers[id];
  A.ok(P.giftVisual(v,t+1100));A.ok(P.powerVisual(s,v,t+1100));A.equal(s.viewers[id].giftTotal,1);
 });
+test('all new anime skills have finite smooth poses, aliases, raid damage and SSJ 2x buff',()=>{
+ const R=require('./raid');
+ const skills=[
+  ['!rasengan','rasengan',45],['!chidori','chidori',45],['!genkidama','genkidama',65],
+  ['!seriouspunch','seriouspunch',60],['!hollowpurple','hollowpurple',55],['!redhawk','redhawk',50]
+ ];
+ for(const [,action] of skills){
+  const duration=P.powerDurations[action]/1000;
+  A.ok(M.frames[action]>0);
+  let prev=null;
+  for(let i=0;i<=duration*60;i++){
+   const p=M.pose(action,i/60);
+   for(const k of ['armL','armR','legL','legR','hip','bob','head','headScale']){
+    A.ok(Number.isFinite(p[k]),action+':'+k);
+    if(prev)A.ok(Math.abs(p[k]-prev[k])<2,action+':jump:'+k);
+   }
+   prev=p;
+  }
+  for(const at of [0,duration]){
+   const p=M.pose(action,at);
+   A.ok(Math.abs(p.armL)<1e-8&&Math.abs(p.bob)<1e-8&&Math.abs(p.headScale-1)<1e-8,action+':neutral:'+at);
+  }
+  const v={powerFx:{action,at:t}};
+  A.ok(P.powerVisual(E.initial(),v,t+1000));
+  A.equal(P.powerVisual(E.initial(),v,t+P.powerDurations[action]),null);
+ }
+ const s=E.initial();s.settings.raidEnabled=true;s.settings.raidHp=2000;
+ A.ok(R.spawn(s,'anime-raid',t));
+ let cur=t+1000,expectedHp=2000;
+ for(const [cmd,action,dmg] of skills){
+  L.apply(E,s,L.normalize({type:'chat',data:{user,comment:cmd,msgId:'m:'+action}},host,cur),cur,true);
+  A.equal(s.viewers[id].powerFx.action,action);
+  expectedHp-=dmg;
+  A.equal(s.raid.hp,expectedHp,action);
+  cur+=2500;
+ }
+ // With SSJ active, damage doubles
+ L.apply(E,s,L.normalize({type:'chat',data:{user,comment:'!ssj',msgId:'m:ssj'}},host,cur),cur,true);
+ cur+=2500;
+ L.apply(E,s,L.normalize({type:'chat',data:{user,comment:'!spiritbomb',msgId:'m:gd2'}},host,cur),cur,true);
+ A.equal(s.viewers[id].powerFx.action,'genkidama');A.equal(s.viewers[id].powerFx.gold,true);
+ A.equal(s.raid.hp,expectedHp-130);A.ok(validate(s));
+});

@@ -39,7 +39,9 @@ function createBridge({makeConnection,now=Date.now,limit=2000,onLiveEvent=()=>{}
   if(expected!==generation)return {generation,status:'replaced',detail:'Sesi sudah berubah',events:[],cursor:0};
   const cursor=Number.isSafeInteger(after)&&after>=0?after:0;
   const oldest=events[0]?.seq??sequence+1;
-  return {generation,status,detail,events:events.filter(e=>e.seq>cursor).slice(0,250),cursor:sequence,gifts:{...gifts},dropped:Math.max(0,oldest-cursor-1)};
+  const batch=events.filter(e=>e.seq>cursor).slice(0,250);
+  const nextCursor=batch.length?batch[batch.length-1].seq:Math.min(cursor,sequence);
+  return {generation,status,detail,events:batch,cursor:nextCursor,gifts:{...gifts},dropped:Math.max(0,oldest-cursor-1)};
  }
  return {start,disconnect,read};
 }

@@ -58,7 +58,7 @@ label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}select{
 <main>
  <section aria-label="Koleksi karakter">
   <input id="search" type="search" placeholder="Cari hero atau nama desain" aria-label="Cari hero atau nama desain" autocomplete="off">
-  <div id="tabs"><button id="all">Semua</button><button id="new">Baru</button><button id="old">Awal</button></div>
+  <div id="tabs"><button id="all">Semua</button><button id="naruto">Naruto</button><button id="new">ML Baru</button><button id="old">ML Awal</button></div>
   <p id="result" aria-live="polite"></p>
   <div id="tiles" aria-label="Pilih karakter"></div>
  </section>
@@ -86,31 +86,32 @@ label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}select{
  </section>
 </main>
 <script src="ml-hero-catalog.js"></script>
-<script src="ml-heroes.js"></script>
+<script src="anime-catalog.js"></script><script src="ml-heroes.js"></script>
 <script>
 'use strict';
 const M=ViewerMLHeroes,$=id=>document.getElementById(id),ctx=$('view').getContext('2d');
 const online=location.protocol==='http:'||location.protocol==='https:',roles={bow:'Jarak jauh',magic:'Sihir',sword:'Jarak dekat'};
 const labels={idle:'Diam',walk:'Jalan',run:'Lari',attack:'Serangan',basic_attack:'Serangan dasar',
  enhanced_attack:'Serangan lanjutan',enhanced:'Serangan lanjutan',skill1:'Skill 1',skill2:'Skill 2',skill_1:'Skill 1',skill_2:'Skill 2',
- ultimate:'Ultimate',passive:'Pasif',hit:'Terkena serangan',death:'Kalah',respawn:'Bangkit',victory:'Kemenangan',
- dodge:'Menghindar',recall:'Recall',stun:'Stun'};
+ ultimate:'Ultimate',passive:'Pasif',hurt:'Terkena serangan',faint:'Kalah',hit:'Terkena serangan',death:'Kalah',respawn:'Bangkit',victory:'Kemenangan',
+ dodge:'Menghindar',recall:'Recall',stun:'Stun',skill:'Skill Andalan',dance:'Joget (!dance)',wave:'Sapa (!wave)',jump:'Lompat (!jump)',cheer:'Sorak (!cheer)',spin:'Putar (!spin)',sit:'Duduk (!sit)',sleep:'Tidur (!sleep)',panic:'Panik (!panic)'};
 const human=k=>labels[k]||k.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 const norm=s=>s.toLowerCase().replace(/[\s'’_-]+/gu,'');
-const cards=new Map(),ordered=[...M.additions,...M.ids.filter(id=>!M.additions.includes(id))];
-const sheet=new Image(),buffer=document.createElement('canvas');buffer.width=640;buffer.height=332;
+const narutoIds=M.animeIds.filter(id=>M.animeCatalog[id].pack==='naruto');
+const cards=new Map(),ordered=[...narutoIds,...M.additions,...M.ids.filter(id=>!M.additions.includes(id))];
+const sheet=new Image(),narutoSheet=new Image(),buffer=document.createElement('canvas');buffer.width=640;buffer.height=332;
 const tmp=buffer.getContext('2d');
 let current,filter='all',frameIndex=0,playing=true,dirty=true,clock=0,waiting=0;
-$('summary').textContent=M.ids.length+' karakter · '+M.additions.length+' baru · 8 arah';
+$('summary').textContent=ordered.length+' karakter · '+narutoIds.length+' Naruto · '+M.ids.length+' Hero ML · 8 arah';
 $('dashboard').hidden=$('raid').hidden=!online;
 if(online&&location.hostname!=='127.0.0.1')$('dashboard').href='/';
 $('help').textContent=online?'Klik perintah di samping nama untuk menyalinnya. Tombol uji raid membuka grup karakter ini di tab baru.':'Galeri offline. Jalankan START_LOCAL_ML.cmd untuk membuka dashboard dan simulasi raid.';
-for(const [key,n] of [['all',M.ids.length],['new',M.additions.length],['old',M.ids.length-M.additions.length]]){
+for(const [key,n] of [['all',ordered.length],['naruto',narutoIds.length],['new',M.additions.length],['old',M.ids.length-M.additions.length]]){
  $(key).textContent+=' '+n;$(key).onclick=()=>{filter=key;list();};
 }
 for(const id of ordered){
- const h=M.catalog[id],b=document.createElement('button'),icon=document.createElement('canvas');
- b.type='button';b.title=h.name+(h.design?' · '+h.design:'');
+ const h=M.entry(id),b=document.createElement('button'),icon=document.createElement('canvas');
+ b.type='button';b.title=h.name+(h.design?' · '+h.design:h.pack?' · Anime: '+h.pack:'');
  icon.width=72;icon.height=58;icon.setAttribute('aria-hidden','true');
  b.append(icon,h.name);b.onclick=()=>choose(id);cards.set(id,{b,icon});$('tiles').append(b);
 }
@@ -122,25 +123,33 @@ sheet.onload=()=>M.ids.forEach((id,i)=>{
  g.drawImage(sheet,(i%9)*160,Math.floor(i/9)*160,a.w,a.h,Math.floor((72-w)/2),Math.floor((58-h)/2),w,h);
 });
 sheet.src='assets/ml-heroes/portraits.png';
+narutoSheet.onload=()=>narutoIds.forEach((id,i)=>{
+ const g=cards.get(id).icon.getContext('2d'),tw=80,th=80;
+ const cols=Math.max(1,Math.floor(narutoSheet.naturalWidth/tw));
+ const z=Math.min(68/tw,54/th),w=Math.round(tw*z),h=Math.round(th*z);
+ g.imageSmoothingEnabled=false;
+ g.drawImage(narutoSheet,(i%cols)*tw,Math.floor(i/cols)*th,tw,th,Math.floor((72-w)/2),Math.floor((58-h)/2),w,h);
+});
+if(narutoIds.length)narutoSheet.src='assets/anime-packs/naruto/portraits.png';
 function list(){
  const q=norm($('search').value);let count=0,first='';
  for(const [id,{b}] of cards){
-  const h=M.catalog[id],fresh=h.batch==='local2';
-  const match=(filter==='all'||(filter==='new')===fresh)&&[h.name,h.design||'',id].some(s=>norm(s).includes(q));
+  const h=M.entry(id),isNaruto=h.pack==='naruto',fresh=h.batch==='local2';
+  const match=(filter==='all'||(filter==='naruto'&&isNaruto)||(filter==='new'&&!isNaruto&&fresh)||(filter==='old'&&!isNaruto&&!fresh))&&[h.name,h.design||'',h.pack||'',id,...(h.aliases||[])].some(s=>norm(s).includes(q));
   b.hidden=!match;if(match){count++;first ||= id;}
  }
- for(const key of ['all','new','old'])$(key).setAttribute('aria-pressed',String(key===filter));
+ for(const key of ['all','naruto','new','old'])$(key).setAttribute('aria-pressed',String(key===filter));
  $('result').textContent=count?count+' karakter ditampilkan':'Karakter tidak ditemukan. Coba nama lain.';
  if(count&&(!current||cards.get(current).b.hidden))choose(first);
  $('tiles').scrollTop=0;
 }
 $('search').oninput=list;
 function choose(id){
- const h=M.catalog[id],last=$('clip').value;
+ const h=M.entry(id),last=$('clip').value;
  if(current)cards.get(current).b.setAttribute('aria-pressed','false');
  current=id;cards.get(id).b.setAttribute('aria-pressed','true');
  $('title').textContent=h.name;
- $('design').textContent=[h.batch==='local2'?'Baru':'Koleksi awal',h.original?'Desain orisinal '+h.design:h.design||'',Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
+ $('design').textContent=[h.pack==='naruto'?'Anime: Naruto':h.batch==='local2'?'Hero ML Baru':'Hero ML Awal',h.signatureSkill?'Skill: '+h.signatureSkill:(h.original?'Desain orisinal '+h.design:h.design||''),Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
  $('command').textContent='!'+id.replaceAll('-',' ');
  $('role').textContent=roles[h.role];$('message').textContent='';
  $('raid').href=M.previewURL(id);
@@ -153,7 +162,7 @@ $('command').onclick=async()=>{
  try{await navigator.clipboard.writeText(text);$('message').textContent='Perintah disalin.';}
  catch{$('message').textContent='Ketik '+text+' di chat saat mode hero aktif.';}
 };
-function clip(){return M.catalog[current].clips[$('clip').value];}
+function clip(){return M.entry(current).clips[$('clip').value];}
 function play(active){playing=active;clock=0;$('pause').textContent=active?'Jeda':'Putar';}
 function restart(){
  const a=clip();
@@ -176,7 +185,7 @@ function draw(now){
   }
  }
  if(dirty){
-  const base=M.catalog[current].bodyScale;
+  const base=M.entry(current).bodyScale;
   const scale=Math.min(base*3.85,290/Math.max(a.px,a.w-a.px,1),230/Math.max(1,a.py),68/Math.max(1,a.h-a.py))/base;
   tmp.clearRect(0,0,640,332);tmp.save();tmp.translate(320,252);
   tmp.fillStyle='#0d15266b';tmp.beginPath();tmp.ellipse(0,4,86,13,0,0,Math.PI*2);tmp.fill();

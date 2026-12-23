@@ -17,3 +17,9 @@ test('mock real connector gift reaches local overlay as priority animation and i
  A.equal(state.viewers[id].giftTotal,15);A.equal(state.viewers[id].giftCount,1);A.equal(L.localSnapshot(state).viewers[id],undefined);
  A.equal(P.giftVisual(viewer,now+3600),null);A.equal(MV.priority({music:true}),'music');
 });
+test('batched read cursor advances only to last returned event when over 250 queued',async()=>{
+ const {b,sockets}=fixture(500),{generation}=b.start('streamer');await tick();
+ for(let i=0;i<260;i++)sockets[0].emit('chat',{user,comment:'msg '+i});
+ const first=b.read(generation,0);A.equal(first.events.length,250);A.equal(first.cursor,250);
+ const second=b.read(generation,first.cursor);A.equal(second.events.length,10);A.equal(second.cursor,260);
+});

@@ -8,6 +8,7 @@ function createEngine(){
  const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,n);
  const level=x=>Math.floor(Math.sqrt(Math.max(0,x)/12))+1;
  const reactionRank={idle:0,walk:0,hearts:1,chat:2,wave:2,jump:2,cheer:2,clap:2,spin:2,sit:2,sleep:2,panic:2,gift:3,dance:3,coins:4,peek:5,levelup:6};
+ const powerCommands={"!supersaiyan":"supersaiyan","!supersaiya":"supersaiyan","!ssj":"supersaiyan","!kamehameha":"kamehameha","!kameha":"kamehameha","!kamehame":"kamehameha","!kamerhameha":"kamehameha","!rasengan":"rasengan","!rasen":"rasengan","!chidori":"chidori","!raikiri":"chidori","!genkidama":"genkidama","!spiritbomb":"genkidama","!seriouspunch":"seriouspunch","!onepunch":"seriouspunch","!serioustrike":"seriouspunch","!hollowpurple":"hollowpurple","!murasaki":"hollowpurple","!purple":"hollowpurple","!redhawk":"redhawk","!gomugomu":"redhawk","!jetpistol":"redhawk"};
  const allowed=(s,v,k)=>v.roles.includes("host")||s.settings[k].some(r=>r==="all"||v.roles.includes(r));
  const outfits=v=>[...new Set([v.base,...Array.from({length:Math.min(5,Math.floor((v.level||1)/10))},(_,i)=>30+i),...(v.giftOutfits||[])])];
  function setLevel(s,id,n){
@@ -39,7 +40,21 @@ function createEngine(){
    case "chat":{
     if(!message)break;
     if((s.settings.blockedWords||[]).some(w=>w&&message.toLowerCase().includes(String(w).toLowerCase())))break;
-    if(command[0]==="!hero"&&s.settings.mlHeroMode===true){const hero=ML.resolve(command.slice(1).join(" "));let label="Hero tidak tersedia";if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto"){delete v.mlHero;label="Hero otomatis";}else if(hero==="classic"||ML.valid(hero)){v.mlHero=hero;label=hero==="classic"?"Avatar original":ML.catalog[hero].name;}if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}
+    const packs=ML.packConfig(s.settings),anySpritePack=ML.enabledSpriteIds(s.settings).length>0;
+    const canUseSprite=id=>ML.valid(id)&&packs[ML.packOf(id)]===true;
+    const setClassicBase=num=>{const idx=num-1,prev=v.outfit;v.base=idx;v.gender=idx<15?"male":"female";v.outfit=prev>=30&&outfits(v).includes(prev)?prev:v.base;};
+    if(command[0]==="!hero"&&anySpritePack){const hero=ML.resolve(command.slice(1).join(" "));let label="Hero tidak tersedia";if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto"){delete v.mlHero;label="Hero otomatis";}else if(hero==="classic"||canUseSprite(hero)){v.mlHero=hero;label=hero==="classic"?"Avatar original":ML.entry(hero).name;}if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}
+    else if(command[0]==="!classic"||command[0]==="!standar"||command[0]==="!avatar"){
+     const arg=command.slice(1).join(" ").trim();
+     let label="";
+     if(R.live(s.raid))label="Ganti avatar setelah raid selesai";
+     else if(arg==="auto"){delete v.mlHero;label="Avatar otomatis";}
+     else if(!arg||arg==="classic"||arg==="standar"){v.mlHero="classic";label="Avatar standar";}
+     else if(/^\d+$/.test(arg)&&Number(arg)>=1&&Number(arg)<=30){v.mlHero="classic";setClassicBase(Number(arg));label="Avatar standar #"+Number(arg);}
+     else if(anySpritePack){const hero=ML.resolve(arg);if(canUseSprite(hero)){v.mlHero=hero;label=ML.entry(hero).name;}else label="Avatar tidak tersedia";}
+     else label="Avatar tidak tersedia";
+     if(label&&allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}
+    }
     else if(command[0]==="!cowok"||command[0]==="!cewek"){v.gender=command[0]==="!cowok"?"male":"female";const previous=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=previous>=30&&outfits(v).includes(previous)?previous:v.base;}
     else if(command[0]==="!changeoutfit"){let list=outfits(v);v.outfit=list[(list.indexOf(v.outfit)+1)%list.length];delete v.style;}
     else if(command[0]==="!outfit"&&/^\d+$/.test(command[1]||"")){const list=outfits(v),index=Number(command[1])-1;const outfit=list[index]??(list.includes(index)?index:undefined);if(outfit!==undefined){v.outfit=outfit;delete v.style;}}
@@ -48,18 +63,25 @@ function createEngine(){
     else if(command[0]==="!closet"&&allowed(s,v,"bubble")){v.bubble=C.unlocked(v).length+" outfit terbuka | !style ID / !wear slot ID";v.bubbleAt=now;}
     else if(command[0]==="!accessory"){const max=Math.min(50,v.level);if(command[1]==="auto")v.accessory=0;else if(command[1]==="off")v.accessory=-1;else if(/^\d+$/.test(command[1]||"")){const n=Number(command[1]);if(n<=max)v.accessory=n;}else v.accessory=(v.accessory>0?v.accessory%max:0)+1;}
     else if(["!dance","!wave","!jump","!cheer","!clap","!spin","!sit","!sleep","!panic"].includes(command[0]))v.action=requestedAction=command[0].slice(1);
-    else if(["!supersaiyan","!supersaiya","!ssj","!kamehameha","!kameha","!kamehame","!kamerhameha"].includes(command[0])){
-     const action=["!supersaiyan","!supersaiya","!ssj"].includes(command[0])?"supersaiyan":"kamehameha";
+    else if(["!skill","!jutsu","!ult"].includes(command[0])){
+     v.action=requestedAction="skill";
+     const sid=ML.pickFor(v,s.settings),ent=sid?ML.entry(sid):null;
+     if(ent&&allowed(s,v,"bubble")){v.bubble=ent.signatureSkill?(ent.name+": "+ent.signatureSkill+"!"):(ent.name+" Skill!");v.bubbleAt=now;}
+     if(R.live(s.raid)&&!v.hidden&&allowed(s,v,"avatar")&&cooldown("skill",6000))R.powerHit(s,v,{action:"rasengan",gold:v.powerFx?.gold===true,eventId:e.eventId},now);
+    }
+    else if(Object.hasOwn(powerCommands,command[0])){
+     const action=powerCommands[command[0]];
      if(s.settings.powerEnabled!==false&&!v.hidden&&allowed(s,v,"avatar")&&now-(v.last.powerAny??-Infinity)>=1800&&cooldown("power:"+action,12000)){
       const old=P.powerVisual(s,v,now);v.last.powerAny=now;
       v.powerFx={action,at:now,gold:action==="supersaiyan"||old?.gold===true};
+      if(action!=="supersaiyan"&&R.live(s.raid))R.powerHit(s,v,{action,gold:v.powerFx.gold===true,eventId:e.eventId},now);
      }
     }
     else if(command[0]==="!normal"||command[0]==="!poweroff")delete v.powerFx;
     else if(command[0]==="!hide"){v.hidden=true;delete v.powerFx;}
     else if(command[0]==="!show")v.hidden=false;
     else if(command[0]==="!level"&&allowed(s,v,"bubble")){v.bubble="Lv. "+v.level;v.bubbleAt=now;}
-    else if(message.startsWith("!")&&s.settings.mlHeroMode===true){const hero=ML.resolve(message.slice(1).trim());if(hero==="auto"||hero==="classic"||ML.valid(hero)){let label=hero==="auto"?"Hero otomatis":hero==="classic"?"Avatar original":ML.catalog[hero].name;if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto")delete v.mlHero;else v.mlHero=hero;if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}}
+    else if(message.startsWith("!")&&anySpritePack){const hero=ML.resolve(message.slice(1).trim());if(hero==="auto"||hero==="classic"||canUseSprite(hero)){let label=hero==="auto"?"Hero otomatis":hero==="classic"?"Avatar original":ML.entry(hero).name;if(R.live(s.raid))label="Ganti hero setelah raid selesai";else if(hero==="auto")delete v.mlHero;else v.mlHero=hero;if(allowed(s,v,"bubble")){v.bubble=label;v.bubbleAt=now;}}}
     else if(!message.startsWith("!")){
       if(cooldown("chat",20000))xp=5;
       const spoken=message;

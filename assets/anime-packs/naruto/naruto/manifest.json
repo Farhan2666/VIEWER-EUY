@@ -1,0 +1,537 @@
+{
+  "name": "Naruto",
+  "pack": "naruto",
+  "gender": "male",
+  "role": "sword",
+  "aliases": [],
+  "signatureSkill": "Rasengan",
+  "bodyScale": 0.68,
+  "map": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "stance": "idle",
+    "chat": "idle",
+    "dance": "dance",
+    "wave": "wave",
+    "jump": "jump",
+    "cheer": "cheer",
+    "clap": "cheer",
+    "spin": "spin",
+    "sit": "sit",
+    "sleep": "sleep",
+    "panic": "panic",
+    "hearts": "cheer",
+    "gift": "cheer",
+    "coins": "cheer",
+    "peek": "cheer",
+    "levelup": "cheer",
+    "victory": "cheer",
+    "attack": "attack",
+    "combo": "skill",
+    "jump_attack": "skill",
+    "bow": "attack",
+    "cast": "skill",
+    "skill": "skill",
+    "hurt": "hurt",
+    "dodge": "hurt",
+    "faint": "faint",
+    "revive": "cheer"
+  },
+  "clips": {
+    "idle": {
+      "w": 47,
+      "h": 74,
+      "px": 22,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/idle-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 376,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "walk": {
+      "w": 45,
+      "h": 73,
+      "px": 22,
+      "py": 71,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/walk-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 360,
+          "height": 584
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "run": {
+      "w": 81,
+      "h": 76,
+      "px": 40,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/run-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 648,
+          "height": 608
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "dance": {
+      "w": 51,
+      "h": 79,
+      "px": 25,
+      "py": 77,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 12,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/dance-0.png",
+          "start": 0,
+          "columns": 12,
+          "width": 612,
+          "height": 632
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "wave": {
+      "w": 58,
+      "h": 73,
+      "px": 31,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/wave-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 464,
+          "height": 584
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "jump": {
+      "w": 56,
+      "h": 85,
+      "px": 28,
+      "py": 80,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/jump-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 560,
+          "height": 680
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "cheer": {
+      "w": 54,
+      "h": 79,
+      "px": 28,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/cheer-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 540,
+          "height": 632
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "spin": {
+      "w": 44,
+      "h": 78,
+      "px": 22,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 16,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/spin-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 352,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sit": {
+      "w": 51,
+      "h": 59,
+      "px": 24,
+      "py": 55,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/sit-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 306,
+          "height": 472
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sleep": {
+      "w": 51,
+      "h": 60,
+      "px": 27,
+      "py": 54,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/sleep-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 408,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "panic": {
+      "w": 48,
+      "h": 75,
+      "px": 23,
+      "py": 73,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/panic-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 384,
+          "height": 600
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "attack": {
+      "w": 76,
+      "h": 77,
+      "px": 39,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 18,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/attack-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 760,
+          "height": 616
+        }
+      ],
+      "events": [
+        {
+          "frame": 2,
+          "event": "anticipation"
+        },
+        {
+          "frame": 4,
+          "event": "impact"
+        },
+        {
+          "frame": 7,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "skill": {
+      "w": 116,
+      "h": 90,
+      "px": 58,
+      "py": 76,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/skill-0.png",
+          "start": 0,
+          "columns": 16,
+          "width": 1856,
+          "height": 720
+        }
+      ],
+      "events": [
+        {
+          "frame": 3,
+          "event": "anticipation"
+        },
+        {
+          "frame": 8,
+          "event": "impact"
+        },
+        {
+          "frame": 12,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "hurt": {
+      "w": 56,
+      "h": 76,
+      "px": 24,
+      "py": 70,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/hurt-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 336,
+          "height": 608
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "faint": {
+      "w": 73,
+      "h": 81,
+      "px": 48,
+      "py": 69,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/naruto/faint-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 584,
+          "height": 648
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    }
+  }
+}

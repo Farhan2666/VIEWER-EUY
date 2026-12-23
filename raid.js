@@ -16,10 +16,10 @@ function createRaid(){
  const weapon=v=>sword.has(Number(v?.base))?'sword':bow.has(Number(v?.base))?'bow':'magic';
  const damage=[50,55,60,50,55,60],impactAt=(r,cycle)=>r.startedAt+5720+cycle*6500;
  const fighter=(r,id)=>r.fighters&&Object.hasOwn(r.fighters,id)?r.fighters[id]:null;
- function addFighter(r,v,now){
+ function addFighter(r,v,now,settings){
   r.fighters??={};if(!v||typeof v.id!=='string'||!v.id||v.id.length>100||['__proto__','constructor','prototype'].includes(v.id))return null;
   if(fighter(r,v.id))return fighter(r,v.id);if(Object.keys(r.fighters).length>=200)return null;
-  return r.fighters[v.id]={id:v.id,weapon:r.mlHeroMode?(ML.role(v)||weapon(v)):weapon(v),hp:100,joinedAt:now,lastTapAt:0,attackAt:0,hitAt:0,downAt:0,reviveAt:0};
+  return r.fighters[v.id]={id:v.id,weapon:r.mlHeroMode?(ML.role(v,settings)||weapon(v)):weapon(v),hp:100,joinedAt:now,lastTapAt:0,attackAt:0,hitAt:0,downAt:0,reviveAt:0};
  }
  function eligible(s,v,now){
   return v&&v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<(s.settings.avatarTimeout||180000)&&(!s.raid?.demo||String(v.id).startsWith('demo:'))&&(has(s.raid,v.id)||v.roles?.includes('host')||v.roles?.some(x=>(s.settings.avatar||[]).includes(x))||(s.settings.avatar||[]).includes('all')||(s.settings.showGiftGuests!==false&&v.giftFx&&now-v.giftFx.at>=0&&now-v.giftFx.at<10000));
@@ -27,7 +27,7 @@ function createRaid(){
  function enroll(s,now){
   const r=s.raid;if(!r.fighters)r.fighters={};let changed=false;
   const cap=Math.max(1,Math.min(100,Number(s.settings.limit)||24)),list=Object.values(s.viewers).filter(v=>eligible(s,v,now)).sort((a,b)=>Number(has(r,b.id))-Number(has(r,a.id))||Number(b.roles.includes('host'))-Number(a.roles.includes('host'))||b.lastSeen-a.lastSeen).slice(0,cap);
-  for(const v of list)if(!fighter(r,v.id)&&addFighter(r,v,now))changed=true;return changed;
+  for(const v of list)if(!fighter(r,v.id)&&addFighter(r,v,now,s.settings))changed=true;return changed;
  }
  function counterDamage(s,now){
   const r=s.raid;if(!r||!live(r))return false;
@@ -54,7 +54,7 @@ function createRaid(){
   const c=config(s.settings);if(!c.raidEnabled)return false;
   const count=Object.values(s.viewers).filter(v=>v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<(s.settings.avatarTimeout||180000)).length;
   const hp=c.raidHp|| (count<20?5000:count<50?10000:count<100?18000:30000);
-  s.raid={id,boss:c.raidBoss,status:'active',startedAt:now,endsAt:now+c.raidSeconds*1000,lastHitAt:0,initialIdle:c.raidIdle*1000,quiet:c.raidQuiet*1000,maxHp:Math.max(100,hp),hp:Math.max(100,hp),reward:c.raidReward,participants:{},fighters:{},damageCycle:-1,mlHeroMode:c.mlHeroMode,winner:null,resultUntil:0,finishedAt:0,demo:!!demo};
+  s.raid={id,boss:c.raidBoss,status:'active',startedAt:now,endsAt:now+c.raidSeconds*1000,lastHitAt:0,initialIdle:c.raidIdle*1000,quiet:c.raidQuiet*1000,maxHp:Math.max(100,hp),hp:Math.max(100,hp),reward:c.raidReward,participants:{},fighters:{},damageCycle:-1,mlHeroMode:ML.enabledSpriteIds(s.settings).length>0,winner:null,resultUntil:0,finishedAt:0,demo:!!demo};
   enroll(s,now);s.revision++;return true;
  }
  function bonus(r,i,won){return won?Math.round(r.reward*([1,.7,.5][i]??(i<10?.2:.05))):25;}
@@ -96,7 +96,7 @@ function createRaid(){
   if(eventKey){if(seen.has(eventKey)||seen.size>=50000)return false;seen.add(eventKey);}
   const n=bound(e.count,0,10000,0);if(!n)return false;
   if(!has(r,v.id))r.participants[v.id]={id:v.id,username:v.username,taps:0,firstAt:now,lastAt:now,xp:0};
-  const f=addFighter(r,v,now);
+  const f=addFighter(r,v,now,s.settings);
   if(f){
    if(f.hp===0){f.hp=50;f.downAt=0;f.reviveAt=now;}else f.hp=Math.min(100,f.hp+Math.min(12,2+n));
    f.lastTapAt=now;
@@ -104,6 +104,27 @@ function createRaid(){
    if(!f.attackAt||now-f.attackAt>=900)f.attackAt=now;
   }
   const a=r.participants[v.id];a.username=v.username;a.taps+=n;a.lastAt=now;r.lastHitAt=now;r.hp=Math.max(0,r.hp-n);s.revision++;
+  if(r.hp===0)finish(s,'victory',now);return true;
+ }
+ const powerDamage=Object.freeze({kamehameha:40,rasengan:45,chidori:45,genkidama:65,seriouspunch:60,hollowpurple:55,redhawk:50});
+ function powerHit(s,v,{action,gold=false,eventId=''}={},now=Date.now()){
+  const r=s.raid,base=Object.hasOwn(powerDamage,action)?powerDamage[action]:0;
+  if(!live(r)||!base||!v||v.hidden||v.departed||(r.demo&&!String(v.id).startsWith('demo:')))return false;
+  tick(s,now);if(!live(r)||!canJoin(s,v.id))return false;
+  if(!r.demo&&!String(v.id).startsWith('live:'))return false;
+  const eid=typeof eventId==='string'&&eventId.length<=128?eventId:'';
+  let seen=seenByRaid.get(r);if(!seen){seen=new Set();seenByRaid.set(r,seen);}
+  const eventKey=eid?v.id+'|'+eid:'';
+  if(eventKey){if(seen.has(eventKey)||seen.size>=50000)return false;seen.add(eventKey);}
+  const dmg=gold?base*2:base;
+  if(!has(r,v.id))r.participants[v.id]={id:v.id,username:v.username,taps:0,firstAt:now,lastAt:now,xp:0};
+  const f=addFighter(r,v,now,s.settings);
+  if(f){
+   if(f.hp===0){f.hp=50;f.downAt=0;f.reviveAt=now;}else f.hp=Math.min(100,f.hp+12);
+   f.lastTapAt=now;
+   if(!f.attackAt||now-f.attackAt>=900)f.attackAt=now;
+  }
+  const a=r.participants[v.id];a.username=v.username;a.taps+=dmg;a.lastAt=now;r.lastHitAt=now;r.hp=Math.max(0,r.hp-dmg);s.revision++;
   if(r.hp===0)finish(s,'victory',now);return true;
  }
  function publicView(r,now){if(!visible(r,now))return null;return {...r,participants:Object.fromEntries(entries(r).map(a=>[a.id,{id:a.id,username:a.username,taps:a.taps,firstAt:a.firstAt,lastAt:a.lastAt,xp:a.xp}]))};}
@@ -123,6 +144,6 @@ function createRaid(){
   return Array.from({length:n},(_,i)=>{const row=Math.floor(i/cols),col=i%cols,used=Math.min(cols,n-row*cols);return {x:w/2+(col-(used-1)/2)*dx,y:top+(row+.5)*dy,scale:Math.max(.12,Math.min(1,dx/42,dy/42))};});
  }
  function counter(r,now){if(!live(r))return {active:false,impact:false,phase:0};const elapsed=now-r.startedAt;if(elapsed<5000)return {active:false,impact:false,phase:0};const t=(elapsed-5000)%6500;return {active:t<1500,impact:t>=720&&t<1500,phase:Math.min(1,t/1500)};}
- return {weapon,fighter,counterDamage,names,defaults,config,live,visible,rank,has,participantVisible,spawn,tick,hit,finish,canJoin,publicView,valid,counter,formation};
+ return {weapon,fighter,counterDamage,names,defaults,config,live,visible,rank,has,participantVisible,spawn,tick,hit,powerHit,powerDamage,finish,canJoin,publicView,valid,counter,formation};
 }
 const ViewerRaid=createRaid();if(typeof module!=='undefined')module.exports=ViewerRaid;

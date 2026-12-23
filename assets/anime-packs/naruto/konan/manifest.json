@@ -1,0 +1,537 @@
+{
+  "name": "Konan",
+  "pack": "naruto",
+  "gender": "female",
+  "role": "bow",
+  "aliases": [],
+  "signatureSkill": "Shikigami Storm",
+  "bodyScale": 0.68,
+  "map": {
+    "idle": "idle",
+    "walk": "walk",
+    "run": "run",
+    "stance": "idle",
+    "chat": "idle",
+    "dance": "dance",
+    "wave": "wave",
+    "jump": "jump",
+    "cheer": "cheer",
+    "clap": "cheer",
+    "spin": "spin",
+    "sit": "sit",
+    "sleep": "sleep",
+    "panic": "panic",
+    "hearts": "cheer",
+    "gift": "cheer",
+    "coins": "cheer",
+    "peek": "cheer",
+    "levelup": "cheer",
+    "victory": "cheer",
+    "attack": "attack",
+    "combo": "skill",
+    "jump_attack": "skill",
+    "bow": "attack",
+    "cast": "skill",
+    "skill": "skill",
+    "hurt": "hurt",
+    "dodge": "hurt",
+    "faint": "faint",
+    "revive": "cheer"
+  },
+  "clips": {
+    "idle": {
+      "w": 43,
+      "h": 74,
+      "px": 18,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 10,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/idle-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 344,
+          "height": 592
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "walk": {
+      "w": 45,
+      "h": 73,
+      "px": 26,
+      "py": 71,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/walk-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 360,
+          "height": 584
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "run": {
+      "w": 81,
+      "h": 76,
+      "px": 40,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/run-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 648,
+          "height": 608
+        }
+      ],
+      "events": [
+        {
+          "frame": 0,
+          "event": "footstep"
+        },
+        {
+          "frame": 4,
+          "event": "footstep"
+        }
+      ],
+      "combinedVfx": false
+    },
+    "dance": {
+      "w": 51,
+      "h": 81,
+      "px": 27,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 12,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/dance-0.png",
+          "start": 0,
+          "columns": 12,
+          "width": 612,
+          "height": 648
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "wave": {
+      "w": 64,
+      "h": 75,
+      "px": 31,
+      "py": 73,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/wave-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 512,
+          "height": 600
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "jump": {
+      "w": 55,
+      "h": 85,
+      "px": 27,
+      "py": 80,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/jump-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 550,
+          "height": 680
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "cheer": {
+      "w": 57,
+      "h": 80,
+      "px": 27,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 14,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/cheer-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 570,
+          "height": 640
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "spin": {
+      "w": 41,
+      "h": 78,
+      "px": 20,
+      "py": 72,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 16,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/spin-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 328,
+          "height": 624
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sit": {
+      "w": 46,
+      "h": 59,
+      "px": 19,
+      "py": 55,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/sit-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 276,
+          "height": 472
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "sleep": {
+      "w": 47,
+      "h": 60,
+      "px": 22,
+      "py": 54,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 6,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/sleep-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 376,
+          "height": 480
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "panic": {
+      "w": 47,
+      "h": 77,
+      "px": 27,
+      "py": 75,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 18,
+      "loop": true,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/panic-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 376,
+          "height": 616
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "attack": {
+      "w": 80,
+      "h": 79,
+      "px": 41,
+      "py": 74,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 10,
+      "fps": 18,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/attack-0.png",
+          "start": 0,
+          "columns": 10,
+          "width": 800,
+          "height": 632
+        }
+      ],
+      "events": [
+        {
+          "frame": 2,
+          "event": "anticipation"
+        },
+        {
+          "frame": 4,
+          "event": "impact"
+        },
+        {
+          "frame": 7,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "skill": {
+      "w": 85,
+      "h": 82,
+      "px": 43,
+      "py": 78,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 16,
+      "fps": 20,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/skill-0.png",
+          "start": 0,
+          "columns": 16,
+          "width": 1360,
+          "height": 656
+        }
+      ],
+      "events": [
+        {
+          "frame": 3,
+          "event": "anticipation"
+        },
+        {
+          "frame": 8,
+          "event": "impact"
+        },
+        {
+          "frame": 12,
+          "event": "recovery"
+        }
+      ],
+      "combinedVfx": true
+    },
+    "hurt": {
+      "w": 49,
+      "h": 76,
+      "px": 21,
+      "py": 70,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/hurt-0.png",
+          "start": 0,
+          "columns": 6,
+          "width": 294,
+          "height": 608
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    },
+    "faint": {
+      "w": 72,
+      "h": 81,
+      "px": 48,
+      "py": 69,
+      "directions": [
+        "S",
+        "SE",
+        "E",
+        "NE",
+        "N",
+        "NW",
+        "W",
+        "SW"
+      ],
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "pages": [
+        {
+          "url": "assets/anime-packs/naruto/konan/faint-0.png",
+          "start": 0,
+          "columns": 8,
+          "width": 576,
+          "height": 648
+        }
+      ],
+      "events": [],
+      "combinedVfx": false
+    }
+  }
+}

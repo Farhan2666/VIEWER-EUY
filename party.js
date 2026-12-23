@@ -6,7 +6,7 @@ function createParty(){
  const giftModes=["Rose Bloom","Heart Shower","Happy Jump","Groove Dance","Coin Rain","Star Blessing","Magic Orbit","Pixel Fireworks","Crystal Aura","Royal Finale"],giftDuration=3600,giftGuestDuration=10000;
  function validFx(f){return !!f&&Number.isInteger(f.mode)&&f.mode>=0&&f.mode<giftModes.length&&Number.isFinite(f.at);}
  function giftVisual(v,now){const f=v?.giftFx;return validFx(f)&&now>=f.at&&now-f.at<giftDuration?{mode:f.mode,action:"giftfx"+f.mode,age:(now-f.at)/1000}:null;}
- const powerDurations=Object.freeze({supersaiyan:6400,kamehameha:5400});
+ const powerDurations=Object.freeze({supersaiyan:6400,kamehameha:5400,rasengan:4600,chidori:4600,genkidama:6000,seriouspunch:4400,hollowpurple:5600,redhawk:4800});
  function powerVisual(s,v,now){
   const fx=v?.powerFx;if(s.settings.powerEnabled===false||!fx||!Object.hasOwn(powerDurations,fx.action)||!Number.isFinite(fx.at)||v.hidden||v.departed)return null;
   const age=now-fx.at;if(age<0||age>=powerDurations[fx.action])return null;

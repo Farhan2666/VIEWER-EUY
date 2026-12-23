@@ -137,3 +137,28 @@ test('Shorthand !<hero> command works for single, spaced, punctuated names witho
  E.apply(s,{type:'chat',id:v.id,message:'!nana'},t+10);assert.equal(v.mlHero,'popol-and-kupa');
  assert.equal(Object.keys(A.projection(s,t+10+s.settings.avatarTimeout).viewers).length,0);
 });
+test('Mixed avatar packs combine Standard avatars and ML heroes and allow switching via commands',()=>{
+ const L=require('../live');
+ const s=E.initial(),t=Date.now();
+ s.settings.avatarPacks={classic:true,ml:true};s.settings.mlHeroMode=true;
+ let classicCount=0,mlCount=0;
+ for(let i=0;i<40;i++){
+  const v=E.apply(s,{type:'join',id:'demo:mix'+i,username:'mix'+i,roles:['follower']},t).viewer;
+  if(ML.pickFor(v,s.settings))mlCount++;else classicCount++;
+ }
+ assert.ok(classicCount>0&&mlCount>0,'expected both classic and ML avatars in mixed mode');
+ const u=s.viewers['demo:mix0'];u.xp=250;
+ E.apply(s,{type:'chat',id:u.id,message:'!nana'},t+1);
+ assert.equal(u.mlHero,'nana');assert.equal(ML.pickFor(u,s.settings),'nana');
+ E.apply(s,{type:'chat',id:u.id,message:'!standar'},t+2);
+ assert.equal(u.mlHero,'classic');assert.equal(ML.pickFor(u,s.settings),null);
+ E.apply(s,{type:'chat',id:u.id,message:'!avatar 17'},t+3);
+ assert.equal(u.mlHero,'classic');assert.equal(u.base,16);assert.equal(u.gender,'female');assert.equal(u.xp,250);
+ E.apply(s,{type:'chat',id:u.id,message:'!avatar ling'},t+4);
+ assert.equal(u.mlHero,'ling');assert.equal(ML.pickFor(u,s.settings),'ling');
+ E.apply(s,{type:'chat',id:u.id,message:'!avatar auto'},t+5);
+ assert.equal(u.mlHero,undefined);
+ assert.deepEqual(L.settings(s.settings).avatarPacks,ML.packConfig(s.settings));
+ assert.deepEqual(A.projection(s,t+6).settings.avatarPacks,ML.packConfig(s.settings));
+ assert.ok(A.validate(s));
+});

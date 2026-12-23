@@ -44,6 +44,11 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  $('demoAdd').onclick=()=>$('seed').click();
  $('demoClear').onclick=()=>$('clearDemo').click();
  $('demoMore').onclick=()=>go('Event','Simulator');
+ $('demoAdd').hidden=$('seed').hidden;
+ $('demoClear').hidden=$('clearDemo').hidden;
+ if($('seed').hidden&&$('clearDemo').hidden)$('demoMore').hidden=true;
+ const demoRow=tools.querySelector('.demoRow');
+ if(demoRow&&[...demoRow.children].every(b=>b.hidden))demoRow.hidden=true;
  $('clearDemo').textContent='Bersihkan avatar demo';
  $('demoClear').title=$('clearDemo').title='Keluarkan avatar demo dari layar. Level dan XP tetap tersimpan.';
  const distance=$('avatarSpacing').closest('label');
@@ -64,6 +69,7 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  }
  oldPreview.querySelector('.row').after($('capacity'),$('status'));
  const erase=create('button','Hapus data demo','eraseDemo');
+ erase.hidden=$('clearDemo').hidden;
  $('clearDemo').after(erase);
  erase.onclick=()=>{
   const state=get(),ids=Object.keys(state.viewers).filter(id=>id.startsWith('demo:'));
@@ -120,7 +126,7 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  function recent(){
    if(home.hidden||document.hidden)return;
    const cur=get(),now=Date.now(),timeout=cur.settings?.avatarTimeout||60000;
-   const rows=Object.values(cur.viewers).filter(v=>v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<timeout).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4).map(v=>String(v.username||v.nickname||'Viewer')+' · Lv. '+(v.level||1));
+   const rows=Object.values(cur.viewers).filter(v=>v.active&&!v.hidden&&!v.departed&&now-v.lastSeen<timeout).sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,4).map(v=>String(v.username||v.name||'Viewer')+' · Lv. '+(v.level||1));
    const sign=rows.join('|')||'Belum ada avatar aktif';
    if(sign===previous)return;previous=sign;$('activity').replaceChildren();
    for(const row of rows.length?rows:[sign]){const item=create('p');item.textContent=row;$('activity').append(item)}
@@ -168,6 +174,7 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  $('applyBox').onclick=()=>{get().settings.studioBox=draft;draft=null;if(publish())say('Posisi disimpan');redraw()};
  handle.onpointerdown=e=>{
   const r=draft.slice(),box=stage.getBoundingClientRect(),resize=e.target!==handle;
+  if(!box.width||!box.height)return;
   handle.setPointerCapture(e.pointerId);
   handle.onpointermove=m=>{
    if(!draft)return;
@@ -195,7 +202,13 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  $('use').onclick=()=>{
   if(ViewerRaid.live(get().raid))return say('Tunggu sampai raid selesai');
   const p=prefs.profiles[$('profiles').selectedIndex];if(!p)return;
-  const state=get();state.settings={...state.settings,...structuredClone(p.data)};
+  const state=get(),raw=structuredClone(p.data||{});
+  for(const k of ['blockedWords','avatar','bubble'])delete raw[k];
+  const clean={...ViewerParty.config(raw),...ViewerRaid.config(raw),...ViewerLive.settings(raw)};
+  for(const k of ['blockedWords','avatar','bubble'])delete clean[k];
+  if(Number.isFinite(clean.limit))clean.limit=Math.round(clean.limit);
+  clean.ttsEnabled=false;
+  state.settings={...state.settings,...clean};
   if(localMode&&p.music){musicKeys.forEach((k,i)=>$(k)[$(k).type==='checkbox'?'checked':'value']=p.music[i]);$('musicEnabled').onchange()}
   prefs.ratio=p.ratio;prefs.size=p.size;save();ratio();draft=null;renderSettings();$('mlHeroMode').checked=!!state.settings.mlHeroMode;redraw();if(publish())say('Preset diterapkan')
  };
@@ -225,8 +238,9 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  if(localMode){
   const update=create('button','Periksa pembaruan');$('updates').append(update);
   async function check(manual){
-   try{const res=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();const v=await res.json();if(!Number.isInteger(v.beta))throw Error();
-   if(v.beta>22){say('Beta '+v.beta+' tersedia di Pengaturan');update.textContent='Lihat Beta '+v.beta;update.onclick=()=>{if(confirm('Buka halaman rilis resmi? Instalasi dilakukan manual setelah kamu menyetujui.'))window.open('https://github.com/Farhan2666/VIEWER-EUY/releases','_blank','noopener')}}
+   try{let currentBeta=22;try{const lr=await fetch('/version.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});if(lr.ok){const lv=await lr.json();if(Number.isInteger(lv.beta))currentBeta=lv.beta;}}catch{}
+   const res=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();const v=await res.json();if(!Number.isInteger(v.beta))throw Error();
+   if(v.beta>currentBeta){say('Beta '+v.beta+' tersedia di Pengaturan');update.textContent='Lihat Beta '+v.beta;update.onclick=()=>{if(confirm('Buka halaman rilis resmi? Instalasi dilakukan manual setelah kamu menyetujui.'))window.open('https://github.com/Farhan2666/VIEWER-EUY/releases','_blank','noopener')}}
    else if(manual)say('Belum ada versi yang lebih baru')
    }catch{if(manual)say('Pemeriksaan update gagal. Coba lagi nanti.')}
   }

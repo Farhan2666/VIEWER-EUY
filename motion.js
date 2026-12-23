@@ -17,17 +17,39 @@ function createMotion(){
  const frames={idle:16,walk:32,dance:48,coins:48,hearts:32,gift:32,peek:48,levelup:32,chat:24,wave:32,jump:32,cheer:48,clap:32,spin:48,sit:16,sleep:16,panic:48,joke:32};
  for(let i=0;i<10;i++)frames["giftfx"+i]=60;
  const isGiftFx=a=>typeof a==="string"&&/^giftfx[0-9]$/.test(a);
- frames.supersaiyan=129;frames.kamehameha=109;
- const isPower=a=>a==="supersaiyan"||a==="kamehameha";
+ frames.supersaiyan=129;frames.kamehameha=109;frames.rasengan=93;frames.chidori=93;frames.genkidama=121;frames.seriouspunch=89;frames.hollowpurple=113;frames.redhawk=97;
+ const powerNames=new Set(["supersaiyan","kamehameha","rasengan","chidori","genkidama","seriouspunch","hollowpurple","redhawk"]);
+ const isPower=a=>powerNames.has(a);
  const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
  function powerPhase(action,t){
   t=Math.max(0,t);
   if(action==="supersaiyan"){
    const charge=smooth(0,1.65,t),burst=smooth(1.35,1.85,t)*(1-smooth(2.05,2.8,t)),fade=1-smooth(5.2,6.4,t);
-   return {charge,burst,fade,aura:charge*fade,beam:0,orb:0,gold:Math.round(4*smooth(1.35,2.1,t)*fade)/4};
+   return {charge,burst,fade,aura:charge*fade,beam:0,orb:0,travel:0,gold:Math.round(4*smooth(1.35,2.1,t)*fade)/4};
   }
-  const charge=smooth(.2,2.05,t),fire=smooth(2.05,2.35,t),fade=1-smooth(4.1,5.4,t),beam=fire*fade,orb=charge*(1-fire)*fade;
-  return {charge,burst:fire*(1-smooth(2.4,3,t)),fade,aura:charge*fade,beam,orb,gold:fade};
+  if(action==="kamehameha"){
+   const charge=smooth(.2,2.05,t),fire=smooth(2.05,2.35,t),fade=1-smooth(4.1,5.4,t),beam=fire*fade,orb=charge*(1-fire)*fade;
+   return {charge,burst:fire*(1-smooth(2.4,3,t)),fade,aura:charge*fade,beam,orb,travel:fire,gold:fade};
+  }
+  if(action==="genkidama"){
+   const charge=smooth(.15,2.85,t),fire=smooth(2.85,3.35,t),travel=smooth(2.9,4.3,t),fade=1-smooth(4.7,6.0,t);
+   return {charge,burst:smooth(4.0,4.35,t)*fade,fade,aura:charge*fade,beam:fire*fade,orb:charge*(1-fire*.4)*fade,travel,gold:fade};
+  }
+  if(action==="hollowpurple"){
+   const charge=smooth(.15,2.25,t),fire=smooth(2.25,2.6,t),travel=smooth(2.3,3.9,t),fade=1-smooth(4.3,5.6,t);
+   return {charge,burst:fire*(1-smooth(2.65,3.3,t)),fade,aura:charge*fade,beam:fire*fade,orb:charge*(1-fire*.35)*fade,travel,gold:fade};
+  }
+  if(action==="seriouspunch"){
+   const charge=smooth(.1,1.35,t),fire=smooth(1.35,1.58,t),travel=smooth(1.38,2.7,t),fade=1-smooth(3.2,4.4,t);
+   return {charge,burst:fire*(1-smooth(1.75,2.45,t)),fade,aura:charge*fade,beam:fire*fade,orb:charge*(1-fire)*fade,travel,gold:fade};
+  }
+  if(action==="redhawk"){
+   const charge=smooth(.15,1.55,t),fire=smooth(1.55,1.82,t),travel=smooth(1.6,3.1,t),fade=1-smooth(3.6,4.8,t);
+   return {charge,burst:fire*(1-smooth(2.0,2.7,t)),fade,aura:charge*fade,beam:fire*fade,orb:charge*(1-fire*.4)*fade,travel,gold:fade};
+  }
+  // rasengan & chidori
+  const charge=smooth(.15,1.5,t),fire=smooth(1.5,1.8,t),travel=smooth(1.55,3.0,t),fade=1-smooth(3.4,4.6,t);
+  return {charge,burst:fire*(1-smooth(1.9,2.55,t)),fade,aura:charge*fade,beam:fire*fade,orb:charge*(1-fire*.3)*fade,travel,gold:fade};
  }
  const fps=action=>isPower(action)?20:isGiftFx(action)?59/3.6:action==="idle"?12:action==="walk"?32:action==="peek"?16:24;
  const poseChannels=["legL","legR","armL","armR","bob","hip","head","headScale","strideL","strideR","liftL","liftR","elbowL","elbowR","air"];
@@ -40,6 +62,21 @@ function createMotion(){
    if(action==="supersaiyan"){
     const brace=(1-smooth(1.3,1.9,t))*a,raise=smooth(1.35,2.05,t)*z.fade;
     Object.assign(p,{legL:1.6*a,legR:-1.6*a,armL:-2*brace-5.7*raise,armR:-2*brace-5.7*raise,bob:-2*brace+(2.8+.6*pulse)*raise+4*z.burst,hip:.32*pulse*a,head:-.9*brace+.5*raise});
+   }else if(action==="genkidama"){
+    const hold=ready*(1-z.beam),throwDown=z.beam;
+    Object.assign(p,{legL:1.2*ready,legR:-1.2*ready,armL:-7.5*hold+1.5*throwDown,armR:-7.5*hold+1.5*throwDown,bob:(1.6+.5*pulse)*hold-1.5*throwDown+3*z.burst,hip:.4*pulse*hold+2.8*throwDown,head:-1.1*hold+.9*throwDown});
+   }else if(action==="seriouspunch"){
+    const wind=ready*(1-z.beam),strike=z.beam;
+    Object.assign(p,{legL:2.6*ready,legR:-2.4*ready,armL:-2.2*wind-1.5*strike,armR:4.5*wind-7.2*strike,bob:-2.2*wind+2.5*z.burst,hip:-3.2*wind+5.2*strike,head:-.6*wind+1.1*strike});
+   }else if(action==="hollowpurple"){
+    const spread=ready*(1-z.beam),flick=z.beam;
+    Object.assign(p,{legL:1.4*ready,legR:-1.4*ready,armL:-5.2*spread-1.8*flick,armR:-5.2*spread-6.2*flick,bob:(1.2+.4*pulse)*spread+2*z.burst,hip:-.6*spread+2.4*flick,head:-.5*spread+.6*flick});
+   }else if(action==="redhawk"){
+    const pull=ready*(1-z.beam),rocket=z.beam;
+    Object.assign(p,{legL:2.4*ready,legR:-2.1*ready,armL:-3.2*pull+1.2*rocket,armR:5.0*pull-7.4*rocket,bob:-2.0*pull+2.8*z.burst,hip:-3.0*pull+5.0*rocket,head:-.9*pull+1.0*rocket});
+   }else if(action==="rasengan"||action==="chidori"){
+    const spin=ready*(1-z.beam),lunge=z.beam;
+    Object.assign(p,{legL:2.3*ready,legR:-2.0*ready,armL:-3.8*spin+1.4*lunge,armR:-2.4*spin-6.6*lunge,bob:-2.4*spin+2.2*z.burst,hip:-1.8*spin+4.5*lunge,head:-.8*spin+.9*lunge});
    }else{
     Object.assign(p,{legL:2.1*ready,legR:-1.7*ready,armL:-6.4*ready+2.1*z.beam,armR:-3.5*ready-3.3*z.beam,bob:-1.8*ready+2.6*z.burst,hip:-2.1*ready+4.1*z.beam,head:-.8*ready+.8*z.beam});
    }
