@@ -13,8 +13,10 @@ test('Old catalog order, all 119 additions, clip maps and all 10 raid groups',()
  assert.deepEqual(ML.ids,[...original,...added]);
  assert.deepEqual(ML.additions,added);
  assert.deepEqual(ML.catalog,require('../assets/ml-heroes/catalog.json'));
- assert.equal(ML.groups.length,10);
- assert.deepEqual(ML.groups.flatMap(g=>g.members).sort(),[...ML.ids].sort());
+ const mlGroups=ML.groups.filter(g=>g.members.every(id=>ML.ids.includes(id)));
+ assert.equal(mlGroups.length,10);
+ assert.deepEqual(mlGroups.flatMap(g=>g.members).sort(),[...ML.ids].sort());
+ assert.deepEqual(ML.groups.flatMap(g=>g.members).sort(),[...ML.ids,...ML.animeIds].sort());
  for(const id of ML.ids){
   const hero=ML.catalog[id];
   assert(ML.groups[ML.groupFor(id)].members.includes(id));
