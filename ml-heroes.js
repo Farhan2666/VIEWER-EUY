@@ -162,7 +162,7 @@ const ViewerMLHeroes=(()=>{
   const slot=animePortraits.get(h.pack),members=packMembers(h.pack),ai=members.indexOf(id);
   if(ai<0||!slot?.ready)return false;
   const z=h.bodyScale,tw=80,th=80,cols=Math.max(1,Math.floor(slot.im.naturalWidth/tw));
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.imageSmoothingEnabled=!!h.smooth;if(h.smooth)ctx.imageSmoothingQuality='high';
   ctx.drawImage(slot.im,(ai%cols)*tw,Math.floor(ai/cols)*th,tw,th,-40*z,-74*z,tw*z,th*z);
   ctx.restore();return true;
  }
@@ -215,8 +215,8 @@ const ViewerMLHeroes=(()=>{
  function drawClip(ctx,id,clip,dir,phase,scale=1,load=true){
   const f=frame(id,clip,dir,phase);if(!f)return false;
   const {a,page,row,i}=f,im=sheet(page,row,load);if(!im)return false;
-  const z=entry(id).bodyScale*scale;
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  const h=entry(id),z=h.bodyScale*scale;
+  ctx.save();ctx.imageSmoothingEnabled=!!h.smooth;if(h.smooth)ctx.imageSmoothingQuality='high';
   ctx.drawImage(im,f.sx,rows?0:f.sy,a.w,a.h,-a.px*z,-a.py*z,a.w*z,a.h*z);
   ctx.restore();
   if(load&&a.pages.length>1&&loading.size<2&&i>=page.start+page.columns-3){
