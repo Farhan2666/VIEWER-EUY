@@ -21,7 +21,7 @@ main{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);gap:18
 section{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
 small,#summary,#design,#info,#result,#message{color:var(--muted);font-size:13px}
 #search{width:100%;margin:0 0 12px;background:var(--bg)}
-#tabs{display:flex;gap:6px}#tabs button{flex:1;font-size:13px;padding:8px 3px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}#tabs button{flex:1 1 auto;font-size:12px;padding:7px 8px}
 #result{margin:12px 0 8px}
 #tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:clamp(310px,55vh,590px);overflow:auto;scrollbar-color:#4a5975 transparent;padding:3px;align-content:start}
 #tiles button{display:grid;place-items:center;background:#111824;border-color:#2d384b;padding:6px 1px;font-size:12px;line-height:1.2;color:#e6ecfa;overflow-wrap:anywhere}
@@ -58,7 +58,7 @@ label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}select{
 <main>
  <section aria-label="Koleksi karakter">
   <input id="search" type="search" placeholder="Cari hero atau nama desain" aria-label="Cari hero atau nama desain" autocomplete="off">
-  <div id="tabs"><button id="all">Semua</button><button id="onepiece">One Piece</button><button id="naruto">Naruto</button><button id="new">ML Baru</button><button id="old">ML Awal</button></div>
+  <div id="tabs"><button id="all">Semua</button><button id="jjk">JJK</button><button id="kny">Kimetsu</button><button id="aot">AoT</button><button id="onepiece">One Piece</button><button id="naruto">Naruto</button><button id="new">ML Baru</button><button id="old">ML Awal</button></div>
   <p id="result" aria-live="polite"></p>
   <div id="tiles" aria-label="Pilih karakter"></div>
  </section>
@@ -97,22 +97,24 @@ const labels={idle:'Diam',walk:'Jalan',run:'Lari',attack:'Serangan',basic_attack
  dodge:'Menghindar',recall:'Recall',stun:'Stun',skill:'Skill Andalan',chat:'Chat',dance:'Joget (!dance)',wave:'Sapa (!wave)',clap:'Tepuk (!clap)',gift:'Gift',stance:'Siaga',jump:'Lompat (!jump)',cheer:'Sorak (!cheer)',spin:'Putar (!spin)',sit:'Duduk (!sit)',sleep:'Tidur (!sleep)',panic:'Panik (!panic)'};
 const human=k=>labels[k]||k.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 const norm=s=>s.toLowerCase().replace(/[\s'’_-]+/gu,'');
-const onepieceIds=M.animeIds.filter(id=>M.animeCatalog[id].pack==='onepiece');
-const narutoIds=M.animeIds.filter(id=>M.animeCatalog[id].pack==='naruto');
-const cards=new Map(),ordered=[...onepieceIds,...narutoIds,...M.additions,...M.ids.filter(id=>!M.additions.includes(id))];
-const sheet=new Image(),narutoSheet=new Image(),onepieceSheet=new Image(),buffer=document.createElement('canvas');buffer.width=640;buffer.height=332;
+const animePackMeta={jjk:'Anime: Jujutsu Kaisen',kny:'Anime: Kimetsu no Yaiba',aot:'Anime: Attack on Titan',onepiece:'Anime: One Piece',naruto:'Anime: Naruto'};
+const animePackOrder=['jjk','kny','aot','onepiece','naruto'];
+const packIds=Object.fromEntries(animePackOrder.map(pk=>[pk,M.animeIds.filter(id=>M.animeCatalog[id].pack===pk)]));
+const cards=new Map(),ordered=[...animePackOrder.flatMap(pk=>packIds[pk]),...M.additions,...M.ids.filter(id=>!M.additions.includes(id))];
+const sheet=new Image(),buffer=document.createElement('canvas');buffer.width=640;buffer.height=332;
 const tmp=buffer.getContext('2d');
 let current,filter='all',frameIndex=0,playing=true,dirty=true,clock=0,waiting=0;
-$('summary').textContent=ordered.length+' karakter · '+onepieceIds.length+' One Piece · '+narutoIds.length+' Naruto · '+M.ids.length+' Hero ML · 8 arah';
+$('summary').textContent=ordered.length+' karakter · '+packIds.jjk.length+' JJK · '+packIds.kny.length+' KNY · '+packIds.aot.length+' AoT · '+packIds.onepiece.length+' One Piece · '+packIds.naruto.length+' Naruto · '+M.ids.length+' Hero ML · 8 arah';
 $('dashboard').hidden=$('raid').hidden=!online;
 if(online&&location.hostname!=='127.0.0.1')$('dashboard').href='/';
 $('help').textContent=online?'Klik perintah di samping nama untuk menyalinnya. Tombol uji raid membuka grup karakter ini di tab baru.':'Galeri offline. Jalankan START_LOCAL_ML.cmd untuk membuka dashboard dan simulasi raid.';
-for(const [key,n] of [['all',ordered.length],['onepiece',onepieceIds.length],['naruto',narutoIds.length],['new',M.additions.length],['old',M.ids.length-M.additions.length]]){
+const tabKeys=['all',...animePackOrder,'new','old'];
+for(const [key,n] of [['all',ordered.length],...animePackOrder.map(pk=>[pk,packIds[pk].length]),['new',M.additions.length],['old',M.ids.length-M.additions.length]]){
  $(key).textContent+=' '+n;$(key).onclick=()=>{filter=key;list();};
 }
 for(const id of ordered){
  const h=M.entry(id),b=document.createElement('button'),icon=document.createElement('canvas');
- b.type='button';b.title=h.name+(h.design?' · '+h.design:h.pack?' · Anime: '+h.pack:'');
+ b.type='button';b.title=h.name+(h.design?' · '+h.design:h.pack?' · '+(animePackMeta[h.pack]||'Anime: '+h.pack):'');
  icon.width=72;icon.height=58;icon.setAttribute('aria-hidden','true');
  b.append(icon,h.name);b.onclick=()=>choose(id);cards.set(id,{b,icon});$('tiles').append(b);
 }
@@ -134,18 +136,20 @@ function drawAnimeIcons(img,list){
   g.drawImage(img,(i%cols)*tw,Math.floor(i/cols)*th,tw,th,Math.floor((72-w)/2),Math.floor((58-h)/2),w,h);
  });
 }
-narutoSheet.onload=()=>drawAnimeIcons(narutoSheet,narutoIds);
-if(narutoIds.length)narutoSheet.src='assets/anime-packs/naruto/portraits.png';
-onepieceSheet.onload=()=>drawAnimeIcons(onepieceSheet,onepieceIds);
-if(onepieceIds.length)onepieceSheet.src='assets/anime-packs/onepiece/portraits.png';
+for(const pk of animePackOrder){
+ if(!packIds[pk].length)continue;
+ const img=new Image();
+ img.onload=()=>drawAnimeIcons(img,packIds[pk]);
+ img.src='assets/anime-packs/'+pk+'/portraits.png';
+}
 function list(){
  const q=norm($('search').value);let count=0,first='';
  for(const [id,{b}] of cards){
-  const h=M.entry(id),isOnePiece=h.pack==='onepiece',isNaruto=h.pack==='naruto',isAnime=isOnePiece||isNaruto,fresh=h.batch==='local2';
-  const match=(filter==='all'||(filter==='onepiece'&&isOnePiece)||(filter==='naruto'&&isNaruto)||(filter==='new'&&!isAnime&&fresh)||(filter==='old'&&!isAnime&&!fresh))&&[h.name,h.design||'',h.pack||'',id,...(h.aliases||[])].some(s=>norm(s).includes(q));
+  const h=M.entry(id),isAnime=!!h.pack,fresh=h.batch==='local2';
+  const match=(filter==='all'||(animePackOrder.includes(filter)&&h.pack===filter)||(filter==='new'&&!isAnime&&fresh)||(filter==='old'&&!isAnime&&!fresh))&&[h.name,h.design||'',h.pack||'',animePackMeta[h.pack]||'',id,...(h.aliases||[])].some(s=>norm(s).includes(q));
   b.hidden=!match;if(match){count++;first ||= id;}
  }
- for(const key of ['all','onepiece','naruto','new','old'])$(key).setAttribute('aria-pressed',String(key===filter));
+ for(const key of tabKeys)$(key).setAttribute('aria-pressed',String(key===filter));
  $('result').textContent=count?count+' karakter ditampilkan':'Karakter tidak ditemukan. Coba nama lain.';
  if(count&&(!current||cards.get(current).b.hidden))choose(first);
  $('tiles').scrollTop=0;
@@ -156,7 +160,7 @@ function choose(id){
  if(current)cards.get(current).b.setAttribute('aria-pressed','false');
  current=id;cards.get(id).b.setAttribute('aria-pressed','true');
  $('title').textContent=h.name;
- $('design').textContent=[h.pack==='onepiece'?'Anime: One Piece':h.pack==='naruto'?'Anime: Naruto':h.batch==='local2'?'Hero ML Baru':'Hero ML Awal',h.signatureSkill?'Skill: '+h.signatureSkill:(h.original?'Desain orisinal '+h.design:h.design||''),Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
+ $('design').textContent=[animePackMeta[h.pack]||(h.batch==='local2'?'Hero ML Baru':'Hero ML Awal'),h.signatureSkill?'Skill: '+h.signatureSkill:(h.original?'Desain orisinal '+h.design:h.design||''),Object.keys(h.clips).length+' aksi'].filter(Boolean).join(' · ');
  $('command').textContent='!'+id.replaceAll('-',' ');
  $('role').textContent=roles[h.role];$('message').textContent='';
  $('raid').href=M.previewURL(id);

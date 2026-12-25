@@ -47,7 +47,7 @@ jobs:
             node --check $f
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-          node --test studio.test.js village.test.js raid-combat.test.js raid-presentation.test.js world-raid-beta20.test.js gift-choreo.test.js avatar-visual-beta19.test.js cosmetics.test.js wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js local-bridge/bridge.test.cjs tools/ml-runtime.test.cjs
+          node --test studio.test.js village.test.js raid-combat.test.js raid-presentation.test.js world-raid-beta20.test.js gift-choreo.test.js avatar-visual-beta19.test.js cosmetics.test.js wardrobe-upgrade.test.js visual-upgrade.test.js raid.test.js music.test.js host-progress.test.js environment.test.js living-world.test.js gift-fx.test.js power.test.js engine.test.js motion.test.js faces.test.js wardrobe.test.js party.test.js live.test.js room-store.test.js account.test.js live-overlay.test.js onepiece-pack.test.js anime-packs-jjk-kny-aot.test.js local-bridge/bridge.test.cjs tools/ml-runtime.test.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify ML sprite pages
         run: python tools/verify_ml_pages.py

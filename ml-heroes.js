@@ -37,9 +37,11 @@ const ViewerMLHeroes=(()=>{
   Object.freeze({id:'ml',label:'Hero Pixel ML',count:ids.length,ready:true,command:'!nana, !ling, !hero <nama>'}),
   makeAnimePack('naruto','Anime: Naruto'),
   makeAnimePack('onepiece','Anime: One Piece'),
+  makeAnimePack('jjk','Anime: Jujutsu Kaisen'),
+  makeAnimePack('kny','Anime: Kimetsu no Yaiba'),
+  makeAnimePack('aot','Anime: Attack on Titan'),
   makeAnimePack('opm','Anime: One Punch Man'),
-  makeAnimePack('dragonball','Anime: Dragon Ball'),
-  makeAnimePack('jjk','Anime: Jujutsu Kaisen')
+  makeAnimePack('dragonball','Anime: Dragon Ball')
  ]);
  const packKeys=Object.freeze(packs.map(p=>p.id));
  function packConfig(settings={}){

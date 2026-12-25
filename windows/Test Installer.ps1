@@ -81,7 +81,7 @@ try {
     if ((Invoke-WebRequest "$url/ml-heroes.js" -UseBasicParsing).StatusCode -ne 200) { throw 'ML script missing.' }
     if ((Invoke-WebRequest "$url/anime-catalog.js" -UseBasicParsing).StatusCode -ne 200) { throw 'Anime catalog script missing.' }
     if ((Invoke-WebRequest "$url/version.json" -UseBasicParsing).StatusCode -ne 200) { throw 'Version marker missing.' }
-    foreach ($asset in @('assets/anime-packs/naruto/portraits.png','assets/anime-packs/naruto/naruto/idle-0.png','assets/anime-packs/onepiece/portraits.png','assets/anime-packs/onepiece/luffy/idle-0.png')) {
+    foreach ($asset in @('assets/anime-packs/naruto/portraits.png','assets/anime-packs/naruto/naruto/idle-0.png','assets/anime-packs/onepiece/portraits.png','assets/anime-packs/onepiece/luffy/idle-0.png','assets/anime-packs/jjk/portraits.png','assets/anime-packs/jjk/gojo/idle-0.png','assets/anime-packs/kny/portraits.png','assets/anime-packs/kny/tanjiro/idle-0.png','assets/anime-packs/aot/portraits.png','assets/anime-packs/aot/eren/idle-0.png')) {
         $resp = Invoke-WebRequest "$url/$asset" -UseBasicParsing
         if ($resp.StatusCode -ne 200 -or $resp.Headers['Content-Type'] -notmatch 'image/png' -or $resp.RawContentLength -lt 1000) { throw "Missing anime asset $asset" }
     }
