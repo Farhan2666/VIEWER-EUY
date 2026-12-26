@@ -71,8 +71,12 @@ for (const cfg of NEW_PACKS) {
     let checkedFiles = 0;
     for (const id of ids) {
       const h = ML.entry(id);
-      assert.equal(h.bodyScale, 0.62, `${id} uses chibi pixel bodyScale 0.62`);
-      assert.ok(!h.smooth, `${id} uses crisp pixel rendering (smooth falsy)`);
+      assert.equal(h.bodyScale, 0.62, `${id} uses chibi bodyScale 0.62`);
+      if (cfg.id === 'jjk' || cfg.id === 'kny') {
+        assert.equal(h.smooth, true, `${id} uses smooth Clean 2D Chibi V2 rendering`);
+      } else {
+        assert.ok(!h.smooth, `${id} uses crisp pixel rendering (smooth falsy)`);
+      }
       assert.ok(h.signatureSkill && h.signatureSkill.length > 0, `${id} has signatureSkill`);
       for (const clipName of REQUIRED_CLIPS) {
         const clip = h.clips[clipName];
