@@ -250,6 +250,13 @@
               <div class="sd-field"><label>Tinggi (px)</label><input id="sd-e-h" type="number" min="40" max="1080" /></div>
             </div>
             <div class="sd-field" style="margin-bottom:8px;">
+              <label>Mode Posisi di Overlay</label>
+              <select id="sd-e-pos-mode">
+                <option value="center">🎯 Otomatis Tengah &amp; Pas Layar (Disarankan)</option>
+                <option value="custom">✋ Posisi Manual (Pakai X/Y di bawah)</option>
+              </select>
+            </div>
+            <div class="sd-field" style="margin-bottom:8px;">
               <label>Posisi Kanvas Live (1920×1080) — Klik Grid atau Geser Preview</label>
               <div class="sd-pos-grid" id="sd-e-pos-grid">
                 <button type="button" class="sd-btn" data-pos="tl">↖</button>
@@ -480,11 +487,12 @@
         bm.innerHTML = '';
       }
       q('sd-e-visual').style.display = item.type === 'audio' ? 'none' : 'block';
+      q('sd-e-pos-mode').value = item.positionMode === 'custom' ? 'custom' : 'center';
       q('sd-e-scale').value = item.scale ?? 100;
-      q('sd-e-w').value = item.width ?? 480;
-      q('sd-e-h').value = item.height ?? 360;
-      q('sd-e-x').value = item.x ?? 720;
-      q('sd-e-y').value = item.y ?? 360;
+      q('sd-e-w').value = item.width ?? 1120;
+      q('sd-e-h').value = item.height ?? 680;
+      q('sd-e-x').value = item.x ?? 400;
+      q('sd-e-y').value = item.y ?? 200;
       q('sd-e-appear').value = item.appearAnim || 'pop';
       q('sd-e-disappear').value = item.disappearAnim || 'fade-out';
       q('sd-e-dur').value = item.duration ?? 0;
@@ -618,6 +626,7 @@
       const ym = { t: p, m: Math.round((1080 - h) / 2), b: Math.round(1080 - h - p) };
       q('sd-e-x').value = Math.max(0, xm[pos[1]]);
       q('sd-e-y').value = Math.max(0, ym[pos[0]]);
+      q('sd-e-pos-mode').value = pos === 'mc' ? 'center' : 'custom';
       updateStageBox();
     };
 
@@ -631,6 +640,7 @@
     sbox.onpointermove = e => {
       if (!drag) return;
       const pr = stg.getBoundingClientRect();
+      q('sd-e-pos-mode').value = 'custom';
       q('sd-e-x').value = Math.max(0, Math.min(1920, Math.round(((e.clientX - pr.left - dox) / pr.width) * 1920)));
       q('sd-e-y').value = Math.max(0, Math.min(1080, Math.round(((e.clientY - pr.top - doy) / pr.height) * 1080)));
       updateStageBox();
@@ -642,9 +652,10 @@
         id: q('sd-e-id').value,
         name: q('sd-e-name').value.trim(),
         category: q('sd-e-cat').value,
+        positionMode: q('sd-e-pos-mode').value,
         scale: Number(q('sd-e-scale').value) || 100,
-        width: Number(q('sd-e-w').value) || 480,
-        height: Number(q('sd-e-h').value) || 360,
+        width: Number(q('sd-e-w').value) || 1120,
+        height: Number(q('sd-e-h').value) || 680,
         x: Number(q('sd-e-x').value) || 0,
         y: Number(q('sd-e-y').value) || 0,
         appearAnim: q('sd-e-appear').value,

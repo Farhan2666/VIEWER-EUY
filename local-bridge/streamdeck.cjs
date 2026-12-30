@@ -126,6 +126,7 @@ function createStreamDeck({ dataDir, port, getPort }) {
           settings: {
             ...def.settings,
             ...(parsed.settings || {}),
+            showCountersOnObs: false,
             counterStyle: { ...def.settings.counterStyle, ...(parsed.settings?.counterStyle || {}) },
           },
         };
@@ -283,12 +284,13 @@ function createStreamDeck({ dataDir, port, getPort }) {
           url: `/local/streamdeck/media/${storedName}`,
           type: mediaType,
           category: chosenCat,
+          positionMode: 'center',
           scale: 100,
-          width: 480,
-          height: 360,
+          width: 1120,
+          height: 680,
           lockAspect: true,
-          x: 720,
-          y: 360,
+          x: 400,
+          y: 200,
           appearAnim: 'pop',
           disappearAnim: 'fade-out',
           disappearSpeed: 300,
@@ -319,7 +321,7 @@ function createStreamDeck({ dataDir, port, getPort }) {
         return true;
       }
       const allowed = [
-        'name', 'category', 'scale', 'width', 'height', 'lockAspect',
+        'name', 'category', 'positionMode', 'scale', 'width', 'height', 'lockAspect',
         'x', 'y', 'appearAnim', 'disappearAnim', 'disappearSpeed',
         'duration', 'autoHide', 'volume', 'pairedAudioId',
         'chromaKey', 'chromaColor', 'chromaTolerance',

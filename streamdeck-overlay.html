@@ -2,32 +2,70 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Viewer Euy — Stream Deck Overlay</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 1920px;
-      height: 1080px;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
       background: transparent;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
-    #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
-    .media-slot { position: absolute; transform-origin: center center; pointer-events: none; will-change: transform, opacity; }
-    .media-slot img, .media-slot video, .media-slot canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
-    #counter-hud { position: absolute; top: 28px; right: 32px; display: flex; gap: 14px; z-index: 9999; pointer-events: none; }
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .media-slot {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    .media-slot.centered {
+      inset: 0;
+      margin: auto;
+      width: var(--fit-w, 72vw);
+      height: var(--fit-h, 72vh);
+      max-width: 92vw;
+      max-height: 92vh;
+    }
+    .media-slot img,
+    .media-slot video,
+    .media-slot canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    #counter-hud {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      display: flex;
+      gap: 12px;
+      z-index: 9999;
+      pointer-events: none;
+    }
     .counter-pill {
-      display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-radius: 14px;
+      display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 14px;
       background: rgba(15, 17, 23, 0.84); border: 2px solid var(--c-accent, #22c55e);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); color: #fff; font-weight: 800; font-size: 30px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); color: #fff; font-weight: 800; font-size: 26px;
       transition: transform 0.16s ease;
     }
     .counter-pill.bump { transform: scale(1.14); }
-    .counter-pill .c-label { color: var(--c-accent, #22c55e); font-size: 24px; text-transform: uppercase; }
+    .counter-pill .c-label { color: var(--c-accent, #22c55e); font-size: 22px; text-transform: uppercase; }
 
     @keyframes anim-fade-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes anim-pop { 0% { opacity: 0; transform: scale(0.35); } 70% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes anim-pop { 0% { opacity: 0; transform: scale(0.35); } 70% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
     @keyframes anim-slide-up { from { opacity: 0; transform: translateY(120px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes anim-slide-down { from { opacity: 0; transform: translateY(-120px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes anim-slide-left { from { opacity: 0; transform: translateX(140px); } to { opacity: 1; transform: translateX(0); } }
@@ -68,13 +106,6 @@
           img.decoding = 'async';
           img.src = item.url;
           mediaCache.set(item.url, { type: 'image', el: img });
-        } else if (item.type === 'video') {
-          const v = document.createElement('video');
-          v.preload = 'auto';
-          v.playsInline = true;
-          v.src = item.url;
-          v.load();
-          mediaCache.set(item.url, { type: 'video', el: v });
         } else if (item.type === 'audio') {
           const a = new Audio();
           a.preload = 'auto';
@@ -94,7 +125,9 @@
       return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
     function renderCounters(counters) {
-      if (!forceShowCounters && !showCountersOnObs) { counterHud.innerHTML = ''; return; }
+      // Skor / Counter now uses its own separate overlay (streamdeck-counter.html).
+      // Never show counters on streamdeck-overlay.html unless ?counters=1 is explicitly passed.
+      if (!forceShowCounters) { counterHud.innerHTML = ''; return; }
       const visible = (counters || []).filter(c => c.visible !== false);
       counterHud.innerHTML = visible.map(c => {
         const bump = lastCounterValues[c.id] !== undefined && lastCounterValues[c.id] !== c.value;
@@ -120,7 +153,7 @@
       const speed = Math.max(80, Number(item.disappearSpeed) || 300);
       entry.el.style.animation = `anim-${item.disappearAnim || 'fade-out'} ${speed}ms ease forwards`;
       setTimeout(() => {
-        if (entry.video) { entry.video.pause(); entry.video.src = ''; }
+        if (entry.video) { entry.video.pause(); entry.video.removeAttribute('src'); entry.video.load(); }
         entry.el.remove();
         activeEntries.delete(key);
       }, speed + 20);
@@ -130,7 +163,7 @@
         if (!targetId || entry.itemId === targetId) {
           clearTimeout(entry.timer);
           if (entry.rafId) cancelAnimationFrame(entry.rafId);
-          if (entry.video) { entry.video.pause(); entry.video.src = ''; }
+          if (entry.video) { entry.video.pause(); entry.video.removeAttribute('src'); entry.video.load(); }
           entry.el.remove();
           activeEntries.delete(key);
         }
@@ -171,6 +204,27 @@
       }
       entry.rafId = requestAnimationFrame(frame);
     }
+
+    function applySlotLayout(wrapper, item) {
+      const scale = Math.max(0.2, Math.min(4, (Number(item.scale) || 100) / 100));
+      const useCustomPos = item.positionMode === 'custom';
+      if (!useCustomPos) {
+        // Default responsive centered fit: fills ~72% of any overlay viewport (16:9, 9:16 portrait, or browser preview).
+        const fitPct = Math.max(25, Math.min(96, Math.round(72 * scale)));
+        wrapper.classList.add('centered');
+        wrapper.style.setProperty('--fit-w', `${fitPct}vw`);
+        wrapper.style.setProperty('--fit-h', `${fitPct}vh`);
+      } else {
+        // Custom position saved on 1920x1080 logical canvas, mapped proportionally to actual viewport size.
+        const w = (Number(item.width) || 480) * scale;
+        const h = (Number(item.height) || 360) * scale;
+        wrapper.style.left = `${(Math.max(0, Number(item.x) || 0) / 1920) * 100}%`;
+        wrapper.style.top = `${(Math.max(0, Number(item.y) || 0) / 1080) * 100}%`;
+        wrapper.style.width = `${Math.min(100, (w / 1920) * 100)}%`;
+        wrapper.style.height = `${Math.min(100, (h / 1080) * 100)}%`;
+      }
+    }
+
     function handleTrigger(payload) {
       const { triggerId, item, pairedAudio } = payload;
       if (!item) return;
@@ -180,37 +234,30 @@
       const existing = Array.from(activeEntries.entries()).find(([, e]) => e.itemId === item.id);
       if (existing && !item.autoHide) { removeEntry(existing[0], item); return; }
 
-      const scale = (Number(item.scale) || 100) / 100;
-      const w = Math.round((Number(item.width) || 480) * scale);
-      const h = Math.round((Number(item.height) || 360) * scale);
       const wrapper = document.createElement('div');
       wrapper.className = 'media-slot';
-      wrapper.style.left = `${Math.round(Number(item.x) || 0)}px`;
-      wrapper.style.top = `${Math.round(Number(item.y) || 0)}px`;
-      wrapper.style.width = `${w}px`;
-      wrapper.style.height = `${h}px`;
+      applySlotLayout(wrapper, item);
       wrapper.style.animation = `anim-${item.appearAnim || 'pop'} 360ms cubic-bezier(0.2, 0.85, 0.3, 1.1) forwards`;
 
       const entry = { itemId: item.id, el: wrapper, video: null, timer: null, rafId: null, removing: false };
       activeEntries.set(triggerId, entry);
 
       if (item.type === 'image') {
-        const cached = mediaCache.get(item.url);
-        const img = (cached && cached.type === 'image') ? cached.el.cloneNode(true) : document.createElement('img');
-        if (!img.src) img.src = item.url;
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.decoding = 'async';
         wrapper.appendChild(img);
         stage.appendChild(wrapper);
         if (item.autoHide !== false) {
           entry.timer = setTimeout(() => removeEntry(triggerId, item), Math.max(0.5, Number(item.duration) || 4) * 1000);
         }
       } else if (item.type === 'video') {
-        const cached = mediaCache.get(item.url);
-        const video = (cached && cached.type === 'video') ? cached.el.cloneNode(true) : document.createElement('video');
-        if (!video.src) video.src = item.url;
+        // Fresh <video> element avoids Chromium/Brave cloneNode() black/frozen-frame decoder bugs.
+        const video = document.createElement('video');
+        video.src = item.url;
         video.preload = 'auto';
-        video.currentTime = 0;
-        video.muted = false;
         video.playsInline = true;
+        video.muted = false;
         video.volume = Math.max(0, Math.min(1, (item.volume ?? 100) / 100));
         entry.video = video;
         if (item.chromaKey) {
@@ -247,6 +294,7 @@
         });
       }
     }
+
     function connectSSE() {
       const es = new EventSource('/local/streamdeck/events');
       es.addEventListener('init', e => {
