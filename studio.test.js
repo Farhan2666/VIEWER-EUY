@@ -29,6 +29,10 @@ test('update compares numeric revisions, legacy manifests and the installed mark
  assert.throws(()=>studioVersion({beta:23,version:'x'}));
  const current=require('./version.json');
  assert.equal(current.version,fs.readFileSync('windows/Paket/version.txt','utf8').trim());
+ const label='Beta '+current.beta+(current.revision?'.'+current.revision:'');
+ const html=fs.readFileSync('index.html','utf8');
+ assert(html.includes('<title>Viewer Euy • '+label+'</title>'));
+ assert(html.includes('PIXEL LIVE WORLD · '+label.toUpperCase()+'</small>'));
  assert(studioNewer(current,v(2)));
 });
 test('saved anime packs are checked immediately and survive changing ML',()=>{

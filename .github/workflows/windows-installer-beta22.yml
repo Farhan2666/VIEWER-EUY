@@ -35,7 +35,7 @@ jobs:
         run: |
           python tools/avatar_preview.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Viewer-Euy-Beta23-avatar-previews
           path: avatar-previews/
@@ -76,8 +76,8 @@ jobs:
           $zip = Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64-beta23.zip'
           & './windows/Build Installer.ps1' -Beta4Zip (Join-Path $env:RUNNER_TEMP 'Viewer-Euy-Windows-x64.zip') -OutputZip $zip
           & './windows/Test Installer.ps1' -InstallerZip $zip -TestDirectory (Join-Path $env:RUNNER_TEMP 'viewer-euy-smoke')
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Viewer-Euy-Windows-x64-beta23
+          archive: false
           path: ${{ runner.temp }}/Viewer-Euy-Windows-x64-beta23.zip
           if-no-files-found: error

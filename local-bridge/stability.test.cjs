@@ -196,3 +196,23 @@ test('invalid pairing headers are rejected without throwing',t=>{
  const m=require('./music.cjs').createMusic({file:path.join(directory(t),'m.json')});
  const token=m.pair();assert(m.authorized(token));assert(!m.authorized('é'.repeat(64)));
 });
+test('rejected snapshots and disk outages keep the session writable until the last edit commits',async t=>{
+ const s=E.initial();E.apply(s,event(),at);
+ const b=await bridge(t),id=randomUUID(),initial=await b.send(id,'/local/session',{op:'claim'});
+ const {generation}=await b.send(id,'/local/connect',{username:'studio'});
+ const attempts=[],errors=[];
+ const w=S.writer({initial,read:()=>s,onError:e=>errors.push(e.status),post:async body=>{
+  attempts.push(JSON.parse(body));
+  if(attempts.length===1)throw Object.assign(Error('too large'),{status:413});
+  if(attempts.length===2)throw Object.assign(Error('disk unavailable'),{status:503});
+  return b.send(id,'/local/room',body);
+ }});
+ t.after(()=>w.close());
+ w.dirty();await assert.rejects(w.drain(),{status:413});assert(w.pending);
+ E.setLevel(s,uid,17);w.dirty();await assert.rejects(w.drain(),{status:503});
+ assert(w.pending);assert.equal((await b.send(id,'/local/events?generation='+generation)).status,'connected');
+ E.setLevel(s,uid,73);w.dirty();assert.equal(await w.drain(),2);
+ assert(!w.pending);assert.deepEqual(errors,[413,503]);
+ assert.notEqual(attempts[0].id,attempts[1].id);
+ assert.deepEqual(attempts[1],attempts[2]);assert.equal(b.read().state.viewers[uid].level,73);
+});

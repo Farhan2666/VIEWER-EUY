@@ -6,7 +6,7 @@ Viewer Euy menampilkan penonton TikTok LIVE sebagai avatar pixel di overlay. Ver
 
 1. Lihat [rilis Windows](https://github.com/Farhan2666/VIEWER-EUY/releases) untuk paket yang sudah diterbitkan. Build uji Beta 23 tersedia di bagian **Artifacts** pada [proses Windows yang berhasil](https://github.com/Farhan2666/VIEWER-EUY/actions/workflows/windows-installer-beta22.yml?query=branch%3Arelease%2Flocal-0.9-beta.23). Nama file workflow dipertahankan agar tautan lama tetap berfungsi.
 2. Matikan server dari dashboard dan tunggu konfirmasi. Cadangkan folder `Viewer Euy.data` sebelum memperbarui atau kembali ke versi lama. Versi lama belum mengenali arsip profil Beta 23.
-3. Ekstrak ZIP sampai menemukan `Instal Viewer Euy.cmd`, jalankan, lalu buka pintasan Viewer Euy. Gunakan **Salin link TikTok LIVE Studio** untuk menambahkan sumber Link di Studio.
+3. Ekstrak `Viewer-Euy-Windows-x64-beta23.zip`, buka folder `Viewer Euy`, jalankan `Instal Viewer Euy.cmd`, lalu buka pintasan Viewer Euy. Gunakan **Salin link TikTok LIVE Studio** untuk menambahkan sumber Link di Studio.
 4. Biarkan dashboard utama terbuka. Tab lokal berikutnya bisa memantau tampilan. Pemindahan kendali memerlukan konfirmasi dan menghentikan koneksi tab lama.
 
 ## Perubahan Beta 23

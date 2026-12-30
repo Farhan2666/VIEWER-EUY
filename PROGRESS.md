@@ -6,7 +6,10 @@ Cabang `release/local-0.9-beta.23` dari [b2e1b12](https://github.com/Farhan2666/
 - `room-sync.js` mengirim perubahan, menangani balasan yang hilang dan menunggu penyimpanan terakhir. Bridge memverifikasi versi sebelum shutdown dan memperbarui cadangan setiap kali menyimpan.
 - Arsip profil lokal menjaga XP saat daftar kerja mencapai 1.000. Daftar penonton mencari di arsip. Profil tamu biasa hanya ada di memori selama sesi.
 - Riwayat gift dipisahkan dari like dan chat. Antrean LIVE melaporkan event terlewat. Pilihan paket avatar dan pemeriksaan revisi update sudah diperbaiki.
-- Pengujian lokal meluluskan 192 tes Node tanpa tujuh tes yang memerlukan salinan aset lengkap. Pemeriksaan terpisah mencakup 450 header PNG Naruto dan batas 478.376 frame. Jalankan `node --test` di checkout lengkap untuk semua tes. Lihat hasil build Windows pada commit terakhir cabang ini.
+- Sebanyak 193 tes Node lulus secara lokal tanpa tujuh tes yang memerlukan salinan aset lengkap. Pemeriksaan terpisah mencakup 450 header PNG Naruto dan batas 478.376 frame. Jalankan `node --test` di checkout lengkap untuk semua tes. Lihat hasil build Windows pada commit terakhir cabang ini.
+- [Build awal](https://github.com/Farhan2666/VIEWER-EUY/actions/runs/52695447394) lulus 199 tes, simulasi dua tab di Edge, instalasi baru dan upgrade Windows. Revisi berikutnya menyamakan label installer dan halaman, menambahkan tes pemulihan saat penyimpanan gagal dan mengunggah ZIP secara langsung.
+- Uji ulang 300 profil × 106 chat menurunkan data kiriman awal dari 1.001.655 menjadi 175.530 byte. Perubahan satu level terkirim dalam 1.697 byte. Level 73 dan semua 300 profil terbaca kembali setelah shutdown. Simulasi 1.500 profil juga memulihkan level dari arsip.
+- Ikuti [PR #1](https://github.com/Farhan2666/VIEWER-EUY/pull/1) untuk hasil CI terbaru dan status penggabungan.
 - Berikutnya, periksa LIVE asli, pemasangan di PC streamer, pemutaran melalui Brave, dan tampilan Android fisik. Simulasi hanya menggunakan konektor tiruan. Jangan memasukkan data pengguna atau kredensial ke installer. Jangan menimpa arsip dengan versi lama tanpa cadangan.
 
 ## Riwayat Beta 22
