@@ -52,13 +52,28 @@ function defaultConfig() {
     items: [],
     counters: [
       { id: 'win', name: 'Win', value: 0, color: '#22c55e', icon: '🏆', visible: true },
-      { id: 'lose', name: 'Lose', value: 0, color: '#ef4444', icon: '💀', visible: true },
-      { id: 'death', name: 'Death', value: 0, color: '#c084fc', icon: '☠️', visible: true },
+      { id: 'loss', name: 'Loss', value: 0, color: '#ef4444', icon: '💀', visible: true },
     ],
     settings: {
       canvasWidth: 1920,
       canvasHeight: 1080,
-      showCountersOnObs: true,
+      showCountersOnObs: false,
+      counterStyle: {
+        theme: 'dark-pill',
+        font: 'system',
+        customFont: '',
+        layout: 'horizontal',
+        fontSize: 30,
+        radius: 16,
+        bgOpacity: 88,
+        gap: 14,
+        showIcons: true,
+        showSeparator: true,
+        useCustomColors: false,
+        textColor: '#ffffff',
+        bgColor: '#0f1117',
+        borderColor: '#22c55e',
+      },
     },
   };
 }
@@ -93,10 +108,26 @@ function createStreamDeck({ dataDir, port, getPort }) {
     try {
       if (fs.existsSync(configPath)) {
         const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        const def = defaultConfig();
+        let counters = Array.isArray(parsed.counters) ? parsed.counters : def.counters;
+        // Migrate legacy win/lose/death defaults to Win & Loss only while keeping values
+        if (counters.some((c) => c.id === 'death') && counters.every((c) => ['win', 'lose', 'loss', 'death'].includes(c.id))) {
+          const oldWin = counters.find((c) => c.id === 'win');
+          const oldLoss = counters.find((c) => c.id === 'loss' || c.id === 'lose');
+          counters = [
+            { ...def.counters[0], ...(oldWin || {}), id: 'win' },
+            { ...def.counters[1], ...(oldLoss || {}), id: 'loss', name: oldLoss?.name === 'Lose' ? 'Loss' : (oldLoss?.name || 'Loss') },
+          ];
+        }
         return {
-          ...defaultConfig(),
+          ...def,
           ...parsed,
-          settings: { ...defaultConfig().settings, ...(parsed.settings || {}) },
+          counters,
+          settings: {
+            ...def.settings,
+            ...(parsed.settings || {}),
+            counterStyle: { ...def.settings.counterStyle, ...(parsed.settings?.counterStyle || {}) },
+          },
         };
       }
     } catch (err) {
@@ -177,7 +208,7 @@ function createStreamDeck({ dataDir, port, getPort }) {
       'Content-Length': stat.size,
       'Content-Type': contentType,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'public, max-age=86400, immutable',
     });
     fs.createReadStream(filePath).pipe(res);
   }
@@ -186,12 +217,15 @@ function createStreamDeck({ dataDir, port, getPort }) {
     const sub = urlObj.pathname.slice('/local/streamdeck'.length);
 
     if (req.method === 'GET' && sub === '/events') {
+      req.socket?.setNoDelay?.(true);
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
       });
-      res.write(`event: init\ndata: ${JSON.stringify({ counters: state.counters, settings: state.settings })}\n\n`);
+      res.flushHeaders?.();
+      res.write(`event: init\ndata: ${JSON.stringify({ counters: state.counters, settings: state.settings, items: state.items })}\n\n`);
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
       return true;
@@ -413,6 +447,14 @@ function createStreamDeck({ dataDir, port, getPort }) {
       save(state);
       broadcast('counters', state.counters);
       sendJson(res, 200, { counter: state.counters[idx], counters: state.counters });
+      return true;
+    }
+
+    if (req.method === 'POST' && sub === '/counter/reset-all') {
+      for (const c of state.counters) c.value = 0;
+      save(state);
+      broadcast('counters', state.counters);
+      sendJson(res, 200, { ok: true, counters: state.counters });
       return true;
     }
 

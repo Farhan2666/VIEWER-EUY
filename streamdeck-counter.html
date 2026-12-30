@@ -3,41 +3,406 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Viewer Euy — Counter Overlay</title>
+  <title>Viewer Euy — Overlay Skor & Counter</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { background: transparent; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; padding: 16px; }
-    #counters { display: flex; flex-wrap: wrap; gap: 14px; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 16px;
-      background: rgba(15, 17, 23, 0.88); border: 2px solid var(--accent, #22c55e);
-      color: #fff; font-size: 32px; font-weight: 800; box-shadow: 0 8px 22px rgba(0,0,0,0.45);
-      transition: transform 0.16s ease;
+    html, body {
+      background: transparent;
+      overflow: hidden;
+      padding: 18px;
+      font-family: var(--sc-font, 'Segoe UI', system-ui, sans-serif);
     }
-    .pill.bump { transform: scale(1.14); }
-    .pill .label { color: var(--accent, #22c55e); font-size: 26px; text-transform: uppercase; }
+    #counters {
+      display: flex;
+      flex-wrap: wrap;
+      flex-direction: var(--sc-dir, row);
+      align-items: flex-start;
+      gap: var(--sc-gap, 14px);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0.36em 0.72em;
+      border-radius: var(--sc-radius, 16px);
+      font-size: var(--sc-size, 30px);
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+      transition: transform 0.16s cubic-bezier(0.2, 0.85, 0.3, 1.2);
+      position: relative;
+      white-space: nowrap;
+    }
+    .pill.bump { transform: scale(1.15); }
+    .pill .label { font-size: 0.82em; text-transform: uppercase; letter-spacing: 0.06em; }
+    .pill .val { font-variant-numeric: tabular-nums; }
+    .pill .icon { font-size: 0.92em; }
+
+    /* Theme 1: Dark Pill (Default) */
+    body.theme-dark-pill .pill {
+      background: rgba(15, 17, 23, var(--sc-alpha, 0.88));
+      border: 2px solid var(--accent, #22c55e);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+    body.theme-dark-pill .pill .label { color: var(--accent, #22c55e); }
+
+    /* Theme 2: Neon Cyber */
+    body.theme-neon-cyber .pill {
+      background: rgba(7, 10, 20, var(--sc-alpha, 0.85));
+      border: 2px solid var(--accent, #38bdf8);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #38bdf8) 55%, transparent),
+                  inset 0 0 12px color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #38bdf8) 60%, transparent);
+    }
+    body.theme-neon-cyber .pill .label { color: var(--accent, #38bdf8); }
+
+    /* Theme 3: Minimal Glass */
+    body.theme-minimal-glass .pill {
+      background: rgba(255, 255, 255, calc(var(--sc-alpha, 0.88) * 0.18));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+    body.theme-minimal-glass .pill .label { color: #f8fafc; opacity: 0.92; }
+    body.theme-minimal-glass .pill .val { color: var(--accent, #22c55e); }
+
+    /* Theme 4: Esports Bold */
+    body.theme-esports-bold .pill {
+      background: linear-gradient(135deg, rgba(16, 20, 32, var(--sc-alpha, 0.94)), rgba(30, 36, 56, var(--sc-alpha, 0.94)));
+      border-left: 7px solid var(--accent, #22c55e);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      transform: skewX(-10deg);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52);
+    }
+    body.theme-esports-bold .pill.bump { transform: skewX(-10deg) scale(1.14); }
+    body.theme-esports-bold .pill > span { transform: skewX(10deg); display: inline-block; }
+    body.theme-esports-bold .pill .label { color: var(--accent, #22c55e); font-weight: 900; }
+
+    /* Theme 5: Retro Pixel */
+    body.theme-retro-pixel .pill {
+      background: rgba(18, 22, 34, var(--sc-alpha, 0.96));
+      border: 4px solid var(--accent, #22c55e);
+      border-radius: 0 !important;
+      box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.85);
+      image-rendering: pixelated;
+    }
+    body.theme-retro-pixel .pill .label { color: var(--accent, #22c55e); }
+
+    /* Theme 6: Clean Outline (No Box) */
+    body.theme-clean-outline .pill {
+      background: transparent;
+      border: none;
+      padding: 0.15em 0.35em;
+      text-shadow:
+        -2px -2px 0 rgba(0,0,0,0.92),
+         2px -2px 0 rgba(0,0,0,0.92),
+        -2px  2px 0 rgba(0,0,0,0.92),
+         2px  2px 0 rgba(0,0,0,0.92),
+         0px  4px 10px rgba(0,0,0,0.75);
+    }
+    body.theme-clean-outline .pill .label { color: var(--accent, #22c55e); }
+
+    /* Theme 7: Solid Badge */
+    body.theme-solid-badge .pill {
+      background: color-mix(in srgb, var(--accent, #22c55e) calc(var(--sc-alpha, 0.88) * 100%), transparent);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    }
+    body.theme-solid-badge .pill .label { color: rgba(255, 255, 255, 0.95); }
+
+    /* Theme 8: Split Chip */
+    body.theme-split-chip .pill {
+      padding: 0;
+      gap: 0;
+      overflow: hidden;
+      background: rgba(13, 16, 24, var(--sc-alpha, 0.92));
+      border: 2px solid var(--accent, #22c55e);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+    }
+    body.theme-split-chip .pill .icon {
+      padding: 0.36em 0 0.36em 0.6em;
+      background: var(--accent, #22c55e);
+      align-self: stretch;
+      display: inline-flex;
+      align-items: center;
+    }
+    body.theme-split-chip .pill .label {
+      padding: 0.36em 0.56em 0.36em 0.42em;
+      background: var(--accent, #22c55e);
+      color: #0b0f18;
+      font-weight: 900;
+      align-self: stretch;
+      display: inline-flex;
+      align-items: center;
+    }
+    body.theme-split-chip .pill .val {
+      padding: 0.36em 0.68em;
+      color: #ffffff;
+      font-weight: 900;
+    }
+
+    /* Theme 9: Cyber HUD */
+    body.theme-cyber-hud .pill {
+      background: rgba(9, 13, 24, var(--sc-alpha, 0.92));
+      border: none;
+      border-bottom: 4px solid var(--accent, #22c55e);
+      border-radius: 0 !important;
+      clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+      padding: 0.38em 1.05em;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    body.theme-cyber-hud .pill .label { color: var(--accent, #22c55e); letter-spacing: 0.08em; }
+
+    /* Theme 10: Gold Luxury */
+    body.theme-gold-luxury .pill {
+      background: linear-gradient(160deg, rgba(20, 18, 12, var(--sc-alpha, 0.94)), rgba(8, 8, 10, var(--sc-alpha, 0.96)));
+      border: 2px solid #eab308;
+      box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.25), 0 10px 26px rgba(0, 0, 0, 0.6);
+    }
+    body.theme-gold-luxury .pill .label { color: var(--accent, #facc15); }
+    body.theme-gold-luxury .pill .val { color: #fef08a; }
+
+    /* Theme 11: Pastel Soft */
+    body.theme-pastel-soft .pill {
+      background: rgba(255, 255, 255, var(--sc-alpha, 0.92));
+      border: 3px solid color-mix(in srgb, var(--accent, #22c55e) 70%, #ffffff);
+      border-radius: 999px !important;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      color: #1e293b;
+    }
+    body.theme-pastel-soft .pill .label { color: color-mix(in srgb, var(--accent, #22c55e) 82%, #0f172a); }
+
+    /* Theme 12: RGB Gamer */
+    @keyframes rgbShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    body.theme-rgb-border .pill {
+      background:
+        linear-gradient(rgba(12, 15, 24, var(--sc-alpha, 0.92)), rgba(12, 15, 24, var(--sc-alpha, 0.92))) padding-box,
+        linear-gradient(120deg, #ff3b3b, #facc15, #22c55e, #06b6d4, #6366f1, #ec4899, #ff3b3b) border-box;
+      background-size: 100% 100%, 300% 300%;
+      animation: rgbShift 5s linear infinite;
+      border: 3px solid transparent;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+    }
+    body.theme-rgb-border .pill .label { color: var(--accent, #22c55e); }
+
+    /* Custom color overrides when enabled */
+    body.custom-colors .pill {
+      background: color-mix(in srgb, var(--sc-bg, #0f1117) calc(var(--sc-alpha, 0.88) * 100%), transparent) !important;
+      border-color: var(--sc-border, var(--accent, #22c55e)) !important;
+      color: var(--sc-text, #ffffff) !important;
+    }
+    body.custom-colors .pill .val,
+    body.custom-colors .pill .label { color: var(--sc-text, #ffffff) !important; }
+
+    /* Unique score-change animations per theme */
+    @keyframes animPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    @keyframes animGlitch {
+      0% { transform: translate(0, 0); filter: brightness(1); }
+      20% { transform: translate(-4px, 1px); filter: brightness(1.8) saturate(1.8); }
+      40% { transform: translate(4px, -2px); filter: brightness(0.9); }
+      60% { transform: translate(-2px, 0); filter: brightness(1.6); }
+      100% { transform: translate(0, 0); filter: brightness(1); }
+    }
+    @keyframes animGlassLift {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      35% { transform: translateY(-9px) scale(1.06); opacity: 0.85; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    @keyframes animSkewSlam {
+      0% { transform: skewX(-10deg) translateX(0) scale(1); }
+      28% { transform: skewX(-20deg) translateX(10px) scale(1.16); }
+      65% { transform: skewX(-4deg) translateX(-4px) scale(0.98); }
+      100% { transform: skewX(-10deg) translateX(0) scale(1); }
+    }
+    @keyframes animPixelHop {
+      0% { transform: translateY(0); }
+      25% { transform: translateY(-10px); }
+      50% { transform: translateY(0); }
+      75% { transform: translateY(-5px); }
+      100% { transform: translateY(0); }
+    }
+    @keyframes animZoomBurst {
+      0% { transform: scale(1); opacity: 1; }
+      30% { transform: scale(1.38); opacity: 0.92; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes animPunchDrop {
+      0% { transform: scale(1) translateY(0); }
+      25% { transform: scale(0.88) translateY(5px); }
+      55% { transform: scale(1.16) translateY(-6px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    @keyframes animFlipX {
+      0% { transform: perspective(360px) rotateX(0deg); }
+      45% { transform: perspective(360px) rotateX(180deg); }
+      100% { transform: perspective(360px) rotateX(360deg); }
+    }
+    @keyframes animHudFlicker {
+      0% { transform: translateX(0); opacity: 1; }
+      20% { transform: translateX(-8px); opacity: 0.5; }
+      45% { transform: translateX(5px); opacity: 1; }
+      70% { transform: translateX(-2px); opacity: 0.7; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes animGoldShimmer {
+      0% { transform: translateY(0) scale(1); filter: brightness(1); }
+      40% { transform: translateY(-6px) scale(1.09); filter: brightness(1.65) drop-shadow(0 0 12px rgba(250,204,21,0.8)); }
+      100% { transform: translateY(0) scale(1); filter: brightness(1); }
+    }
+    @keyframes animJelly {
+      0% { transform: scale(1, 1); }
+      30% { transform: scale(1.22, 0.82); }
+      55% { transform: scale(0.9, 1.14); }
+      75% { transform: scale(1.06, 0.95); }
+      100% { transform: scale(1, 1); }
+    }
+    @keyframes animRgbPulse {
+      0% { transform: scale(1); filter: hue-rotate(0deg) brightness(1); }
+      40% { transform: scale(1.18); filter: hue-rotate(90deg) brightness(1.45); }
+      100% { transform: scale(1); filter: hue-rotate(0deg) brightness(1); }
+    }
+
+    body.theme-dark-pill .pill.bump { animation: animPop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+    body.theme-neon-cyber .pill.bump { animation: animGlitch 0.36s steps(4, end); }
+    body.theme-minimal-glass .pill.bump { animation: animGlassLift 0.42s ease-out; }
+    body.theme-esports-bold .pill.bump { animation: animSkewSlam 0.38s cubic-bezier(0.2, 0.85, 0.3, 1.2); }
+    body.theme-retro-pixel .pill.bump .val { animation: animPixelHop 0.38s steps(4, end); display: inline-block; }
+    body.theme-clean-outline .pill.bump .val { animation: animZoomBurst 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.2); display: inline-block; }
+    body.theme-solid-badge .pill.bump { animation: animPunchDrop 0.36s ease-out; }
+    body.theme-split-chip .pill.bump .val { animation: animFlipX 0.46s ease-in-out; display: inline-block; }
+    body.theme-cyber-hud .pill.bump { animation: animHudFlicker 0.36s ease-out; }
+    body.theme-gold-luxury .pill.bump { animation: animGoldShimmer 0.48s ease-out; }
+    body.theme-pastel-soft .pill.bump { animation: animJelly 0.46s ease-out; }
+    body.theme-rgb-border .pill.bump { animation: animRgbPulse 0.44s ease-out; }
   </style>
 </head>
-<body>
+<body class="theme-dark-pill">
   <div id="counters"></div>
   <script>
+    const FONTS = {
+      system: "'Segoe UI', system-ui, -apple-system, sans-serif",
+      display: "Impact, 'Arial Black', Haettenschweiler, sans-serif",
+      mono: "'Cascadia Code', 'JetBrains Mono', ui-monospace, Consolas, monospace",
+      rounded: "'Trebuchet MS', 'Segoe UI Rounded', 'Quicksand', sans-serif",
+      serif: "Georgia, 'Times New Roman', serif",
+      condensed: "'Arial Narrow', 'Franklin Gothic Medium', sans-serif",
+    };
+
     const root = document.getElementById('counters');
     const prev = {};
+    let currentCounters = [];
+    let currentStyle = {
+      theme: 'dark-pill',
+      font: 'system',
+      customFont: '',
+      layout: 'horizontal',
+      fontSize: 30,
+      radius: 16,
+      bgOpacity: 88,
+      gap: 14,
+      showIcons: true,
+      showSeparator: true,
+      useCustomColors: false,
+      textColor: '#ffffff',
+      bgColor: '#0f1117',
+      borderColor: '#22c55e',
+    };
+    let loadedFont = '';
+
     const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    function maybeLoadGoogleFont(name) {
+      const clean = String(name || '').trim().replace(/['"]/g, '');
+      if (!clean || loadedFont === clean) return;
+      loadedFont = clean;
+      let link = document.getElementById('sc-gfont');
+      if (!link) {
+        link = document.createElement('link');
+        link.id = 'sc-gfont';
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+      }
+      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(clean).replace(/%20/g, '+')}:wght@400;700;800;900&display=swap`;
+    }
+
+    function applyStyle(st) {
+      if (st) currentStyle = { ...currentStyle, ...st };
+      const cs = currentStyle;
+      document.body.className = `theme-${cs.theme || 'dark-pill'}${cs.useCustomColors ? ' custom-colors' : ''}`;
+      const r = document.documentElement.style;
+      const custom = String(cs.customFont || '').trim().replace(/['"]/g, '');
+      if (custom) {
+        maybeLoadGoogleFont(custom);
+        r.setProperty('--sc-font', `'${custom}', ${FONTS[cs.font] || FONTS.system}`);
+      } else {
+        r.setProperty('--sc-font', FONTS[cs.font] || FONTS.system);
+      }
+      r.setProperty('--sc-dir', cs.layout === 'vertical' ? 'column' : 'row');
+      r.setProperty('--sc-size', `${Math.max(14, Math.min(96, Number(cs.fontSize) || 30))}px`);
+      r.setProperty('--sc-radius', `${Math.max(0, Math.min(40, Number(cs.radius) ?? 16))}px`);
+      r.setProperty('--sc-alpha', String(Math.max(0, Math.min(1, (Number(cs.bgOpacity) ?? 88) / 100))));
+      r.setProperty('--sc-gap', `${Math.max(0, Math.min(60, Number(cs.gap) ?? 14))}px`);
+      r.setProperty('--sc-text', cs.textColor || '#ffffff');
+      r.setProperty('--sc-bg', cs.bgColor || '#0f1117');
+      r.setProperty('--sc-border', cs.borderColor || '#22c55e');
+    }
+
+    function triggerPreviewAnim() {
+      root.querySelectorAll('.pill').forEach(el => {
+        el.classList.remove('bump');
+        void el.offsetWidth;
+        el.classList.add('bump');
+      });
+      setTimeout(() => root.querySelectorAll('.bump').forEach(e => e.classList.remove('bump')), 520);
+    }
+
     function render(list) {
-      root.innerHTML = (list || []).filter(c => c.visible !== false).map(c => {
+      if (Array.isArray(list)) currentCounters = list;
+      const sep = currentStyle.showSeparator !== false ? ':' : '';
+      const showIcons = currentStyle.showIcons !== false;
+      root.innerHTML = currentCounters.filter(c => c.visible !== false).map(c => {
         const bump = prev[c.id] !== undefined && prev[c.id] !== c.value;
         prev[c.id] = c.value;
-        return `<div class="pill ${bump ? 'bump' : ''}" style="--accent:${c.color || '#22c55e'}"><span>${c.icon || ''}</span><span class="label">${esc(c.name)}:</span><span>${c.value}</span></div>`;
+        return `<div class="pill ${bump ? 'bump' : ''}" style="--accent:${c.color || '#22c55e'}">${showIcons && c.icon ? `<span class="icon">${esc(c.icon)}</span>` : ''}<span class="label">${esc(c.name)}${sep}</span><span class="val">${c.value}</span></div>`;
       }).join('');
-      setTimeout(() => root.querySelectorAll('.bump').forEach(e => e.classList.remove('bump')), 220);
+      setTimeout(() => root.querySelectorAll('.bump').forEach(e => e.classList.remove('bump')), 520);
     }
+
+    window.addEventListener('message', e => {
+      if (e.data && e.data.type === 'sc-test-anim') triggerPreviewAnim();
+    });
+
     function connect() {
       const es = new EventSource('/local/streamdeck/events');
-      es.addEventListener('init', e => render(JSON.parse(e.data).counters));
+      es.addEventListener('init', e => {
+        const d = JSON.parse(e.data);
+        if (d.settings?.counterStyle) applyStyle(d.settings.counterStyle);
+        render(d.counters);
+      });
       es.addEventListener('counters', e => render(JSON.parse(e.data)));
+      es.addEventListener('settings', e => {
+        const s = JSON.parse(e.data);
+        if (s?.counterStyle) applyStyle(s.counterStyle);
+        render();
+      });
       es.onerror = () => { es.close(); setTimeout(connect, 1500); };
     }
+    applyStyle(currentStyle);
     connect();
   </script>
 </body>

@@ -5,7 +5,7 @@ const {localSnapshot}=require('../live'),{createProgressStore}=require('./progre
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
 const Sync=require('../room-sync');
-const staticFiles=new Set(['room-sync.js','studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','streamdeck-ui.js','streamdeck-overlay.html','streamdeck-counter.html','streamdeck-remote.html','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md']);
+const staticFiles=new Set(['room-sync.js','studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','streamdeck-ui.js','score-ui.js','streamdeck-overlay.html','streamdeck-counter.html','streamdeck-remote.html','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md']);
 async function read(req,limit=1000000){
  let size=0;const chunks=[];
  for await(const chunk of req){
@@ -31,7 +31,7 @@ function createServer({TikTokLiveConnection,dataDir=path.dirname(root)+'.data',l
   const p=endpoint(),origin='http://127.0.0.1:'+p,hostHdr=req.headers.host||'';
   const isLocalHost=hostHdr==='127.0.0.1:'+p||hostHdr==='localhost:'+p;
   const reqPath=req.url.split('?')[0];
-  const isStreamDeckRoute=reqPath.startsWith('/local/streamdeck/')||['/streamdeck-overlay.html','/streamdeck-counter.html','/streamdeck-remote.html','/streamdeck-ui.js'].includes(reqPath);
+  const isStreamDeckRoute=reqPath.startsWith('/local/streamdeck/')||['/streamdeck-overlay.html','/streamdeck-counter.html','/streamdeck-remote.html','/streamdeck-ui.js','/score-ui.js'].includes(reqPath);
   if(!isLocalHost&&!isStreamDeckRoute)return json(403,{error:'Gunakan alamat localhost yang diberikan'});
   const musicClient=req.method==='POST'&&['/local/music/client','/local/music/beat'].includes(req.url)&&music.authorized(req.headers['x-viewer-music']);
   const allowedOrigin=req.headers.origin===origin||req.headers.origin==='http://localhost:'+p||(isStreamDeckRoute&&req.headers.origin==='http://'+hostHdr);

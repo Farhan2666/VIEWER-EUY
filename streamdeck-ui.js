@@ -186,12 +186,11 @@
             <button type="button" class="sd-btn primary" id="sd-copy-overlay">📋 Salin Overlay</button>
             <button type="button" class="sd-btn" id="sd-open-overlay">↗ Preview Overlay</button>
             <button type="button" class="sd-btn" id="sd-lan-btn">📱 Akses HP</button>
-            <button type="button" class="sd-btn" id="sd-counter-btn">⚔️ Counter</button>
             <button type="button" class="sd-btn danger" id="sd-stop-btn">⏹ Stop Live</button>
           </div>
         </div>
 
-        <div class="sd-counters" id="sd-counters"></div>
+        <small style="color:#94a3b8;margin-top:-6px;">Skor Win / Lose / Death sekarang punya menu &amp; link overlay terpisah di sidebar <strong>Skor / Counter</strong>.</small>
 
         <div class="sd-toolbar">
           <div class="sd-tabs" id="sd-tabs"></div>
@@ -321,26 +320,6 @@
         </div>
       </div>
 
-      <!-- Counter Modal -->
-      <div class="sd-modal-bg" id="sd-counter-modal">
-        <div class="sd-modal">
-          <h3><span>⚔️ K/D · W/L Counter</span><button type="button" class="sd-btn" id="sd-c-close">✕</button></h3>
-          <div class="sd-grid-2">
-            <div class="sd-field"><label>Nama Counter Baru</label><input id="sd-c-name" type="text" placeholder="Kill, Streak, dll." /></div>
-            <div class="sd-field">
-              <label>Warna & Ikon</label>
-              <div class="sd-btn-row">
-                <input id="sd-c-color" type="color" value="#38bdf8" style="width:48px;height:36px;" />
-                <input id="sd-c-icon" type="text" value="🎯" style="width:58px;text-align:center;" />
-                <button type="button" class="sd-btn primary" id="sd-c-add" style="flex:1;justify-content:center;">+ Buat</button>
-              </div>
-            </div>
-          </div>
-          <label style="font-size:13px;"><input id="sd-c-obs-toggle" type="checkbox" style="width:auto;margin-right:6px;" />Tampilkan Counter di Overlay Stream Deck utama</label>
-          <div id="sd-c-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-        </div>
-      </div>
-
       <!-- LAN / HP Modal -->
       <div class="sd-modal-bg" id="sd-lan-modal">
         <div class="sd-modal">
@@ -386,34 +365,6 @@
       q('sd-l-overlay').textContent = `${baseLocal()}/streamdeck-overlay.html`;
       q('sd-l-counter').textContent = `${baseLocal()}/streamdeck-counter.html`;
       if (state.mediaDir) q('sd-l-folder').textContent = `Folder penyimpanan media lokal: ${state.mediaDir}`;
-      q('sd-c-obs-toggle').checked = state.settings?.showCountersOnObs !== false;
-    }
-
-    function renderCounters() {
-      const el = q('sd-counters');
-      el.innerHTML = (state.counters || []).map(c => `
-        <div class="sd-counter-card" style="--sd-c:${c.color}" data-cid="${c.id}">
-          <div class="sd-counter-val">${c.value}</div>
-          <div class="sd-counter-name">${c.icon || ''} ${esc(c.name)}</div>
-          <div class="sd-counter-sub">
-            <button type="button" class="sd-btn" data-cdec="${c.id}">-1</button>
-            <button type="button" class="sd-btn" data-crst="${c.id}">↺</button>
-          </div>
-        </div>
-      `).join('');
-
-      q('sd-c-list').innerHTML = (state.counters || []).map(c => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#141824;padding:9px 11px;border-radius:10px;border:1px solid #2e364d;">
-          <div>
-            <strong style="color:${c.color}">${c.icon || ''} ${esc(c.name)}</strong>
-            <div style="font-size:11px;color:#94a3b8;">${esc(c.name.replace(/[^a-zA-Z0-9_-]/g,'_'))}.txt · Nilai: ${c.value}</div>
-          </div>
-          <div class="sd-btn-row">
-            <button type="button" class="sd-btn" data-cvis="${c.id}" data-vis="${c.visible === false ? '1' : '0'}">${c.visible === false ? '🙈 Hidden' : '👁 Tampil'}</button>
-            <button type="button" class="sd-btn danger" data-cdel="${c.id}">✕</button>
-          </div>
-        </div>
-      `).join('');
     }
 
     function renderCategories() {
@@ -471,7 +422,6 @@
         if (!res.ok) return;
         state = await res.json();
         renderUrls();
-        renderCounters();
         renderCategories();
         renderGrid();
       } catch {}
@@ -591,10 +541,8 @@
     q('sd-copy-overlay').onclick = () => copy(`${baseLocal()}/streamdeck-overlay.html`);
     q('sd-open-overlay').onclick = () => window.open('/streamdeck-overlay.html', '_blank', 'noopener');
     q('sd-lan-btn').onclick = () => q('sd-lan-modal').classList.add('open');
-    q('sd-counter-btn').onclick = () => q('sd-counter-modal').classList.add('open');
     q('sd-stop-btn').onclick = async () => { await apiPost('/stop', {}); toast('Semua overlay Stream Deck dihentikan'); };
     q('sd-l-close').onclick = () => q('sd-lan-modal').classList.remove('open');
-    q('sd-c-close').onclick = () => q('sd-counter-modal').classList.remove('open');
     q('sd-l-copy-remote').onclick = () => copy(q('sd-l-remote').textContent);
     q('sd-l-copy-overlay').onclick = () => copy(q('sd-l-overlay').textContent);
     q('sd-l-copy-counter').onclick = () => copy(q('sd-l-counter').textContent);
@@ -610,34 +558,6 @@
         return;
       }
       if (btn.dataset.cat) { activeCat = btn.dataset.cat; renderCategories(); renderGrid(); }
-    };
-
-    q('sd-counters').onclick = async e => {
-      const dec = e.target.closest('[data-cdec]');
-      if (dec) { e.stopPropagation(); await apiPost('/counter/update', { id: dec.dataset.cdec, delta: -1 }); return; }
-      const rst = e.target.closest('[data-crst]');
-      if (rst) { e.stopPropagation(); await apiPost('/counter/update', { id: rst.dataset.crst, value: 0 }); return; }
-      const card = e.target.closest('[data-cid]');
-      if (card) await apiPost('/counter/update', { id: card.dataset.cid, delta: 1 });
-    };
-
-    q('sd-c-add').onclick = async () => {
-      const name = q('sd-c-name').value.trim();
-      if (!name) return;
-      await apiPost('/counter/create', { name, color: q('sd-c-color').value, icon: q('sd-c-icon').value.trim() });
-      q('sd-c-name').value = '';
-      toast(`Counter "${name}" dibuat`);
-      loadState();
-    };
-    q('sd-c-obs-toggle').onchange = async e => {
-      await apiPost('/settings', { showCountersOnObs: e.target.checked });
-      toast(e.target.checked ? 'Counter tampil di overlay' : 'Counter disembunyikan dari overlay');
-    };
-    q('sd-c-list').onclick = async e => {
-      const vis = e.target.closest('[data-cvis]');
-      if (vis) { await apiPost('/counter/update', { id: vis.dataset.cvis, visible: vis.dataset.vis === '1' }); loadState(); return; }
-      const del = e.target.closest('[data-cdel]');
-      if (del) { await apiPost('/counter/delete', { id: del.dataset.cdel }); loadState(); }
     };
 
     const dz = q('sd-dropzone');
@@ -752,7 +672,6 @@
     function connectSSE() {
       const es = new EventSource('/local/streamdeck/events');
       es.onopen = () => q('sd-dot').classList.add('on');
-      es.addEventListener('counters', e => { state.counters = JSON.parse(e.data); renderCounters(); });
       es.addEventListener('state_changed', () => loadState());
       es.onerror = () => { q('sd-dot').classList.remove('on'); es.close(); setTimeout(connectSSE, 2000); };
     }

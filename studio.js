@@ -132,6 +132,20 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  for(const id of ['open','copy','liveCopy','studioTest']){const b=create('button');b.textContent=$(id).textContent;b.hidden=$(id).hidden;b.onclick=()=>$(id).click();links.querySelector('#links').append(b)}
  const streamDeckEl=$('streamDeckTools');
  if(localMode&&streamDeckEl){streamDeckEl.hidden=false;window.ViewerStreamDeck?.mount(streamDeckEl);}
+ const scoreEl=$('scoreTools');
+ if(localMode&&scoreEl){scoreEl.hidden=false;window.ViewerScoreUI?.mount(scoreEl);}
+ if(localMode){
+  const extra=create('div','<p style="margin:12px 0 6px;font-weight:700">Link overlay terpisah (OBS / TikTok LIVE Studio)</p>','extraLinks');
+  for(const [label,path] of [['Avatar Viewer','/index.html?overlay=1'],['Stream Deck','/streamdeck-overlay.html'],['Skor / Counter','/streamdeck-counter.html'],['Playlist Musik','/playlist.html']]){
+   const url=location.origin+path;
+   const row=create('div','<small style="min-width:110px">'+label+'</small><input readonly style="flex:1;min-width:180px;font-family:monospace;font-size:12px">');
+   row.className='row';row.style.marginTop='6px';row.querySelector('input').value=url;
+   const cp=create('button','Salin');cp.onclick=()=>navigator.clipboard?.writeText(url).then(()=>say('Disalin: '+label)).catch(()=>say(url));
+   const op=create('button','Buka');op.onclick=()=>window.open(url,'_blank','noopener');
+   row.append(cp,op);extra.append(row);
+  }
+  links.append(extra);
+ }
  const pages={
  Dashboard:{Utama:home},
  Penonton:{Daftar:sec('viewers'),Akses:sec('permissions')},
@@ -141,10 +155,11 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  Gift:{'Gift & pesta':sec('partyTest')},
  Musik:{Playlist:sec('musicEnabled')},
  'Stream Deck':{Deck:streamDeckEl},
+ 'Skor / Counter':{Skor:scoreEl},
  Overlay:{Output:links,Cloud:sec('cloudConnect')},
  Pengaturan:{Tampilan:info,Akun:$('accountTools'),Server:$('serverControl'),Informasi:notice}
  };
- const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M15 21v-3a6 6 0 0 0-12 0v3 M9 4a4 4 0 1 0 .01 0 M16 5q7 3 0 7 M18 14q4 1 4 7','M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 6-8 0z','M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3z M8 2v17 M16 5v17','M3 3l5 1 13 16 M21 3l-5 1L3 20 M3 15l5 6 M21 15l-5 6','M3 8h18v5H3z M5 13v8h14v-8 M12 8v13 M12 8Q1 6 7 3q3-2 5 5Q23 6 17 3q-3-2-5 5','M9 18V5l12-3v13 M9 18a3 3 0 1 1-3-3h3 M21 15a3 3 0 1 1-3-3h3','M3 3h5v5H3z M10 3h5v5h-5z M17 3h4v5h-4z M3 10h5v5H3z M10 10h5v5h-5z M17 10h4v5h-4z M3 17h5v4H3z M10 17h5v4h-5z M17 17h4v4h-4z','M2 4h20v14H2z M12 18v3 M7 21h10','M3 6h6m4 0h8M3 18h11m4 0h3 M9 4h4v4H9z M14 16h4v4h-4z'];
+ const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M15 21v-3a6 6 0 0 0-12 0v3 M9 4a4 4 0 1 0 .01 0 M16 5q7 3 0 7 M18 14q4 1 4 7','M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 6-8 0z','M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3z M8 2v17 M16 5v17','M3 3l5 1 13 16 M21 3l-5 1L3 20 M3 15l5 6 M21 15l-5 6','M3 8h18v5H3z M5 13v8h14v-8 M12 8v13 M12 8Q1 6 7 3q3-2 5 5Q23 6 17 3q-3-2-5 5','M9 18V5l12-3v13 M9 18a3 3 0 1 1-3-3h3 M21 15a3 3 0 1 1-3-3h3','M3 3h5v5H3z M10 3h5v5h-5z M17 3h4v5h-4z M3 10h5v5H3z M10 10h5v5h-5z M17 10h4v5h-4z M3 17h5v4H3z M10 17h5v4h-5z M17 17h4v4h-4z','M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M9 9v6 M15 9v6 M7 12h4 M13 12h4','M2 4h20v14H2z M12 18v3 M7 21h10','M3 6h6m4 0h8M3 18h11m4 0h3 M9 4h4v4H9z M14 16h4v4h-4z'];
  const tabs=create('div');tabs.className='tabs';work.prepend(tabs);
  const search=new Map(),buttons={},nodes=[];
  Object.entries(pages).forEach(([name,items],i)=>{
@@ -155,7 +170,7 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
    for(const c of el.querySelectorAll('button,label')){const t=c.firstChild?.textContent.trim()||c.textContent.trim();if(t&&t.length<55&&!c.hidden&&!c.closest('[hidden]'))search.set(t,[name,label,c])}
   }
   if(!Object.keys(items).length)return;
-  if([0,4,8].includes(i))sidebar.append(create('small',['STUDIO','INTERAKSI','SISTEM'][[0,4,8].indexOf(i)]));
+  if([0,4,9].includes(i))sidebar.append(create('small',['STUDIO','INTERAKSI','SISTEM'][[0,4,9].indexOf(i)]));
   const b=create('button','<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg><span>'+name+'</span>');b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>go(name);sidebar.append(b);buttons[name]=b;
  });
  for(const term of ['hapus avatar demo','bersihkan demo','sembunyikan demo'])search.set(term,['Dashboard','Utama',$('demoClear')]);
@@ -189,11 +204,11 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  }
  function find(){const q=$('find').value.trim().toLowerCase();if(!q)return;const match=search.get($('find').value)||[...search].find(([s])=>s.toLowerCase().includes(q))?.[1];if(!match)return say('Fitur tidak ditemukan');if(match[2]?.closest('details'))match[2].closest('details').open=true;if(match[2]?.closest('.simpleHide')){$('mode').value='Lanjutan';$('mode').onchange()}go(match[0],match[1]);$('find').value='';match[2]?.scrollIntoView({block:'center'})}
  $('find').onchange=find;$('find').onkeydown=e=>{if(e.key==='Enter')find()};
- const actions=[['⚔','Mulai boss','raidSpawn'],['◈','Uji gift','giftFxTest'],['▧','Ganti map','Dunia'],['♫','Musik','Musik'],['⊞','Stream Deck','Stream Deck'],['✦','Uji pesta','partyTest'],['◉','Uji raid','raidTest'],['+','8 avatar demo','seed'],['■','Stop boss','raidStop'],['♙','Penonton','Penonton'],['↗','Overlay','Overlay']];
+ const actions=[['⚔','Mulai boss','raidSpawn'],['◈','Uji gift','giftFxTest'],['▧','Ganti map','Dunia'],['♫','Musik','Musik'],['⊞','Stream Deck','Stream Deck'],['▤','Skor / Counter','Skor / Counter'],['✦','Uji pesta','partyTest'],['◉','Uji raid','raidTest'],['+','8 avatar demo','seed'],['■','Stop boss','raidStop'],['♙','Penonton','Penonton'],['↗','Overlay','Overlay']];
  function refreshQuick(){
   $('quick').replaceChildren();$('choose').replaceChildren();
   for(const [icon,title,id] of actions){
-   if((id==='Musik'||id==='Stream Deck')&&!localMode)continue;
+   if((id==='Musik'||id==='Stream Deck'||id==='Skor / Counter')&&!localMode)continue;
    const box=create('label','<input type="checkbox"> '+title);$('choose').append(box);const c=box.firstChild;
    c.checked=(prefs.quick||['raidSpawn','giftFxTest','Dunia',localMode?'Musik':'Overlay']).includes(id);
    c.onchange=()=>{prefs.quick=[...$('choose').querySelectorAll('input:checked')].map(x=>x.value);save();refreshQuick()};c.value=id;

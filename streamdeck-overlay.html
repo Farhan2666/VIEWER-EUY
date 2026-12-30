@@ -53,11 +53,37 @@
     const stage = document.getElementById('stage');
     const counterHud = document.getElementById('counter-hud');
     const params = new URLSearchParams(location.search);
-    const forceHideCounters = params.get('counters') === '0';
+    const forceShowCounters = params.get('counters') === '1';
     const activeEntries = new Map();
     const activeAudios = new Set();
+    const mediaCache = new Map();
     let lastCounterValues = {};
-    let showCountersOnObs = true;
+    let showCountersOnObs = false;
+
+    function preloadItems(items) {
+      for (const item of (items || [])) {
+        if (!item || !item.url || mediaCache.has(item.url)) continue;
+        if (item.type === 'image') {
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = item.url;
+          mediaCache.set(item.url, { type: 'image', el: img });
+        } else if (item.type === 'video') {
+          const v = document.createElement('video');
+          v.preload = 'auto';
+          v.playsInline = true;
+          v.src = item.url;
+          v.load();
+          mediaCache.set(item.url, { type: 'video', el: v });
+        } else if (item.type === 'audio') {
+          const a = new Audio();
+          a.preload = 'auto';
+          a.src = item.url;
+          a.load();
+          mediaCache.set(item.url, { type: 'audio', el: a });
+        }
+      }
+    }
 
     function hexToRgb(hex) {
       const clean = (hex || '#00ff00').replace('#', '');
@@ -68,7 +94,7 @@
       return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
     function renderCounters(counters) {
-      if (forceHideCounters || !showCountersOnObs) { counterHud.innerHTML = ''; return; }
+      if (!forceShowCounters && !showCountersOnObs) { counterHud.innerHTML = ''; return; }
       const visible = (counters || []).filter(c => c.visible !== false);
       counterHud.innerHTML = visible.map(c => {
         const bump = lastCounterValues[c.id] !== undefined && lastCounterValues[c.id] !== c.value;
@@ -78,7 +104,8 @@
       setTimeout(() => counterHud.querySelectorAll('.bump').forEach(el => el.classList.remove('bump')), 220);
     }
     function playAudio(url, volPct) {
-      const a = new Audio(url);
+      const cached = mediaCache.get(url);
+      const a = (cached && cached.type === 'audio' ? cached.el.cloneNode(true) : new Audio(url));
       a.volume = Math.max(0, Math.min(1, (volPct ?? 100) / 100));
       activeAudios.add(a);
       a.onended = a.onerror = () => activeAudios.delete(a);
@@ -116,20 +143,27 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       const [kr, kg, kb] = hexToRgb(hexColor);
       const tol = Number(tolerance) || 75;
+      const tolSq = tol * tol;
+      const softSq = (tol + 28) * (tol + 28);
+      const rangeSq = Math.max(1, softSq - tolSq);
       function frame() {
         if (entry.removing) return;
         if (video.readyState >= 2 && video.videoWidth > 0) {
-          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+          const maxW = 640;
+          const sc = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+          const cw = Math.max(1, Math.round(video.videoWidth * sc));
+          const ch = Math.max(1, Math.round(video.videoHeight * sc));
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw; canvas.height = ch;
           }
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(video, 0, 0, cw, ch);
+          const img = ctx.getImageData(0, 0, cw, ch);
           const d = img.data;
           for (let i = 0; i < d.length; i += 4) {
             const dr = d[i] - kr, dg = d[i + 1] - kg, db = d[i + 2] - kb;
-            const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-            if (dist < tol) d[i + 3] = 0;
-            else if (dist < tol + 28) d[i + 3] = Math.round(((dist - tol) / 28) * 255);
+            const distSq = dr * dr + dg * dg + db * db;
+            if (distSq < tolSq) d[i + 3] = 0;
+            else if (distSq < softSq) d[i + 3] = Math.round(((distSq - tolSq) / rangeSq) * 255);
           }
           ctx.putImageData(img, 0, 0);
         }
@@ -161,16 +195,21 @@
       activeEntries.set(triggerId, entry);
 
       if (item.type === 'image') {
-        const img = document.createElement('img');
-        img.src = item.url;
+        const cached = mediaCache.get(item.url);
+        const img = (cached && cached.type === 'image') ? cached.el.cloneNode(true) : document.createElement('img');
+        if (!img.src) img.src = item.url;
         wrapper.appendChild(img);
         stage.appendChild(wrapper);
         if (item.autoHide !== false) {
           entry.timer = setTimeout(() => removeEntry(triggerId, item), Math.max(0.5, Number(item.duration) || 4) * 1000);
         }
       } else if (item.type === 'video') {
-        const video = document.createElement('video');
-        video.src = item.url;
+        const cached = mediaCache.get(item.url);
+        const video = (cached && cached.type === 'video') ? cached.el.cloneNode(true) : document.createElement('video');
+        if (!video.src) video.src = item.url;
+        video.preload = 'auto';
+        video.currentTime = 0;
+        video.muted = false;
         video.playsInline = true;
         video.volume = Math.max(0, Math.min(1, (item.volume ?? 100) / 100));
         entry.video = video;
@@ -186,25 +225,45 @@
           stage.appendChild(wrapper);
         }
         video.onended = () => { if (item.autoHide !== false) removeEntry(triggerId, item); };
+        video.onerror = () => removeEntry(triggerId, item);
+        video.onloadedmetadata = () => {
+          if (item.autoHide !== false && !(Number(item.duration) > 0) && isFinite(video.duration) && video.duration > 0) {
+            clearTimeout(entry.timer);
+            entry.timer = setTimeout(() => removeEntry(triggerId, item), (video.duration + 1.2) * 1000);
+          }
+        };
         if (item.autoHide !== false && Number(item.duration) > 0) {
           entry.timer = setTimeout(() => removeEntry(triggerId, item), Number(item.duration) * 1000);
         }
-        video.play().catch(() => {});
+        video.play().catch(() => {
+          // Brave/Chrome block unmuted autoplay in preview tabs; retry muted so playback finishes & auto-hides.
+          video.muted = true;
+          video.play().catch(() => {
+            if (item.autoHide !== false) {
+              clearTimeout(entry.timer);
+              entry.timer = setTimeout(() => removeEntry(triggerId, item), 4000);
+            }
+          });
+        });
       }
     }
     function connectSSE() {
       const es = new EventSource('/local/streamdeck/events');
       es.addEventListener('init', e => {
         const d = JSON.parse(e.data);
-        if (d.settings) showCountersOnObs = d.settings.showCountersOnObs !== false;
+        if (d.settings) showCountersOnObs = d.settings.showCountersOnObs === true;
         renderCounters(d.counters);
+        preloadItems(d.items);
+      });
+      es.addEventListener('state_changed', () => {
+        fetch('/local/streamdeck/state').then(r => r.json()).then(st => preloadItems(st.items)).catch(() => {});
       });
       es.addEventListener('trigger', e => handleTrigger(JSON.parse(e.data)));
       es.addEventListener('stop', e => clearAll(JSON.parse(e.data).id || null));
       es.addEventListener('counters', e => renderCounters(JSON.parse(e.data)));
       es.addEventListener('settings', e => {
         const s = JSON.parse(e.data);
-        showCountersOnObs = s.showCountersOnObs !== false;
+        showCountersOnObs = s.showCountersOnObs === true;
         fetch('/local/streamdeck/state').then(r => r.json()).then(st => renderCounters(st.counters)).catch(() => {});
       });
       es.onerror = () => { es.close(); setTimeout(connectSSE, 1500); };
