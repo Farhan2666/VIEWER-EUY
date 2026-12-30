@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --test bridge.test.cjs"
+    "test": "node --test"
   },
   "dependencies": {
     "tiktok-live-connector": "2.5.0"

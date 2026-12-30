@@ -1,9 +1,9 @@
 'use strict';
 const ViewerMusicUI=(()=>{
- function start({overlay=false}={}){
+ function start({overlay=false,sessionId=''}={}){
   let frame=null,revision='',pollTimer=null,stopped=false;
   const $=id=>document.getElementById(id);
-  const request=async(op,data)=>{const r=await fetch('/local/music/'+op,{method:data===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Viewer-Local':'1'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('Music bridge '+r.status);return r.json();};
+  const request=async(op,data)=>{const r=await fetch('/local/music/'+op,{method:data===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Viewer-Local':'1','X-Viewer-Session':sessionId},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('Music bridge '+r.status);return r.json();};
   const readFrame=async()=>{try{frame=await request('frame');}catch{frame=null;}if(!stopped)pollTimer=setTimeout(readFrame,frame?.playing?125:650);};void readFrame();
   if(!overlay){
    const section=$('musicTools');section.hidden=false;

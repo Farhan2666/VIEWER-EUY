@@ -1,5 +1,18 @@
-# Viewer Euy Beta 22 · 17 Desember 2026
+# Viewer Euy · Beta 23 · 30 Desember 2026
+
+Cabang `release/local-0.9-beta.23` dari [b2e1b12](https://github.com/Farhan2666/VIEWER-EUY/commit/b2e1b1211ae4ef996f8a8fd7a180bc20933b6345). Kandidat uji, belum menjadi rilis publik.
+
+- Satu dashboard lokal mengendalikan koneksi. Tab tambahan memantau overlay. Ambil alih hanya setelah konfirmasi.
+- `room-sync.js` mengirim perubahan, menangani balasan yang hilang dan menunggu penyimpanan terakhir. Bridge memverifikasi versi sebelum shutdown dan memperbarui cadangan setiap kali menyimpan.
+- Arsip profil lokal menjaga XP saat daftar kerja mencapai 1.000. Daftar penonton mencari di arsip. Profil tamu biasa hanya ada di memori selama sesi.
+- Riwayat gift dipisahkan dari like dan chat. Antrean LIVE melaporkan event terlewat. Pilihan paket avatar dan pemeriksaan revisi update sudah diperbaiki.
+- Pengujian lokal meluluskan 192 tes Node tanpa tujuh tes yang memerlukan salinan aset lengkap. Pemeriksaan terpisah mencakup 450 header PNG Naruto dan batas 478.376 frame. Jalankan `node --test` di checkout lengkap untuk semua tes. Lihat hasil build Windows pada commit terakhir cabang ini.
+- Berikutnya, periksa LIVE asli, pemasangan di PC streamer, pemutaran melalui Brave, dan tampilan Android fisik. Simulasi hanya menggunakan konektor tiruan. Jangan memasukkan data pengguna atau kredensial ke installer. Jangan menimpa arsip dengan versi lama tanpa cadangan.
+
+## Riwayat Beta 22
+
+### 17 Desember 2026
 Base b05e1d9 (Lokal 3), main b3f3499 (Lokal 2). Dashboard studio.js + studio.css reuses legacy controls. Windows and web use identical sources. Local profiles in browser per origin and account. Drag/resize applies to world canvas, including anchored FX, not external playlist sources. Local update notification uses public version.json and requires manual install. Run node --test *.test.js local-bridge/*.test.cjs tools/ml-runtime.test.cjs. Chromium desktop/mobile viewport and local bridge tested including map changes, preset reload and studioBox projection. Before stable release verify Windows installation, LIVE, music bridge and physical Android. Never package Paket.data or credentials.
 
-## Beta 22.1
+### Beta 22.1
 Dashboard keeps demo controls and avatar spacing visible in both modes. Avatar > Tampilan groups scale, cap and bubble spacing. Event > Simulator permits confirmed deletion scoped to demo: accounts. Hidden advanced settings now expand inline. Prior release 6ada86e. Production promotion still pending.

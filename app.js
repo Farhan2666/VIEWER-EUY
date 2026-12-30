@@ -8,22 +8,79 @@
  let visitPreview=null;
  const overlay=query.get("overlay")==="1",accountOverlay=overlay&&query.get("account")==="1",testRequested=query.get("test")==="1";if(accountMode)key="viewer-euy:account:"+account.user.id;
  const studioOverlay=localMode&&!testRequested&&location.hash==="#tiktok.studio";
- const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
+ const localDashboard=localMode&&!overlay;
+ const sessionId=localDashboard?crypto.randomUUID():'';
+ let localRow=null,localWriter=null,heartbeat=null,lostControl=false;
+ if(localDashboard){
+  try{localRow=await localRequest('/local/session',{op:'claim'});}
+  catch(e){
+   const main=document.querySelector('main');main.hidden=true;
+   const monitor=$('monitor');monitor.hidden=false;
+   const locked=e.status===423;
+   $('monitorInfo').textContent=locked?'Dashboard lain sedang aktif. Kamu bisa memantau overlay tanpa mengubah siaran.':'Server lokal belum merespons. Jalankan server lalu coba lagi.';
+   $('retryControl').onclick=()=>location.reload();
+   if(locked){
+    $('monitorPreview').src='/?overlay=1&local=1#tiktok.studio';
+    $('monitorPreview').hidden=false;$('takeControl').hidden=false;
+    localRow=await new Promise(resolve=>{
+     $('takeControl').onclick=async()=>{
+      if(!confirm('Pindahkan kendali ke tab ini? Koneksi Viewer Euy di tab sebelumnya akan dihentikan. Perubahan yang belum disimpan di sana bisa hilang.'))return;
+      $('takeControl').disabled=true;
+      try{resolve(await localRequest('/local/session',{op:'takeover'}));}
+      catch(err){$('monitorInfo').textContent=err.message;$('takeControl').disabled=false;}
+     };
+    });
+    $('monitorPreview').removeAttribute('src');monitor.hidden=true;main.hidden=false;
+   }else return;
+  }
+ }
+ const musicUI=localMode&&!testRequested?ViewerMusicUI.start({overlay,sessionId}):null,MV=ViewerMusicVisual;let clubEnergy=0,danceClock=null;
  const hash=new URLSearchParams(location.hash.slice(1)),directHost=overlay?L.creator(hash.get("live")):"",directJWT=directHost?hash.get("jwt")||"":"",remoteToken=overlay&&!directHost?hash.get("key")||(studioOverlay?"local":""):"";
  const overlayTest=overlay&&testRequested&&!directHost&&!remoteToken;
  const raidPreview=overlayTest&&query.has('raidPreview'),raidNoHits=raidPreview&&query.get('raidPreview')==='idle';
  const dancePreview=overlayTest&&query.has('dancePreview'),previewMode=dancePreview?Math.max(-1,Math.min(9,Number.parseInt(query.get('dancePreview'),10)||0)):-1,previewGift=dancePreview&&query.get('gift')==='1',previewCount=dancePreview&&[10,30,50,100].includes(Number(query.get('count')))?Number(query.get('count')):10;
  if(localMode)key="viewer-euy:local:v1";if(directHost)key="viewer-euy:live:"+directHost;if(overlayTest)key="viewer-euy:isolated-test";
  let state;function load(){try{let v=JSON.parse(localStorage.getItem(key));return v&&v.viewers&&v.settings?v:E.initial()}catch{return E.initial()}}
- let localRow=null;if(localMode&&!overlay){try{const r=await fetch("/local/room?dashboard=1",{cache:"no-store"});if(!r.ok)throw Error();localRow=await r.json();}catch{}}state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
- if(localMode&&!overlay){state=L.localSnapshot(state);state.raid=null;}
+ const baseline=localRow?.state?structuredClone(localRow.state):null;
+ state=accountMode?(account.row.state||E.initial()):remoteToken||overlayTest?E.initial():localRow?.state||load();if(directHost){try{state.settings={...state.settings,...L.settings(JSON.parse(hash.get("settings")||"{}"))}}catch{}for(const v of Object.values(state.viewers))v.active=false;state.party=null;}state.settings.showNickname??=false;state.settings.showUsername??=true;state.settings.ttsEnabled=false;state.settings.blockedWords??=[];state.settings.giftRewardCoins??=100;state.settings.spacing??=6;state.settings.maxRows??=3;state.settings.expressions??=true;state.settings.avatarSpacing=M.spaceValue(state.settings.avatarSpacing);state.settings={...state.settings,...P.config(state.settings)};
+ if(localDashboard){
+  // A pending local draft is recoverable even after an interrupted shutdown.
+  try{
+   const pending=JSON.parse(localStorage.getItem(key+':pending'));
+   const cached=load();
+   if(pending&&pending.revision===cached.revision&&cached.revision>(localRow.state?.revision||0)&&
+      pending.base<=localRow.version&&confirm('Ada progres yang belum tersimpan di disk. Pulihkan perubahan dari browser ini?'))state=cached;
+  }catch{}
+  state=L.localSnapshot(state);state.raid=null;
+ }
  const channel=!localMode&&!accountMode&&!remoteToken&&!directHost&&!overlayTest&&typeof BroadcastChannel==="function"?new BroadcastChannel(key):null;let cloud={key:localMode&&!overlay&&localRow?"local":accountMode?"account-session":"",version:localMode?localRow?.version||0:accountMode?account.row.version:0,busy:false,pending:false,timer:null,failures:0};
  const canvas=overlay?$("world"):$("preview");const drawEnvironment=V.renderer(()=>document.createElement("canvas")),drawLiving=LW.createRenderer(()=>document.createElement("canvas"));let serverStopped=false,serverStopping=false;let ctx=canvas.getContext("2d"),galleryDirty=true;let atlas=new Image(),atlasReady=false,atlasSource="",tiles=new Map();const nativeFaces=new Image();let nativeReady=false;nativeFaces.onload=()=>{nativeReady=nativeFaces.naturalWidth===360&&nativeFaces.naturalHeight===24;tiles.clear();galleryDirty=true;};nativeFaces.src=VIEWER_FACE_ATLAS;
  const positions=new Map(),messages=new Map(),seenMessages=new Map();let last=performance.now(),liveConnection=null,liveHost="",liveFlush=null,liveAccepted=0,liveStatusText="",testAt=0,testStep=-1;
  if(overlay)document.body.classList.add("overlay");
  function syncAtlas(){const src=state.atlas||VIEWER_ATLAS;if(src===atlasSource)return;atlasSource=src;atlasReady=false;atlas=new Image();atlas.onload=()=>{atlasReady=(atlas.naturalWidth===360&&atlas.naturalHeight===88)||(atlas.naturalWidth===180&&atlas.naturalHeight===44);tiles.clear();galleryDirty=true;};atlas.onerror=()=>{atlasReady=false};atlas.src=src;}
  function status(s){if(!overlay)$("status").textContent=s;}
- function publish(speech="",viewer=null,liveUpdate=false){state.revision=(state.revision||0)+1;let ok=true;try{localStorage.setItem(key,JSON.stringify(localMode&&!overlay?L.localSnapshot(state):state))}catch{ok=false;status("Penyimpanan gagal; perubahan hanya di memori.");}channel?.postMessage({state,speech,viewer,nonce:crypto.randomUUID()});syncAtlas();if(!overlay){if(liveUpdate)scheduleTable();else renderTable();queueCloud();}return ok;}
+ function saveDraft(){
+  const draft=ViewerSync.compact(L.localSnapshot(state));
+  localStorage.setItem(key,JSON.stringify(draft));
+  localStorage.setItem(key+':pending',JSON.stringify({base:localWriter.version,revision:draft.revision}));
+ }
+ function publish(speech="",viewer=null,liveUpdate=false){
+  if(lostControl||serverStopped)return false;
+  state.revision=(state.revision||0)+1;
+  if(localDashboard)L.balance(state);
+  let ok=true;
+  try{
+   if(localDashboard){
+    // The disk store is authoritative. Avoid serializing the entire archive
+    // for every burst of likes. Capture a recovery copy on edits or failures.
+    if(!liveUpdate)saveDraft();
+   }else localStorage.setItem(key,JSON.stringify(state));
+  }catch{ok=false;status(localDashboard?'Cache browser penuh. Periksa status simpan ke disk.':'Penyimpanan browser gagal.');}
+  channel?.postMessage({state,speech,viewer,nonce:crypto.randomUUID()});
+  syncAtlas();
+  if(!overlay){queueCloud();if(liveUpdate)scheduleTable();else renderTable();}
+  return ok;
+ }
  function receive(data){if(liveConnection||cloud.key)return;if(data.state&&data.state.revision>=(state.revision||0)){state=data.state;syncAtlas();if(!overlay){renderTable();renderSettings();}}state.settings.ttsEnabled=false;}
  channel?.addEventListener("message",e=>receive(e.data));window.addEventListener("storage",e=>{if(!localMode&&!accountMode&&e.key===key&&!remoteToken&&!directHost&&!overlayTest&&!liveConnection&&!cloud.key){state=load();syncAtlas();if(!overlay){renderTable();renderSettings();}}});
 
@@ -45,12 +102,70 @@
   state.party=null;state.raid=null;publish();
   try{liveConnection=L.connect({host:liveHost,jwt,onStatus:liveStatus,onEvents:events=>{const n=L.apply(E,state,events);liveAccepted+=n;if(n&&liveFlush==null)liveFlush=setTimeout(flushLive,180);}});}catch{liveStatus({status:"error"});}
  }
- async function localRequest(path,body){const r=await fetch(path,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(5000)});const d=await r.json();if(!r.ok)throw Error(d.error||"Bridge lokal tidak merespons");return d;}
+ async function localRequest(path,body){
+  const r=await fetch(path,{
+   method:body===undefined?'GET':'POST',
+   headers:{'Content-Type':'application/json','X-Viewer-Local':'1','X-Viewer-Session':sessionId},
+   body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body),
+   cache:'no-store',signal:AbortSignal.timeout(10000)
+  });
+  const d=await r.json();
+  if(!r.ok)throw Object.assign(Error(d.error||'Bridge lokal tidak merespons'),{status:r.status});
+  return d;
+ }
+ function relinquish(){
+  if(lostControl)return;
+  lostControl=true;clearInterval(heartbeat);localWriter?.close();cloud.key='';
+  liveConnection?.stop();liveConnection=null;musicUI?.stop();
+  document.querySelector('main').hidden=true;
+  $('monitor').hidden=false;$('takeControl').hidden=true;
+  $('monitorInfo').textContent='Kendali sesi telah berubah. Muat ulang untuk melihat status terbaru.';
+  $('retryControl').onclick=()=>location.reload();
+ }
+ if(localDashboard){
+  localWriter=ViewerSync.writer({
+   initial:{version:localRow.version,state:baseline},read:()=>state,
+   post:body=>localRequest('/local/room',body),
+   onSaved(version,clean){
+    cloud.version=version;
+    if(clean){
+     try{localStorage.removeItem(key+':pending');}catch{}
+     cloudStatus('Overlay lokal tersinkron • v'+version);
+    }
+   },
+   onError(err){
+    if(err.status===423||err.status===409){relinquish();return;}
+    try{saveDraft();}catch{}
+    cloudStatus('Progres belum tersimpan. '+err.message+' Mencoba lagi tanpa memutus LIVE.');
+   }
+  });
+  heartbeat=setInterval(()=>{
+   if(!serverStopping&&!serverStopped)localRequest('/local/session',{op:'renew'}).catch(e=>{if(e.status===423)relinquish();});
+  },20000);
+  window.addEventListener('pagehide',()=>{
+   if(lostControl||serverStopped)return;
+   if(localWriter.pending){try{saveDraft();}catch{}}
+   clearInterval(heartbeat);localWriter.close();lostControl=true;
+   fetch('/local/session',{method:'POST',keepalive:true,
+    headers:{'Content-Type':'application/json','X-Viewer-Local':'1','X-Viewer-Session':sessionId},
+    body:JSON.stringify({op:'release'})}).catch(()=>{});
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+ }
  function startLocal(host){
   if(!L.validCreator(host)||liveConnection||!cloud.key)return;liveHost=L.creator(host);liveAccepted=0;for(const v of Object.values(state.viewers))v.active=false;state.party=null;state.announcement=null;state.raid=null;publish();
-  let generation=null,cursor=0,stopped=false,timer=null,lastPrune=0;
+  let generation=null,cursor=0,stopped=false,timer=null,lastPrune=0,missed=0,failures=0;
   const finish=(msg)=>{if(stopped)return;stopLive();$("liveStatus").textContent=msg;};
-  const poll=async()=>{try{const d=await localRequest("/local/events?generation="+generation+"&after="+cursor);if(stopped)return;if(d.generation!==generation||d.status==="replaced")return finish("Sesi berubah. Hubungkan kembali.");if(d.dropped>0)return finish("Antrean event terlewat. Hubungkan kembali.");const now=Date.now();let dirty=false;if(d.events.length){const revision=state.revision;liveAccepted+=L.apply(E,state,d.events.map(item=>item.event),now,true);cursor=d.events.at(-1).seq;if(state.revision!==revision)dirty=true;}if(now-lastPrune>=5000){lastPrune=now;const timeout=state.settings.avatarTimeout||60000,revision=state.revision;if(!d.events.length)L.apply(E,state,[],now,true);let expired=false;for(const v of Object.values(state.viewers))if(v.active&&!R.participantVisible(state,v,now)&&now-v.lastSeen>=timeout){v.active=false;expired=true;}if(expired||state.revision!==revision)dirty=true;}if(dirty)publish("",null,true);const label=(d.status==="connected"?"TikTok LIVE terhubung":d.status==="connecting"?"Menghubungkan TikTok LIVE…":d.detail||d.status)+" • "+liveAccepted+" event"+(d.gifts?" • Gift: "+d.gifts.raw+" masuk / "+d.gifts.final+" final / "+d.gifts.preview+" preview / "+d.gifts.ignored+" diabaikan":"");if($("liveStatus").textContent!==label)$("liveStatus").textContent=label;if(["error","ended","disconnected","idle"].includes(d.status))return finish(d.detail||"Koneksi LIVE berakhir.");timer=setTimeout(poll,250);}catch{finish("Bridge lokal terputus. Pastikan server berjalan.");}};
+  const poll=async()=>{try{const d=await localRequest("/local/events?generation="+generation+"&after="+cursor);if(stopped)return;if(d.generation!==generation||d.status==="replaced")return finish("Sesi berubah. Hubungkan kembali.");failures=0;missed+=d.dropped||0;const now=Date.now();let dirty=false;if(d.events.length){const revision=state.revision;liveAccepted+=L.apply(E,state,d.events.map(item=>item.event),now,true);cursor=d.events.at(-1).seq;if(state.revision!==revision)dirty=true;}if(now-lastPrune>=5000){lastPrune=now;const timeout=state.settings.avatarTimeout||60000,revision=state.revision;if(!d.events.length)L.apply(E,state,[],now,true);let expired=false;for(const v of Object.values(state.viewers))if(v.active&&!R.participantVisible(state,v,now)&&now-v.lastSeen>=timeout){v.active=false;expired=true;}if(expired||state.revision!==revision)dirty=true;}if(dirty)publish("",null,true);const label=(d.status==="connected"?"TikTok LIVE terhubung":d.status==="connecting"?"Menghubungkan TikTok LIVE…":d.detail||d.status)+" • "+liveAccepted+" event"+(d.gifts?" • Gift: "+d.gifts.raw+" masuk / "+d.gifts.final+" final / "+d.gifts.preview+" preview / "+d.gifts.ignored+" diabaikan":"");const display=label+(missed?' • '+missed+' event terlewat':'');
+   if($('liveStatus').textContent!==display)$('liveStatus').textContent=display;
+   if(d.more){timer=setTimeout(poll,0);return;}if(["error","ended","disconnected","idle"].includes(d.status))return finish(d.detail||"Koneksi LIVE berakhir.");timer=setTimeout(poll,250);
+  }catch(err){
+   if(stopped)return;
+   if(err.status===423)return relinquish();
+   if(++failures>5)return finish('Bridge lokal terputus. Pastikan server berjalan.');
+   $('liveStatus').textContent='Menyambung kembali ke server lokal…';
+   timer=setTimeout(poll,Math.min(4000,250*2**failures));
+  }};
   liveConnection={stop(){stopped=true;clearTimeout(timer);if(generation!==null)localRequest("/local/disconnect",{generation}).catch(()=>{});}};
   $("liveStatus").textContent="Menghubungkan TikTok LIVE…";localRequest("/local/connect",{username:liveHost}).then(d=>{generation=d.generation;if(stopped){localRequest("/local/disconnect",{generation}).catch(()=>{});return;}poll();}).catch(()=>finish("Gagal memulai bridge lokal."));
  }
@@ -58,8 +173,8 @@
  function cloudStatus(s){if(!overlay)$(localMode?"status":accountMode?"accountSyncStatus":"cloudStatus").textContent=s;}
  let localOverlayCursor="";
  async function requestCloud(token,method="GET",data,path="/api/room"){if(localMode){const r=await fetch("/local/room"+(overlay&&method==="GET"&&localOverlayCursor?"?since="+encodeURIComponent(localOverlayCursor):""),{method,headers:{"Content-Type":"application/json","X-Viewer-Local":"1"},body:data===undefined?undefined:JSON.stringify(data),cache:"no-store",signal:AbortSignal.timeout(5000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Bridge lokal gagal");e.status=r.status;throw e;}return j;}if(accountMode)return ViewerAccount.request("room",method,data);if(accountOverlay)return ViewerAccount.request("overlay","GET",undefined,token);const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:data?JSON.stringify(data):undefined,cache:"no-store",signal:AbortSignal.timeout(12000)});const j=await r.json();if(!r.ok){const e=Error(j.error||"Cloud error");e.status=r.status;throw e;}return j;}
- function queueCloud(){if(!cloud.key)return;cloud.pending=true;if(cloud.timer==null)cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud();},accountMode?1000:350);}
- async function flushCloud(){if(!cloud.key||cloud.busy||!cloud.pending)return;cloud.pending=false;cloud.busy=true;const token=cloud.key;let retry=0;try{let r=await requestCloud(token,"POST",{version:cloud.version,state});if(token!==cloud.key)return;cloud.version=r.version;cloud.failures=0;cloudStatus((localMode?"Overlay lokal tersinkron":"Supabase tersinkron")+" • v"+cloud.version);}catch(e){if(token!==cloud.key)return;cloud.pending=true;if([400,401,403,409].includes(e.status)){cloudStatus("Sinkronisasi dihentikan: "+e.message+". Data lokal tetap ada. Jangan hubungkan ulang sebelum memeriksa data lokal.");cloud.key="";if(accountMode||localMode)stopLive();}else{cloud.failures++;retry=Math.min(30000,1000*2**Math.min(5,cloud.failures));cloudStatus("Gangguan cloud; mencoba lagi. Data lokal tetap ada.");}}finally{cloud.busy=false;if(cloud.pending&&cloud.key){clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud()},retry||(accountMode?1000:350));}}}
+ function queueCloud(){if(localDashboard){localWriter.dirty();return;}if(!cloud.key)return;cloud.pending=true;if(cloud.timer==null)cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud();},accountMode?1000:350);}
+ async function flushCloud(){if(!cloud.key||cloud.busy||!cloud.pending)return;cloud.pending=false;cloud.busy=true;const token=cloud.key;let retry=0;try{let r=await requestCloud(token,"POST",{version:cloud.version,state:ViewerSync.compact(state)});if(token!==cloud.key)return;cloud.version=r.version;cloud.failures=0;cloudStatus((localMode?"Overlay lokal tersinkron":"Supabase tersinkron")+" • v"+cloud.version);}catch(e){if(token!==cloud.key)return;cloud.pending=true;if([400,413].includes(e.status)){cloudStatus("Penyimpanan ditolak. Progres tetap lokal, LIVE tetap berjalan. "+e.message);retry=15000;}else if([401,403,409].includes(e.status)){cloudStatus("Sinkronisasi dihentikan: "+e.message+". Data lokal tetap ada. Jangan hubungkan ulang sebelum memeriksa data lokal.");cloud.key="";if(accountMode)stopLive();}else{cloud.failures++;retry=Math.min(30000,1000*2**Math.min(5,cloud.failures));cloudStatus("Gangguan cloud; mencoba lagi. Data lokal tetap ada.");}}finally{cloud.busy=false;if(cloud.pending&&cloud.key){clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{cloud.timer=null;flushCloud()},retry||(accountMode?1000:350));}}}
  let overlayFailures=0,overlayLastOk=Date.now();async function pollOverlay(){try{const r=await requestCloud(remoteToken);if(!r.unchanged){state=r.state||E.initial();syncAtlas();}if(localMode&&typeof r.cursor==="string")localOverlayCursor=r.cursor;overlayFailures=0;overlayLastOk=Date.now();}catch(e){overlayFailures++;if((accountOverlay||localMode)&&([401,403,404].includes(e.status)||Date.now()-overlayLastOk>(localMode?5000:30000))){localOverlayCursor="";state=E.initial();if(localMode)state.settings.environmentMode="off";syncAtlas();}}finally{setTimeout(pollOverlay,overlayFailures?Math.min(30000,3000*2**Math.min(4,overlayFailures)):localMode?300:3000);}}
  async function connectCloud(){if(cloud.busy)return;const token=$("adminKey").value.trim();if(token.length<32){cloudStatus("Masukkan admin key minimal 32 karakter.");return;}try{cloud.busy=true;const r=await requestCloud(token);cloud.key=token;cloud.version=r.version;cloud.failures=0;cloud.pending=false;if(r.state){state=r.state;state.settings.ttsEnabled=false;localStorage.setItem(key,JSON.stringify(state));syncAtlas();renderSettings();renderTable();cloudStatus("Data cloud dimuat • v"+cloud.version);}else{cloudStatus("Supabase terhubung; tekan Sinkronkan untuk menyimpan data lokal pertama kali.");}$("adminKey").value="";}catch(e){cloud.key="";cloudStatus("Gagal: "+e.message);}finally{cloud.busy=false;}}
  let visibleState,visibleRevision,visibleParty,visibleUntil=0,activeViewers=[],gatherLayout=null,gatherKey="";
@@ -641,9 +756,20 @@
   if(typeof IntersectionObserver==="function")new IntersectionObserver(([entry])=>{tableInView=entry.isIntersecting;if(tableInView&&tableDirty)scheduleTable();}).observe(table.closest("section"));
   table.addEventListener("focusout",()=>{if(tableDirty)scheduleTable();});
  }
- function renderTable(){if(overlay)return;tableDirty=false;const tbody=$("viewers");tbody.replaceChildren();const search=$("viewerSearch").value.trim().toLowerCase();for(let v of Object.values(state.viewers).filter(v=>(!localMode||L.keepLocalViewer(v))&&(!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search))).sort((a,b)=>b.level-a.level)){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");const levelCell=cell();if(localMode){const input=document.createElement("input"),save=document.createElement("button");input.type="number";input.min="1";input.max="10000";input.step="1";input.value=v.level;input.style.width="78px";input.setAttribute("aria-label","Level "+v.username);save.type="button";save.textContent="Simpan";save.onclick=()=>{const n=Number(input.value);if(!Number.isSafeInteger(n)||n<1||n>10000){status("Level harus 1 sampai 10000.");return;}if(n<v.level&&!confirm("Turunkan level @"+v.username+" dari "+v.level+" ke "+n+"?"))return;if(E.setLevel(state,v.id,n)){publish();status("Level @"+v.username+" diatur ke "+n+". Menyimpan ke data lokal…");}};levelCell.append(input,save);}else levelCell.textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;const old=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=old>=30&&E.outfits(v).includes(old)?old:v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(W.outfitName(id),String(id)));outfit.value=String(v.outfit>34&&v.outfit<60?34:v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;delete v.style;publish()}};const wardrobeCell=cell();wardrobeCell.append(outfit);if(localMode){const style=document.createElement("select");style.setAttribute("aria-label","Style "+v.username);style.add(new Option("Original","0"));for(const s of C.unlocked(v))style.add(new Option(s.name+" (#"+s.id+")",String(s.id)));style.value=String(C.current(v)?.id||0);style.onchange=()=>{if(C.choose(v,Number(style.value)))publish();};wardrobeCell.append(style);const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Mix & match";details.append(summary);for(const slot of C.slots){const select=document.createElement("select"),label=document.createElement("label");label.textContent=slot+" ";select.add(new Option("Default","-1"));select.add(new Option("Off","0"));for(const x of C.items[slot].filter(x=>C.allowed(v,x)))select.add(new Option(x.name,String(x.id)));select.value=String(v.gear&&Object.hasOwn(v.gear,slot)?v.gear[slot]:-1);select.onchange=()=>{if(C.setGear(v,slot,Number(select.value)))publish();};label.append(select);details.append(label);}wardrobeCell.append(details);}let accessory=document.createElement("select");accessory.add(new Option("Otomatis","0"));accessory.add(new Option("Nonaktif","-1"));for(let n=1;n<=W.accessoryLevel(v);n++)accessory.add(new Option(W.accessoryName(n),String(n)));accessory.value=String(v.accessory??0);accessory.onchange=()=>{v.accessory=Number(accessory.value);publish()};cell().append(accessory);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
+ let viewerPage=0;
+ function renderTable(){
+  if(overlay)return;
+  tableDirty=false;
+  const tbody=$("viewers");tbody.replaceChildren();
+  const page=studioViewerPage(state,$('viewerSearch').value,viewerPage,localDashboard?L.keepLocalViewer:null);
+  viewerPage=page.index;
+  $('viewerPage').hidden=page.total<=page.size;
+  $('viewerPrev').disabled=viewerPage===0;
+  $('viewerNext').disabled=viewerPage+1>=page.pages;
+  $('viewerRange').textContent=(viewerPage*page.size+1)+'–'+(viewerPage*page.size+page.rows.length)+' dari '+page.total;
+  for(const v of page.rows){let tr=document.createElement("tr");const cell=()=>{let c=document.createElement("td");tr.append(c);return c};let name=document.createElement("input");name.value=v.name;name.maxLength=32;name.setAttribute("aria-label","Julukan "+v.username);name.onchange=()=>{v.name=E.clean(name.value,32)||v.username;publish();};cell().append(name);cell().textContent="@"+v.username.replace(/^@/,"");const levelCell=cell();if(localMode){const input=document.createElement("input"),save=document.createElement("button");input.type="number";input.min="1";input.max="10000";input.step="1";input.value=v.level;input.style.width="78px";input.setAttribute("aria-label","Level "+v.username);save.type="button";save.textContent="Simpan";save.onclick=()=>{const n=Number(input.value);if(!Number.isSafeInteger(n)||n<1||n>10000){status("Level harus 1 sampai 10000.");return;}if(n<v.level&&!confirm("Turunkan level @"+v.username+" dari "+v.level+" ke "+n+"?"))return;if(E.setLevel(state,v.id,n)){publish();status("Level @"+v.username+" diatur ke "+n+". Menyimpan ke data lokal…");}};levelCell.append(input,save);}else levelCell.textContent=v.level;let gender=document.createElement("select");for(let g of ["male","female"]){let o=new Option(g==="male"?"Cowok":"Cewek",g);gender.add(o);}gender.value=v.gender;gender.onchange=()=>{v.gender=gender.value;const old=v.outfit;v.base=v.base%15+(v.gender==="female"?15:0);v.outfit=old>=30&&E.outfits(v).includes(old)?old:v.base;publish()};cell().append(gender);let outfit=document.createElement("select");for(let id of E.outfits(v))outfit.add(new Option(W.outfitName(id),String(id)));outfit.value=String(v.outfit>34&&v.outfit<60?34:v.outfit);outfit.onchange=()=>{let n=Number(outfit.value);if(E.outfits(v).includes(n)){v.outfit=n;delete v.style;publish()}};const wardrobeCell=cell();wardrobeCell.append(outfit);if(localMode){const style=document.createElement("select");style.setAttribute("aria-label","Style "+v.username);style.add(new Option("Original","0"));for(const s of C.unlocked(v))style.add(new Option(s.name+" (#"+s.id+")",String(s.id)));style.value=String(C.current(v)?.id||0);style.onchange=()=>{if(C.choose(v,Number(style.value)))publish();};wardrobeCell.append(style);const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Mix & match";details.append(summary);for(const slot of C.slots){const select=document.createElement("select"),label=document.createElement("label");label.textContent=slot+" ";select.add(new Option("Default","-1"));select.add(new Option("Off","0"));for(const x of C.items[slot].filter(x=>C.allowed(v,x)))select.add(new Option(x.name,String(x.id)));select.value=String(v.gear&&Object.hasOwn(v.gear,slot)?v.gear[slot]:-1);select.onchange=()=>{if(C.setGear(v,slot,Number(select.value)))publish();};label.append(select);details.append(label);}wardrobeCell.append(details);}let accessory=document.createElement("select");accessory.add(new Option("Otomatis","0"));accessory.add(new Option("Nonaktif","-1"));for(let n=1;n<=W.accessoryLevel(v);n++)accessory.add(new Option(W.accessoryName(n),String(n)));accessory.value=String(v.accessory??0);accessory.onchange=()=>{v.accessory=Number(accessory.value);publish()};cell().append(accessory);let hide=document.createElement("input");hide.type="checkbox";hide.checked=!v.hidden;hide.setAttribute("aria-label","Tampilkan "+v.username);hide.onchange=()=>{v.hidden=!hide.checked;publish()};cell().append(hide);tbody.append(tr)}}
  const roleNames={all:"Semua",follower:"Follower",friend:"Teman",moderator:"Moderator",subscriber:"Subscriber",trusted:"Pilihan streamer",host:"Host LIVE"};
- function renderSettings(){if(overlay)return;const packs=ML.packConfig(state.settings);$("mlHeroMode").checked=packs.ml;if($("packClassic"))$("packClassic").checked=packs.classic;for(const p of ML.packs){const el=$("pack_"+p.id);if(el)el.checked=!!packs[p.id];}for(const id of ['wardrobeGender','wardrobeTier'])$(id).onchange=()=>{galleryDirty=true;renderGallery();};if(localMode||accountMode||account.mode==='demo'){const rc=R.config(state.settings);for(const k of Object.keys(R.defaults)){const el=$(k);if(typeof rc[k]==='boolean')el.checked=rc[k];else el.value=rc[k];}}const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit;$("avatarTimeout").value=Math.round((state.settings.avatarTimeout||60000)/1000); $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
+ function renderSettings(){if(overlay)return;const packs=ML.packConfig(state.settings);$("mlHeroMode").checked=packs.ml;if($("packClassic"))$("packClassic").checked=packs.classic;for(const p of ML.packs){const el=$("pack_"+p.id);if(el)el.checked=p.ready&&!!packs[p.id];}for(const id of ['wardrobeGender','wardrobeTier'])$(id).onchange=()=>{galleryDirty=true;renderGallery();};if(localMode||accountMode||account.mode==='demo'){const rc=R.config(state.settings);for(const k of Object.keys(R.defaults)){const el=$(k);if(typeof rc[k]==='boolean')el.checked=rc[k];else el.value=rc[k];}}const environment=V.config(state.settings);for(const k of Object.keys(V.defaults)){const el=$(k);if(typeof environment[k]==="boolean")el.checked=environment[k];else el.value=environment[k];}const root=$("permissions");root.replaceChildren();for(let k of ["avatar","bubble"]){let field=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=k==="bubble"?"Bubble chat":k.toUpperCase();field.append(legend);for(let role of E.roles.filter(r=>r!=="host")){let label=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=state.settings[k].includes(role);c.onchange=()=>{let s=new Set(state.settings[k]);c.checked?s.add(role):s.delete(role);state.settings[k]=[...s];publish()};label.append(c," "+roleNames[role]);field.append(label)}root.append(field)}$("blockedWords").value=(state.settings.blockedWords||[]).join(", ");$("giftReward").value=state.settings.giftRewardCoins??100;$("scale").value=state.settings.scale;$("limit").value=state.settings.limit;$("avatarTimeout").value=Math.round((state.settings.avatarTimeout||60000)/1000); $("spacing").value=state.settings.spacing??6;$("expressions").checked=state.settings.expressions!==false;$("avatarSpacing").value=M.spaceValue(state.settings.avatarSpacing);$("avatarSpacingValue").textContent=M.spaceValue(state.settings.avatarSpacing)+"%";$("nickname").checked=!!state.settings.showNickname;$("username").checked=state.settings.showUsername!==false;const config=P.config(state.settings);for(const k of Object.keys(P.defaults)){if(typeof config[k]==="boolean")$(k).checked=config[k];else $(k).value=config[k];}}
  function event(type,extra={}){if(liveConnection){status("Putuskan mode LIVE sebelum menggunakan simulator.");return;}let username=E.clean($("user").value,40).replace(/^@/,"");if(!username){status("Masukkan username.");return}let role=$("role").value;let r=E.apply(state,{type,id:"demo:"+username.toLowerCase(),username,roles:role?[role]:[],message:$("msg").value,...extra});if(r.ignored){status("Viewer sudah keluar. Tekan Masuk untuk kembali.");return;}let ok=publish(r.speech,r.viewer);if(ok)status("Event simulasi: "+type);}
  if(!overlay){
   $("liveConnect").onclick=()=>{const host=L.creator($("liveHost").value),jwt=$("liveJWT").value.trim();startLive(host,jwt);$("liveJWT").value="";};
@@ -658,7 +784,9 @@
   $("chatCrowd").onclick=()=>{if(liveConnection){status("Putuskan mode LIVE sebelum simulasi.");return;}for(let i=0;i<12;i++){const username="chat"+String(i+1).padStart(2,"0"),id="demo:"+username;E.apply(state,{id,type:"join",username,roles:["follower"]});E.apply(state,{id,type:"chat",username,roles:["follower"],message:["Halo bang! 😊","Wkwk lucu 😂","Aku sedih 😢","Mabar yuk!","Semangat! ❤️","GG banget!"][i%6]});}publish();status("12 komentar demo — bubble yang belum muat menunggu.");};
   const link=()=>new URL("?overlay=1",location.href).href;$("open").onclick=()=>window.open(link(),"_blank","noopener");$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(link());status("Link demo disalin")}catch{status(link())}};
   for(let [id,k,parse] of [["blockedWords","blockedWords",x=>x.value.split(",").map(w=>E.clean(w,40)).filter(Boolean).slice(0,100)],["giftReward","giftRewardCoins",x=>Math.max(1,Math.min(100000,Math.floor(Number(x.value)||100)))],["scale","scale",x=>Math.max(.5,Math.min(2,Number(x.value)||1))],["limit","limit",x=>Math.max(1,Math.min(100,Math.floor(Number(x.value)||24)))],["avatarTimeout","avatarTimeout",x=>Math.max(30,Math.min(600,Math.floor(Number(x.value)||60)))*1000],["spacing","spacing",x=>Math.max(0,Math.min(40,Number(x.value)||0))],["avatarSpacing","avatarSpacing",x=>M.spaceValue(x.value)],["expressions","expressions",x=>x.checked],["nickname","showNickname",x=>x.checked],["username","showUsername",x=>x.checked]])$(id).onchange=()=>{state.settings[k]=parse($(id));if(id==="avatarSpacing")$("avatarSpacingValue").textContent=state.settings[k]+"%";publish()};
-  $("viewerSearch").oninput=renderTable;
+  $('viewerSearch').oninput=()=>{viewerPage=0;renderTable();};
+  $('viewerPrev').onclick=()=>{viewerPage--;renderTable();};
+  $('viewerNext').onclick=()=>{viewerPage++;renderTable();};
   $("partyTest").onclick=()=>{if(liveConnection){status("Putuskan mode LIVE sebelum simulasi.");return;}const names=["pesta_host","pesta_ani","pesta_budi","pesta_citra","pesta_dedi","pesta_eka","pesta_fani","pesta_gilang"];for(const username of names)E.apply(state,{id:"demo:"+username,type:"join",username,roles:["follower"]});E.apply(state,{id:"demo:pesta_host",type:"gift",username:"pesta_host",coins:Math.max(P.config(state.settings).bigPartyMinCoins,P.config(state.settings).partyMinCoins),roles:["follower"]});publish();status("Simulasi pesta gift besar — bukan gift sungguhan.");};
   $("partyStop").onclick=()=>{state.party=null;publish();status("Pesta dihentikan.");};
    $("giftFxTest").onclick=()=>{if(liveConnection){status("Putuskan LIVE sebelum simulasi gift.");return;}const mode=Number($("giftFxPreview").value);const username="gift_preview",id="demo:"+username;if(state.viewers[id]?.departed)E.apply(state,{id,type:"join",username,roles:["follower"]});E.apply(state,{id,type:"gift-preview",username,roles:["follower"],giftMode:mode});publish();status("Simulasi "+P.giftModes[mode]+" — tanpa XP atau koin gift.");};
@@ -666,7 +794,7 @@
   $("clearDemo").onclick=()=>{for(const [id,v] of Object.entries(state.viewers))if(id.startsWith("demo:"))E.apply(state,{id,type:"leave"});publish();status("Avatar demo dibersihkan. Level dan XP tetap tersimpan.");};
   $("levelPreview").onclick=()=>{if(liveConnection){status("Putuskan mode LIVE sebelum simulasi.");return;}for(let i=0;i<12;i++){const gender=i<6?"male":"female",lv=[1,10,20,30,40,50][i%6],username="style_"+(gender==="male"?"m":"f")+"_"+lv,id="demo:"+username;const v=E.apply(state,{id,type:"join",username,roles:["follower"]}).viewer;v.base=gender==="male"?1:15;v.gender=gender;v.xp=12*(lv-1)**2;v.level=lv;v.outfit=lv===1?v.base:29+lv/10;v.accessory=0;v.action="idle";}publish();status("12 avatar demo dengan level 1–50. Data viewer lain tidak diubah.");};
   $("resetAtlas").onclick=()=>{state.atlas="";$("atlas").value="";atlasSource="";syncAtlas();publish();status("30 avatar bawaan dan ekspresi pixel aktif.");};
-  $("atlas").onchange=()=>{const file=$("atlas").files[0];if(!file||file.type!=="image/png"||file.size>1000000){status("Pilih atlas PNG maksimal 1 MB");return}let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{if(im.width!==360||im.height!==88){status("Atlas harus 360 × 88");return}state.atlas=reader.result;if(publish())status("Atlas 30 karakter dimuat")};im.onerror=()=>status("PNG tidak valid");im.src=reader.result};reader.readAsDataURL(file)};
+  $("atlas").onchange=()=>{const file=$("atlas").files[0];if(!file||file.type!=="image/png"||file.size>112482){status("Pilih atlas PNG maksimal 110 KB");return}let reader=new FileReader();reader.onload=()=>{if(typeof reader.result!=='string'||reader.result.length>150000){status('Berkas atlas terlalu besar untuk disimpan. Gunakan PNG di bawah 110 KB.');return;}let im=new Image();im.onload=()=>{if(im.width!==360||im.height!==88){status("Atlas harus 360 × 88");return}state.atlas=reader.result;if(publish())status("Atlas 30 karakter dimuat")};im.onerror=()=>status("PNG tidak valid");im.src=reader.result};reader.readAsDataURL(file)};
   if($("visitTest"))$("visitTest").onclick=()=>{
    const env=V.resolve(state.settings);
    if(!['mbg','kopdes','sd','palm'].includes(env.theme)||!['full','light'].includes(env.environmentMode)||!env.previewEnabled){
@@ -689,14 +817,14 @@
    hostInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("liveConnect").click();}});
    $("serverControl").hidden=false;$("serverStatus").textContent="Server lokal aktif";
     $("stopServer").onclick=async()=>{
-     if(serverStopping||serverStopped||!confirm("Matikan server Viewer Euy? LIVE dan overlay akan berhenti. Progres follower disimpan di browser ini."))return;
+     if(serverStopping||serverStopped||!confirm("Simpan progres ke disk lalu matikan server Viewer Euy? LIVE dan overlay akan berhenti."))return;
      const btn=$("stopServer");serverStopping=true;btn.disabled=true;$("liveConnect").disabled=true;
      try{
       stopLive();
-      const saved=JSON.stringify(L.localSnapshot(state));localStorage.setItem(key,saved);
-      if(localStorage.getItem(key)!==saved)throw Error("Penyimpanan data tidak berhasil");
-      clearTimeout(cloud.timer);cloud.timer=null;cloud.pending=false;
-      await localRequest("/local/shutdown",{});
+      document.querySelector('main').inert=true;
+      const version=await localWriter.drain();
+      await localRequest('/local/shutdown',{version});
+      clearInterval(heartbeat);localWriter.close();musicUI?.stop();
       cloud.key="";serverStopped=true;
       ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
       $("liveStatus").textContent="LIVE dihentikan";
@@ -707,7 +835,7 @@
        catch{$("serverStatus").textContent="Server lokal tidak merespons (berhenti). Buka pintasan Viewer Euy untuk menyalakan kembali.";break;}
       }
      }catch(e){$("serverStatus").textContent="Shutdown belum dikonfirmasi: "+e.message+". Periksa penyimpanan dan muat ulang jika server masih berjalan.";btn.disabled=false;$("liveConnect").disabled=false;}
-     finally{serverStopping=false;}
+     finally{serverStopping=false;document.querySelector("main").inert=false;}
     };
     const localLink=location.origin+"/?overlay=1&local=1#tiktok.studio";
    const testLink=location.origin+"/?overlay=1&test=1&local=1#tiktok.studio";
@@ -716,7 +844,13 @@
    $("copy").textContent="Salin link TikTok LIVE Studio";
    $("copy").onclick=()=>copyStudioLink(localLink,"Link TikTok LIVE Studio disalin.");
    $("studioTest").onclick=()=>copyStudioLink(testLink,"Link simulasi Studio disalin.");
-   if(localRow){for(const v of Object.values(state.viewers))v.active=false;state.party=null;state.announcement=null;publish();}else status("Bridge tidak merespons. Jalankan server lokal dan muat ulang.");
+   if(localRow){
+    let stale=!!(state.party||state.announcement||baseline?.raid);
+    for(const v of Object.values(state.viewers)){if(v.active)stale=true;v.active=false;}
+    state.party=null;state.announcement=null;
+    if(stale||state.revision>(baseline?.revision||0))publish();
+    else status('Dashboard lokal siap • v'+cloud.version);
+   }
   }
   if(accountMode){
    $("accountTools").hidden=false;$("accountIdentity").textContent=account.user.email||"Akun Viewer Euy";$("accountLogout").onclick=async()=>{const btn=$("accountLogout");btn.disabled=true;try{stopLive();clearTimeout(cloud.timer);cloud.timer=null;const deadline=Date.now()+15000;while(cloud.busy&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(!cloud.busy&&cloud.key&&cloud.pending)await flushCloud();if(cloud.busy||cloud.pending){if(!confirm("Perubahan belum tersimpan ke cloud. Keluar tanpa menunggu penyimpanan?"))return;}await ViewerAccount.logout();}finally{btn.disabled=false;}};$("liveHost").value=account.row.username||"";$("liveJWT").closest("label").hidden=true;const liveSection=$("liveConnect").closest("section");liveSection.querySelector("p").textContent="Masukkan username TikTok akun yang kamu gunakan untuk LIVE. Tidak perlu memasukkan token atau password TikTok.";document.querySelector(".notice").textContent="Alpha 0.9 beta • LIVE dan penyimpanan akun masih dalam pengujian. Dashboard harus tetap terbuka saat streaming.";$("liveCopy").hidden=true;$("liveCopy").closest("section").querySelector("p:last-child").textContent="Masukkan username TikTok milikmu lalu tekan Hubungkan. Dashboard menerima event LIVE dan menyimpan progres di akunmu. Biarkan dashboard terbuka selama LIVE.";$("liveConnect").textContent="Hubungkan LIVE";$("cloudConnect").closest("section").hidden=true;$("events").closest("section").hidden=true;for(const id of ["seed","crowd","chatCrowd","levelPreview","clearDemo","partyTest"])$(id).hidden=true;$("studioTest").hidden=true;
@@ -740,26 +874,17 @@
    const next=ML.packConfig(state.settings);
    next.classic=$('packClassic')?$('packClassic').checked:next.classic;
    next.ml=$('mlHeroMode').checked;
-   for(const p of ML.packs){const el=$('pack_'+p.id);if(el)next[p.id]=el.checked;}
+   for(const p of ML.packs){const el=$('pack_'+p.id);if(el)next[p.id]=p.ready&&el.checked;}
    const hasReadyAnime=ML.packs.some(p=>p.id!=='classic'&&p.id!=='ml'&&p.ready&&next[p.id]);
    if(!next.classic&&!next.ml&&!hasReadyAnime){next.classic=true;status('Minimal satu paket avatar siap pakai harus aktif.');}
    state.settings.avatarPacks=next;
    state.settings.mlHeroMode=next.ml;
-   if(ML.enabledSpriteIds({avatarPacks:next}).length)ML.warmup();
+   if(ML.enabledSpriteIds({avatarPacks:next}).length)ML.warmup(state.settings);
    publish();renderSettings();
   };
   $('mlHeroMode').onchange=applyPacks;
   if($('packClassic'))$('packClassic').onchange=applyPacks;
-  if($('animePackList')){
-   const list=$('animePackList');list.replaceChildren();
-   for(const p of ML.packs.filter(x=>x.id!=='classic'&&x.id!=='ml')){
-    const label=document.createElement('label'),cb=document.createElement('input');
-    cb.type='checkbox';cb.id='pack_'+p.id;cb.onchange=applyPacks;
-    const desc=p.ready?' ('+p.count+' karakter · '+p.command+')':' (siap diisi aset sprite)';
-    label.append(cb,' '+p.label+desc);
-    list.append(label);
-   }
-  }
+  studioBuildPacks($,ML,state.settings,applyPacks);
   {
    $('mlJump').hidden=false;
    $('mlCount').textContent=ML.ids.length+' Hero ML'+(ML.animeIds.length?' · '+ML.animeIds.length+' Anime':'')+' · '+ML.additions.length+' ML baru';
@@ -771,9 +896,10 @@
    $('mlRaidPreview').onclick=()=>window.open(ML.previewURL(members()[0]),'_blank','noopener');
   }
   $('raidAssetTest').onclick=()=>{const u=new URL('/',location.origin);u.search=new URLSearchParams({overlay:'1',test:'1',local:'1',dancePreview:'-1'});window.open(u.href,'_blank','noopener');};
-  setInterval(()=>{if(serverStopped||serverStopping)return;const now=Date.now(),c=R.config(state.settings);if(R.tick(state,now))publish('',null,true);if(!liveConnection||!cloud.key||!c.raidEnabled||!c.raidAuto)nextRaid=0;else{if(!nextRaid)nextRaid=now+c.raidInterval*60000;if(now>=nextRaid&&!R.visible(state.raid,now)){if(spawnRaid())nextRaid=now+c.raidInterval*60000;}}const r=state.raid;const label=r?R.names[r.boss]+' • '+r.status+' • '+r.hp+'/'+r.maxHp+' HP • '+R.rank(r).length+' peserta'+(r.winner?' • Juara @'+r.winner.username:''):nextRaid?'Raid otomatis berikutnya '+Math.ceil((nextRaid-now)/60000)+' menit':'Belum ada raid';if($('raidStatus').textContent!==label)$('raidStatus').textContent=label;},250);
+  setInterval(()=>{if(serverStopped||serverStopping||lostControl)return;const now=Date.now(),c=R.config(state.settings);if(R.tick(state,now))publish('',null,true);if(!liveConnection||!cloud.key||!c.raidEnabled||!c.raidAuto)nextRaid=0;else{if(!nextRaid)nextRaid=now+c.raidInterval*60000;if(now>=nextRaid&&!R.visible(state.raid,now)){if(spawnRaid())nextRaid=now+c.raidInterval*60000;}}const r=state.raid;const label=r?R.names[r.boss]+' • '+r.status+' • '+r.hp+'/'+r.maxHp+' HP • '+R.rank(r).length+' peserta'+(r.winner?' • Juara @'+r.winner.username:''):nextRaid?'Raid otomatis berikutnya '+Math.ceil((nextRaid-now)/60000)+' menit':'Belum ada raid';if($('raidStatus').textContent!==label)$('raidStatus').textContent=label;},250);
  }
- if(ML.enabledSpriteIds(state.settings).length||(raidPreview&&query.get('ml')==='1'))ML.warmup();
+ if(ML.enabledSpriteIds(state.settings).length||(raidPreview&&query.get('ml')==='1'))ML.warmup(state.settings);
+ if(localDashboard)$('viewerSearch').placeholder='Cari juga profil yang diarsipkan';
  if(!overlay&&typeof launchStudio==="function")launchStudio({get:()=>state,key,localMode,renderSettings,publish,count:()=>current(P.active(state,Date.now()),Date.now()).length});
  syncAtlas();if(remoteToken)pollOverlay();if(directHost){$("liveOverlayStatus").hidden=false;startLive(directHost,directJWT);}requestAnimationFrame(frame);
 })();

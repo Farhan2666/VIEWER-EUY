@@ -1,4 +1,43 @@
 'use strict';
+function studioVersion(info){
+ // Old clients expose an integer beta. New builds also publish a patch.
+ if(!info||!Number.isSafeInteger(info.beta)||info.beta<0)throw Error('Versi tidak valid');
+ const version=info.version??('0.9.0-beta.'+info.beta+'.'+(info.revision??0));
+ const m=/^(\d+)\.(\d+)\.(\d+)-beta\.(\d+)(?:\.(\d+))?$/.exec(version);
+ if(!m)throw Error('Versi tidak valid');
+ const parts=m.slice(1).map(n=>Number(n||0));
+ if(!parts.every(Number.isSafeInteger)||parts[3]!==info.beta||
+    info.revision!=null&&parts[4]!==info.revision)throw Error('Versi tidak konsisten');
+ return parts;
+}
+function studioNewer(next,current){
+ const a=studioVersion(next),b=studioVersion(current);
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]>b[i];
+ return false;
+}
+function studioBuildPacks($,ML,settings,applyPacks){
+  if($('animePackList')){
+   const selected=ML.packConfig(settings);
+   const list=$('animePackList');list.replaceChildren();
+   for(const p of ML.packs.filter(x=>x.id!=='classic'&&x.id!=='ml')){
+    const label=document.createElement('label'),cb=document.createElement('input');
+    cb.type='checkbox';cb.id='pack_'+p.id;cb.disabled=!p.ready;cb.checked=p.ready&&selected[p.id];cb.onchange=applyPacks;
+    const desc=p.ready?' ('+p.count+' karakter · '+p.command+')':' (siap diisi aset sprite)';
+    label.append(cb,' '+p.label+desc);
+    list.append(label);
+   }
+  }
+}
+function studioViewerPage(state,query,index,keep){
+ const search=query.trim().toLowerCase(),size=50;
+ const profiles=Object.values(state.viewers).concat(keep&&state.archive?Object.values(state.archive):[]);
+ const result=profiles.filter(v=>(!keep||keep(v))&&
+  (!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search)));
+ result.sort((a,b)=>b.level-a.level);
+ const total=result.length,pages=Math.ceil(total/size);
+ index=Math.max(0,Math.min(index,pages-1));
+ return {rows:result.slice(index*size,(index+1)*size),total,index,size,pages};
+}
 function studioRect(s){
  const r=s?.studioBox;
  return Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]>=0&&r[1]>=0&&r[2]>=15&&r[3]>=15&&r[0]+r[2]<=100.001&&r[1]+r[3]<=100.001?r:[0,0,100,100];
@@ -72,16 +111,16 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  erase.hidden=$('clearDemo').hidden;
  $('clearDemo').after(erase);
  erase.onclick=()=>{
-  const state=get(),ids=Object.keys(state.viewers).filter(id=>id.startsWith('demo:'));
+  const state=get(),ids=Object.keys({...state.archive,...state.viewers}).filter(id=>id.startsWith('demo:'));
   if(!ids.length)return say('Tidak ada data demo.');
   if(ViewerRaid.live(state.raid))return say('Tunggu hingga raid berakhir.');
   if(!confirm('Hapus '+ids.length+' akun demo beserta XP dan levelnya? Data penonton LIVE tetap tersimpan.'))return;
-  for(const id of ids)delete state.viewers[id];
+  for(const id of ids){delete state.viewers[id];if(state.archive)delete state.archive[id];}
   const demo=id=>typeof id==='string'&&id.startsWith('demo:');
   if(demo(state.announcement?.hostId))state.announcement=null;
   if(demo(state.party?.hostId))state.party=null;
   else if(state.party)state.party.participants=state.party.participants.filter(id=>!demo(id));
-  for(const v of Object.values(state.viewers))if(Array.isArray(v.familiar))v.familiar=v.familiar.filter(x=>!demo(x?.id));
+  for(const v of Object.values({...state.archive,...state.viewers}))if(Array.isArray(v.familiar))v.familiar=v.familiar.filter(x=>!demo(x?.id));
   if(publish())say('Data demo dihapus.');
  };
 
@@ -238,11 +277,32 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  if(localMode){
   const update=create('button','Periksa pembaruan');$('updates').append(update);
   async function check(manual){
-   try{let currentBeta=22;try{const lr=await fetch('/version.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});if(lr.ok){const lv=await lr.json();if(Number.isInteger(lv.beta))currentBeta=lv.beta;}}catch{}
-   const res=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();const v=await res.json();if(!Number.isInteger(v.beta))throw Error();
-   if(v.beta>currentBeta){say('Beta '+v.beta+' tersedia di Pengaturan');update.textContent='Lihat Beta '+v.beta;update.onclick=()=>{if(confirm('Buka halaman rilis resmi? Instalasi dilakukan manual setelah kamu menyetujui.'))window.open('https://github.com/Farhan2666/VIEWER-EUY/releases','_blank','noopener')}}
-   else if(manual)say('Belum ada versi yang lebih baru')
+   if(update.disabled)return;
+   update.disabled=true;
+   try{
+    const res=await fetch('/version.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+    if(!res.ok)throw Error();
+    const current=await res.json();
+    const remote=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});
+    if(!remote.ok)throw Error();
+    const next=await remote.json();
+    if(!studioNewer(next,current)){if(manual)say('Belum ada versi yang lebih baru');return;}
+    const [major,minor,patch,beta,revision]=studioVersion(next);
+    const label=beta+(revision?'.'+revision:'');
+    const tag='v'+[major,minor,patch].join('.')+'-local-beta.'+label;
+    const project='Farhan2666/VIEWER-EUY';
+    const root='https://github.com/'+project;
+    const published=await fetch('https://api.github.com/repos/'+project+'/releases/tags/'+tag,{credentials:'omit',signal:AbortSignal.timeout(6000)});
+    if(published.status===404){if(manual)say('Beta '+label+' belum dirilis untuk Windows.');return;}
+    if(!published.ok)throw Error();
+    const release=await published.json();
+    if(release.tag_name!==tag||release.draft||!release.assets?.some(a=>/^Viewer-Euy-Windows-x64.*[.]zip$/i.test(a.name)&&a.state==='uploaded')){
+     if(manual)say('Paket Windows belum tersedia.');return;
+    }
+    say('Beta '+label+' tersedia di Pengaturan');update.textContent='Lihat Beta '+label;
+    update.onclick=()=>{if(confirm('Buka rilis resmi Beta '+label+'? Instalasi dilakukan manual.'))window.open(root+'/releases/tag/'+tag,'_blank','noopener')};
    }catch{if(manual)say('Pemeriksaan update gagal. Coba lagi nanti.')}
+   finally{update.disabled=false;}
   }
   update.onclick=()=>check(true);check(false)
  }

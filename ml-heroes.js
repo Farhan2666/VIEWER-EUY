@@ -134,9 +134,10 @@ const ViewerMLHeroes=(()=>{
   im.onerror=()=>failed.add(url);
   im.src=url;
  }
- function warmup(){
+ function warmup(settings){
   if(!rows||typeof Image==='undefined')return;
-  if(!portraits){
+  const selected=settings?packConfig(settings):null;
+  if(!portraits&&(!selected||selected.ml)){
    const im=new Image();portraits={im,ready:false};
    im.onload=()=>{
     if(im.naturalWidth===1440&&im.naturalHeight===Math.ceil(ids.length/9)*160){
@@ -147,11 +148,12 @@ const ViewerMLHeroes=(()=>{
    im.onerror=()=>failed.add('assets/ml-heroes/portraits.png');
    im.src='assets/ml-heroes/portraits.png';
   }
-  for(const pk of packs)if(pk.id!=='classic'&&pk.id!=='ml'&&pk.ready)warmupPack(pk.id);
+  for(const pk of packs)if(pk.id!=='classic'&&pk.id!=='ml'&&pk.ready&&(!selected||selected[pk.id]))warmupPack(pk.id);
  }
  function thumbnail(ctx,id){
-  warmup();
   const i=ids.indexOf(id);
+  if(i>=0&&!portraits)warmup({mlHeroMode:true});
+  if(i<0&&animeCatalog[id])warmupPack(animeCatalog[id].pack);
   if(i>=0){
    if(!portraits?.ready)return false;
    const h=catalog[id],a=h.clips.idle,z=h.bodyScale;

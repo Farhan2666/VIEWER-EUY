@@ -7,11 +7,11 @@ function createLive(){
  const safeId=v=>typeof v==="string"&&v.length<=64&&/^[a-zA-Z0-9_.:-]+$/.test(v)?v:typeof v==="number"&&Number.isSafeInteger(v)?String(v):typeof v==="bigint"&&v>0n&&String(v).length<=64?String(v):"";
  const truth=v=>v===true||v===1||v==="1"||v==="true";
  const num=(v,min,max)=>Math.max(min,Math.min(max,Math.floor(Number(v)||0)));
- const types={WebcastChatMessage:"chat",WebcastGiftMessage:"gift",WebcastLikeMessage:"like",WebcastMemberMessage:"join",WebcastSocialMessage:"social",WebcastFollowMessage:"follow",WebcastShareMessage:"share",chat:"chat",gift:"gift",like:"like",member:"join",join:"join",follow:"follow",share:"share"};
+ const types={WebcastChatMessage:"chat",WebcastGiftMessage:"gift",WebcastLikeMessage:"like",WebcastMemberMessage:"join",WebcastSocialMessage:"social",WebcastFollowMessage:"follow",WebcastShareMessage:"share",chat:"chat",gift:"gift",like:"like",member:"join",join:"join",follow:"follow",share:"share",social:"social"};
  function normalize(frame,host,now=Date.now()){
   if(!frame||typeof frame!=="object"||!validCreator(host))return [];
   const list=Array.isArray(frame.messages)?frame.messages:Array.isArray(frame)?frame:[frame],out=[];
-  for(const m of list.slice(0,250)){
+  for(const m of list){
    if(!m||typeof m!=="object"||m.isHistory||m.data?.isHistory||m.decodedData?.isHistory||m.data?.decoded?.isHistory||m.data?.decodedData?.isHistory)continue;
    let d=m.data?.decoded??m.data?.decodedData??m.decodedData??m.data??m.payload??m.message??m,kind=m.type==="event"?m.event:m.type??m.event??m.method??m.messageType;
    let type=Object.hasOwn(types,kind)?types[kind]:null;if(!type||!d||typeof d!=="object")continue;
@@ -25,7 +25,13 @@ function createLive(){
    if([2,"2"].includes(follow))roles.push("friend");
    if(truth(u.isModerator??d.isModerator))roles.push("moderator");
    if(truth(u.isSubscriber??d.isSubscriber))roles.push("subscriber");
-   if(type==="social"){const action=String(d.action??d.displayType??d.common?.displayText?.key??d.common?.describe??"").toLowerCase();if(action==="1"||action.includes("follow"))type="follow";else if(action==="3"||action.includes("share"))type="share";else continue;}
+   if(type==="social"){
+    const action=String(d.action??d.displayType??d.common?.displayText?.key??d.common?.describe??"").toLowerCase();
+    if(action.includes("unfollow"))continue;
+    if(action==="1"||action.includes("follow"))type="follow";
+    else if(action==="3"||action.includes("share"))type="share";
+    else continue;
+   }
    const rawId=safeId(m.msgId??d.common?.msgId??d.common?.messageId??d.common?.msg_id??d.msgId??d.messageId??m.eventId);
    let timestamp=Number(d.common?.createTime??d.createTime??m.timestamp);if(timestamp>0&&timestamp<1e12)timestamp*=1000;if(timestamp>0&&(now-timestamp>120000||timestamp-now>60000))continue;
    let e={id,username,nickname:text(u.nickname??d.nickname??username,32),type,roles,followKnown:follow!=null,moderatorKnown:u.isModerator!=null||d.isModerator!=null,subscriberKnown:u.isSubscriber!=null||d.isSubscriber!=null,eventId:rawId?type+":"+rawId:""};
@@ -68,7 +74,7 @@ function createLive(){
  const hasFollow=roles=>Array.isArray(roles)&&(roles.includes("follower")||roles.includes("friend"));
  const keepLocalViewer=v=>!v.id.startsWith("live:")||hasFollow(v.roles)||v.roles.includes("host")||v.progressEdited===true||v.raidRewarded===true;
  function localSnapshot(s){
-  const keep=id=>Object.hasOwn(s.viewers,id)&&keepLocalViewer(s.viewers[id]);
+  const keep=id=>Object.hasOwn(s.viewers,id)?keepLocalViewer(s.viewers[id]):!!s.archive&&Object.hasOwn(s.archive,id);
   let viewers=s.viewers;
   const writable=()=>viewers===s.viewers?(viewers={...s.viewers}):viewers;
   for(const v of Object.values(s.viewers)){
@@ -80,19 +86,68 @@ function createLive(){
   const party=s.party&&keep(s.party.hostId)?{...s.party,participants:s.party.participants.filter(keep)}:null;
   return {...s,viewers,party,announcement:s.announcement&&keep(s.announcement.hostId)?s.announcement:null};
  }
+ // Keep replay protection in memory when a guest leaves the 24-avatar pool.
+ // Guest receipts are never serialized into progress files.
+ const departed=new WeakMap();
+ function rememberGuest(s,v,now){
+  if(!v?.giftReceipts?.length)return;
+  const receipts=v.giftReceipts.filter(x=>x[1]>now);
+  if(!receipts.length)return;
+  if(!departed.has(s))departed.set(s,{users:new Map(),pruneAt:now+30000});
+  departed.get(s).users.set(v.id,{giftReceipts:receipts});
+ }
  function removeViewer(s,id){
   delete s.viewers[id];
   if(s.announcement?.hostId===id)s.announcement=null;
   if(s.party?.hostId===id)s.party=null;
   else if(s.party)s.party.participants=s.party.participants.filter(participant=>participant!==id);
  }
+ // Only the working set is capped. Keep durable profiles outside the renderer
+ // and bring one back by its full host-scoped ID on the next event.
+ function archiveOne(s,now,temporary){
+  let victim=null,best=Infinity;
+  const ttl=s.settings.avatarTimeout||180000;
+  for(const v of Object.values(s.viewers)){
+   if((R.live(s.raid)&&R.has(s.raid,v.id))||s.announcement?.hostId===v.id||s.party?.hostId===v.id)continue;
+   const active=v.active&&now-v.lastSeen<ttl;
+   const priority=active?(v.roles.includes('host')?3:2):v.id.startsWith('demo:')?1:0;
+   if(priority<best||priority===best&&v.lastSeen<victim.lastSeen){best=priority;victim=v;}
+  }
+  if(!victim)return false;
+  if(keepLocalViewer(victim)){
+   s.archive??={};
+   const profile={...victim,active:false};
+   if(Array.isArray(profile.familiar))profile.familiar=profile.familiar.filter(f=>f&&(s.archive[f.id]||s.viewers[f.id]&&keepLocalViewer(s.viewers[f.id])));
+   s.archive[victim.id]=profile;
+  }else rememberGuest(s,victim,now);
+  temporary?.delete(victim.id);
+  removeViewer(s,victim.id);s.revision++;
+  return true;
+ }
+ function balance(s,now=Date.now()){
+  for(let size=Object.keys(s.viewers).length;size>1000;size--)if(!archiveOne(s,now))break;
+ }
  function apply(E,s,events,now=Date.now(),local=false){
   let size=Object.keys(s.viewers).length,accepted=0;
   const temporary=local?new Set(Object.values(s.viewers).filter(v=>!keepLocalViewer(v)).map(v=>v.id)):null;
-  const remove=id=>{removeViewer(s,id);temporary?.delete(id);size--;s.revision++;};
+  const cache=local&&departed.get(s);
+  if(cache&&now>=cache.pruneAt){
+   for(const [id,v] of cache.users)if(!v.giftReceipts.some(x=>x[1]>now))cache.users.delete(id);
+   cache.pruneAt=now+30000;
+  }
+  const remove=id=>{
+   if(local)rememberGuest(s,s.viewers[id],now);
+   removeViewer(s,id);temporary?.delete(id);size--;s.revision++;
+  };
   if(temporary)for(const id of temporary)if(now-s.viewers[id].lastSeen>=(s.settings.avatarTimeout||180000))remove(id);
   for(const e of events){
-   if(!e.id.startsWith("live:"))continue;const old=s.viewers[e.id];if(e.eventId&&old?.eventIds?.includes(e.eventId))continue;
+   if(!e.id.startsWith("live:"))continue;
+   const old=s.viewers[e.id]||s.archive?.[e.id];
+   if(E.duplicate(old,e,now)||local&&E.duplicate(departed.get(s)?.users.get(e.id),e,now))continue;
+   if(local&&old&&!Object.hasOwn(s.viewers,e.id)){
+    if(size>=1000){if(!archiveOne(s,now,temporary))continue;size--;}
+    delete s.archive[e.id];s.viewers[e.id]=old;size++;
+   }
    // Roles are additive when a message does not include explicit follow status.
    let roles=[...new Set([...(old?.roles||[]).filter(r=>!((r==="follower"||r==="friend")&&e.followKnown||r==="moderator"&&e.moderatorKnown||r==="subscriber"&&e.subscriberKnown)),...e.roles])];
    if(e.type==="follow")roles=[...new Set([...roles,"follower"])];
@@ -108,10 +163,18 @@ function createLive(){
    if(size>=1000&&!Object.hasOwn(s.viewers,e.id)){
     const firstTemporary=[...(temporary??[])].find(id=>id!==e.id&&(!R.live(s.raid)||!R.has(s.raid,id)));
     const candidate=firstTemporary||(!local&&!guest&&Object.values(s.viewers).filter(v=>!v.active||now-v.lastSeen>(s.settings.avatarTimeout||180000)).sort((a,b)=>a.lastSeen-b.lastSeen)[0]?.id);
-    if(!candidate){temporary?.delete(e.id);continue;}remove(candidate);
+    if(candidate)remove(candidate);
+    else if(local&&archiveOne(s,now,temporary))size--;
+    else{temporary?.delete(e.id);continue;}
    }
    if(!Object.hasOwn(s.viewers,e.id))size++;
-   const r=E.apply(s,{...e,roles},now);if(!r.ignored&&!r.duplicate)accepted++;
+   const r=E.apply(s,{...e,roles},now);
+   const prior=local&&departed.get(s)?.users.get(e.id);
+   if(prior&&r.viewer){
+    r.viewer.giftReceipts=prior.giftReceipts.filter(x=>x[1]>now).concat(r.viewer.giftReceipts||[]);
+    departed.get(s).users.delete(e.id);
+   }
+   if(!r.ignored&&!r.duplicate)accepted++;
   }return accepted;
  }
  function connect({host,jwt,onEvents,onStatus,WebSocketImpl=WebSocket,schedule=setTimeout,cancel=clearTimeout}){
@@ -158,7 +221,7 @@ function createLive(){
   }
   start();return {stop(){stopped=true;clearTimer();if(ws)ws.close();ws=null;report("stopped")}};
  }
- return {creator,validCreator,normalize,settings,apply,keepLocalViewer,localSnapshot,connect};
+ return {creator,validCreator,normalize,settings,apply,keepLocalViewer,localSnapshot,balance,connect};
 }
 const ViewerLive=createLive();
 if(typeof module!=='undefined')module.exports=ViewerLive;

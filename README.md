@@ -1,8 +1,32 @@
-# Viewer Euy — 0.9.0 Beta 19 (avatar visual candidate)
+# Viewer Euy · Beta 23
+
+Viewer Euy menampilkan penonton TikTok LIVE sebagai avatar pixel di overlay. Versi ini adalah kandidat pengujian Windows x64 dan dashboard web.
+
+## Mulai di Windows
+
+1. Lihat [rilis Windows](https://github.com/Farhan2666/VIEWER-EUY/releases) untuk paket yang sudah diterbitkan. Build uji Beta 23 tersedia di bagian **Artifacts** pada [proses Windows yang berhasil](https://github.com/Farhan2666/VIEWER-EUY/actions/workflows/windows-installer-beta22.yml?query=branch%3Arelease%2Flocal-0.9-beta.23). Nama file workflow dipertahankan agar tautan lama tetap berfungsi.
+2. Matikan server dari dashboard dan tunggu konfirmasi. Cadangkan folder `Viewer Euy.data` sebelum memperbarui atau kembali ke versi lama. Versi lama belum mengenali arsip profil Beta 23.
+3. Ekstrak ZIP sampai menemukan `Instal Viewer Euy.cmd`, jalankan, lalu buka pintasan Viewer Euy. Gunakan **Salin link TikTok LIVE Studio** untuk menambahkan sumber Link di Studio.
+4. Biarkan dashboard utama terbuka. Tab lokal berikutnya bisa memantau tampilan. Pemindahan kendali memerlukan konfirmasi dan menghentikan koneksi tab lama.
+
+## Perubahan Beta 23
+
+- Dashboard mengirim perubahan profil sejak penyimpanan terakhir. Saat dimatikan dari dashboard, server menunggu konfirmasi penyimpanan ke disk. Salinan `progress.json.bak` menyimpan versi sebelumnya.
+- Maksimal 1.000 profil berada di daftar kerja lokal. Profil lain masuk arsip dan kembali dengan progresnya saat penonton datang lagi. Pencarian daftar penonton mencakup arsip dan menampilkan 50 baris per halaman.
+- Gift dengan ID yang sama dikenali meski diselingi banyak like. Status LIVE memperlihatkan jumlah event yang terlewat jika antrean penuh.
+- Paket avatar terpilih tetap aktif setelah dashboard dibuka kembali. Notifikasi update memeriksa nomor revisi dan ketersediaan ZIP di rilis GitHub. Pemasangan tetap manual.
+
+## Pengembangan
+
+Ikuti [panduan bridge lokal](local-bridge/README.md) atau buka [demo web](https://viewer-euy.vercel.app/?demo=1). Dari root repo lengkap, gunakan Node.js 22 dan jalankan `node --test`. Build Windows juga memeriksa aset, dashboard dengan koneksi simulasi, pemasangan baru, dan peningkatan versi. Lihat [checkpoint](PROGRESS.md) untuk batas pengujian.
+
+## Riwayat pengembangan
+
+Bagian berikut mencatat versi terdahulu. Gunakan petunjuk di atas untuk build saat ini.
 
 ## Beta 19 — gift visual refinement
 
-Ten distinct 3.6-second authored gift choreography tracks now drive elbows, grounded foot travel, head follow-through and airborne motion using the same body pose channels as the avatar rig. Each effect has original outlined pixel glyphs, anticipation/impact/release timing, body-anchored primary emblems and separate back/front passes. Busy overlays retain their bounded gift effects budget. Gift accounting, XP, trigger deduplication and wardrobe IDs are unchanged. The native rig is also enabled for hosted standard avatars when the source atlas is available; generated fallback sheets remain local-only. Open `gift-preview.html` on a candidate deployment or local server for a 30-avatar isolated animated gallery. No data or gifts are sent. Artwork is still native procedural/rig-based on the original atlas, not 30 newly hand-drawn characters or a RAEA render. Beta 18 and production main remain unchanged.
+Ten distinct 3.6-second authored gift choreography tracks now drive elbows, grounded foot travel, head follow-through and airborne motion using the same body pose channels as the avatar rig. Each effect has original outlined pixel glyphs, anticipation/impact/release timing, body-anchored primary emblems and separate back/front passes. Busy overlays retain their bounded gift effects budget. Gift accounting, XP, trigger deduplication and wardrobe IDs are unchanged. The native rig is also enabled for hosted standard avatars when the source atlas is available; generated fallback sheets remain local-only. Open `gift-preview.html` on a candidate deployment or local server for a 30-avatar isolated animated gallery. No data or gifts are sent. Artwork is still native procedural/rig-based on the original atlas, not 30 newly hand-drawn characters or a RAEA render.
 
 ## Beta 19 — shared animation asset upgrade for the original 30 avatars
 
@@ -21,7 +45,6 @@ Based on Beta 15, not Beta 16. The original 30-character roster, base avatar art
 
 Club dance is opt-in; older settings migrate to disabled while preserving songs and queue. Locked beat, Rooftop Club, alternating approach/dance/social phases, 18 dance slots, independent foot travel, and manual demo counts of 10/30/50/100. The shared procedural high-resolution rig animates base outfits, level costumes, accessories and gift outfits; imported atlas and power effects retain compatibility. Raid slots scale to overlay count; no XP rules or viewer IDs change. Art is still derived from the existing roster, not independently hand-drawn. Real LIVE, video quality and performance require manual testing.
 
-Candidate build: [Beta 15 Actions](https://github.com/Farhan2666/VIEWER-EUY/actions/workflows/windows-installer-beta15.yml). Previous downloadable rollback: [Beta 14](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.14).
 
 ## Beta 14 — World Boss Raid and sprite remake (experimental)
 
@@ -45,10 +68,8 @@ On the local dashboard, open Music & Rooftop Club, enable music, choose the numb
 
 Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no link or API key required. Brave opens a temporary inactive YouTube search tab and queues the first eligible video, without interrupting the current track. Host can use `!skip`. Search may fail if YouTube changes its page or requires consent; try a more specific title or enter a link manually. Beta 11 real-browser validation is still required.
 
-## Previous verified release (Windows desktop)
+## Windows desktop · catatan versi lama
 
-- **Version:** 0.9.0 Beta 14 (experimental prerelease; installer and regression checks passed).
-- [Download Viewer Euy for Windows x64](https://github.com/Farhan2666/VIEWER-EUY/releases/download/v0.9.0-local-beta.14/Viewer-Euy-Windows-x64-beta14.zip) · [Release notes](https://github.com/Farhan2666/VIEWER-EUY/releases/tag/v0.9.0-local-beta.14) · [All releases / rollback](https://github.com/Farhan2666/VIEWER-EUY/releases).
 - Extract the ZIP, run `Instal Viewer Euy.cmd`, and open the installed Viewer Euy shortcut. Keep the existing `Viewer Euy.data` directory when upgrading; back it up before installing or rolling back.
 - Highlights: local LIVE bridge, living pixel worlds, ten gift animations, anime energy commands, host gatherings, editable viewer levels, durable local progress, experimental music requests, Rooftop Club and beat-driven avatar poses.
 - The Beta 12 source and historical release branches are retained. Windows packaging and regression checks passed for the released commit; real LIVE playback, Brave capture, and streamer hardware FPS still require manual validation.
@@ -56,7 +77,7 @@ Enable music and pair Music Bridge 0.2.0. Viewers use `!play title artist`; no l
 ## Hosted web edition
 
 - [Web app](https://viewer-euy.vercel.app/) · [Demo without login](https://viewer-euy.vercel.app/?demo=1).
-- The shared source is at Beta 13; the hosted deployment may differ until its deployment is verified. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
+- The hosted deployment can differ from a development branch. Account login requires the server configuration and account schema; music requests, local progress storage and the local LIVE bridge require the Windows/local runtime.
 - Do not enter primary TikTok credentials. Hosted LIVE integration uses scoped Euler Stream credentials and remains experimental.
 
 ## Historical web Alpha 0.8.1 documentation
@@ -160,4 +181,4 @@ Beta 21 presentation: stable melee/front, bow/left rear and magic/right rear slo
 
 67 hero pixel dengan 1.035 klip. Mode Hero Pixel ML dapat diaktifkan pada dashboard lokal, akun, dan demo. `!hero <nama>`, `!hero auto`, dan `!hero classic` tersedia ketika mode aktif; pilihan dan XP tersimpan. Gunakan galeri hero atau uji raid untuk menguji kelima grup. Serangan memakai kelas melee, bow, magic dan aturan raid Viewer Euy (bukan damage skill ML asli).
 
-Installer tetap memakai port default 17851 dan folder data lama. Jalankan `node --test *.test.js local-bridge/bridge.test.cjs tools/ml-runtime.test.cjs` dan `python3 tools/verify_ml_pages.py`. Pengujian LIVE fisik dan instalasi Windows harus dilakukan pada perangkat.
+Installer tetap memakai port default 17851 dan folder data lama. Jalankan `node --test` dan `python3 tools/verify_ml_pages.py`. Pengujian LIVE fisik dan instalasi Windows harus dilakukan pada perangkat.

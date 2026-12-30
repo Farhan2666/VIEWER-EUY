@@ -12,7 +12,7 @@ function createEngine(){
  const allowed=(s,v,k)=>v.roles.includes("host")||s.settings[k].some(r=>r==="all"||v.roles.includes(r));
  const outfits=v=>[...new Set([v.base,...Array.from({length:Math.min(5,Math.floor((v.level||1)/10))},(_,i)=>30+i),...(v.giftOutfits||[])])];
  function setLevel(s,id,n){
-  const v=Object.hasOwn(s.viewers,id)?s.viewers[id]:null;
+  const v=Object.hasOwn(s.viewers,id)?s.viewers[id]:s.archive&&Object.hasOwn(s.archive,id)?s.archive[id]:null;
   if(!v||!Number.isSafeInteger(n)||n<1||n>10000)return false;
   if(v.level!==n||level(v.xp)!==n){v.xp=12*(n-1)**2;v.level=n;}
   v.progressEdited=true;
@@ -20,12 +20,34 @@ function createEngine(){
   if(v.accessory>Math.min(50,n))v.accessory=0;C.normalize(v);
   s.revision++;return true;
  }
+ // A gift can be replayed after many likes. Remember it for the full
+ // 120 s message window plus the allowed 60 s clock skew.
+ const giftWindow=181000;
+ function duplicate(v,e,now){
+  if(!v||!e.eventId)return false;
+  const eid=clean(e.eventId,128);
+  return v.eventIds?.includes(eid)||
+   (e.type==='gift'&&Array.isArray(v.giftReceipts)&&v.giftReceipts.some(x=>x[0]===eid&&x[1]>now));
+ }
  function apply(s,e,now=Date.now()){
   if(!["join","chat","like","gift","gift-preview","follow","share","watch","leave"].includes(e.type))throw Error("Unsupported event");
   const id=clean(e.id||e.username,100);if(!id||["__proto__","constructor","prototype"].includes(id))throw Error("Invalid viewer ID");
+  if(s.archive&&Object.hasOwn(s.archive,id)&&!Object.hasOwn(s.viewers,id)){
+   s.viewers[id]=s.archive[id];delete s.archive[id];
+  }
   if(!Object.hasOwn(s.viewers,id)){let seed=Array.from(id).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,0);let base=seed%30;s.viewers[id]={id,username:clean(e.username||id,40),name:clean(e.nickname||e.username||id,32),base,gender:base<15?"male":"female",outfit:base,xp:0,level:1,roles:[],giftOutfits:[],last:{},likes:0,lastSeen:now,active:false,hidden:false,action:"idle",actionAt:0,bubble:"",bubbleAt:0};}
-  const v=s.viewers[id];if(e.username)v.username=clean(e.username,40);if(Array.isArray(e.roles))v.roles=e.roles.filter(r=>roles.includes(r)&&r!=="all");if(e.type==="follow"&&!v.roles.includes("follower"))v.roles.push("follower");
-  v.eventIds??=[];if(e.eventId){const eid=clean(e.eventId,128);if(v.eventIds.includes(eid))return {viewer:v,speech:"",duplicate:true};v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();}
+  const v=s.viewers[id];
+  if(duplicate(v,e,now))return {viewer:v,speech:"",duplicate:true};
+  if(e.username)v.username=clean(e.username,40);if(Array.isArray(e.roles))v.roles=e.roles.filter(r=>roles.includes(r)&&r!=="all");if(e.type==="follow"&&!v.roles.includes("follower"))v.roles.push("follower");
+  if(e.eventId){
+   const eid=clean(e.eventId,128);
+   if(e.type==='gift'){
+    v.giftReceipts=(v.giftReceipts||[]).filter(x=>x[1]>now);
+    v.giftReceipts.push([eid,now+giftWindow]);
+   }else{
+    v.eventIds??=[];v.eventIds.push(eid);if(v.eventIds.length>128)v.eventIds.shift();
+   }
+  }
   let xp=0,message=clean(e.message,140),cmdText=message.startsWith("!")?"!"+message.slice(1).trim():message,command=cmdText.toLowerCase().split(/\s+/),speech="",requestedAction="";
   const cooldown=(k,ms)=>{if(now-(v.last[k]??-Infinity)<ms)return false;v.last[k]=now;return true;};
   if(e.type==="leave"){v.active=false;v.departed=true;delete v.giftFx;delete v.powerFx;v.action="idle";v.commandAction=false;v.actionAt=now;v.bubble="";v.bubbleAt=0;v.mood="neutral";if(s.party?.hostId===v.id)s.party=null;s.revision++;return {viewer:v,speech};}
@@ -112,7 +134,7 @@ function createEngine(){
   if(e.type==='like')R.hit(s,v,e,now);
   s.revision++;return {viewer:v,speech};
  }
- return {roles,initial,clean,level,allowed,outfits,setLevel,apply};
+ return {roles,initial,clean,level,allowed,outfits,setLevel,duplicate,apply};
 }
 const ViewerEngine=createEngine();
 if(typeof module!=='undefined')module.exports=ViewerEngine;
