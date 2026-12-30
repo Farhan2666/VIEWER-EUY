@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viewer Euy — Counter Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: transparent; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; padding: 16px; }
+    #counters { display: flex; flex-wrap: wrap; gap: 14px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 16px;
+      background: rgba(15, 17, 23, 0.88); border: 2px solid var(--accent, #22c55e);
+      color: #fff; font-size: 32px; font-weight: 800; box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+      transition: transform 0.16s ease;
+    }
+    .pill.bump { transform: scale(1.14); }
+    .pill .label { color: var(--accent, #22c55e); font-size: 26px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div id="counters"></div>
+  <script>
+    const root = document.getElementById('counters');
+    const prev = {};
+    const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    function render(list) {
+      root.innerHTML = (list || []).filter(c => c.visible !== false).map(c => {
+        const bump = prev[c.id] !== undefined && prev[c.id] !== c.value;
+        prev[c.id] = c.value;
+        return `<div class="pill ${bump ? 'bump' : ''}" style="--accent:${c.color || '#22c55e'}"><span>${c.icon || ''}</span><span class="label">${esc(c.name)}:</span><span>${c.value}</span></div>`;
+      }).join('');
+      setTimeout(() => root.querySelectorAll('.bump').forEach(e => e.classList.remove('bump')), 220);
+    }
+    function connect() {
+      const es = new EventSource('/local/streamdeck/events');
+      es.addEventListener('init', e => render(JSON.parse(e.data).counters));
+      es.addEventListener('counters', e => render(JSON.parse(e.data)));
+      es.onerror = () => { es.close(); setTimeout(connect, 1500); };
+    }
+    connect();
+  </script>
+</body>
+</html>

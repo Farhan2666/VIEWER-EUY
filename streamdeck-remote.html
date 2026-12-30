@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Viewer Euy — Stream Deck HP</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1018;
+      color: #f1f5f9;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 12px 12px 48px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #streamDeckTools { max-width: 1120px; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <section id="streamDeckTools"></section>
+  <script src="streamdeck-ui.js"></script>
+  <script>
+    if (window.ViewerStreamDeck) {
+      window.ViewerStreamDeck.mount(document.getElementById('streamDeckTools'), { remoteMode: true });
+    }
+  </script>
+</body>
+</html>

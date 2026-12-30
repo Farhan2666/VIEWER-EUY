@@ -1,11 +1,11 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {createBridge}=require('./bridge.cjs'),{projection,validate}=require('../api/room');
-const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs'),{createMusic}=require('./music.cjs');
+const {localSnapshot}=require('../live'),{createProgressStore}=require('./progress.cjs'),{createMusic}=require('./music.cjs'),{createStreamDeck}=require('./streamdeck.cjs');
 const root=path.resolve(__dirname,'..'),port=Number(process.env.VIEWER_EUY_PORT??17851),origin='http://127.0.0.1:'+port;
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Port Viewer Euy tidak valid.');
 const Sync=require('../room-sync');
-const staticFiles=new Set(['room-sync.js','studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md']);
+const staticFiles=new Set(['room-sync.js','studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','streamdeck-ui.js','streamdeck-overlay.html','streamdeck-counter.html','streamdeck-remote.html','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md']);
 async function read(req,limit=1000000){
  let size=0;const chunks=[];
  for await(const chunk of req){
@@ -21,19 +21,25 @@ function createServer({TikTokLiveConnection,dataDir=path.dirname(root)+'.data',l
  let receipt=null;
  const valid=s=>validate(s,true);
  const music=createMusic({file:path.join(dataDir,'music.json')});
+ const streamdeck=createStreamDeck({dataDir:path.join(dataDir,'streamdeck'),getPort:endpoint});
  const bridge=createBridge({onLiveEvent:event=>music.ingest(event),makeConnection:host=>new TikTokLiveConnection(host,{processInitialData:false,fetchRoomInfoOnConnect:true,enableExtendedGiftInfo:false,authenticateWs:false,useMobile:false})});
  const progress=createProgressStore(path.join(dataDir,'progress.json'),valid);const loaded=progress.load();
  let state=loaded?.state?Sync.compact(loaded.state):null,version=loaded?.version||0,shuttingDown=false;const boot=randomUUID();let cachedCursor='',cachedProjection=null;
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
   const json=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
-  const origin='http://127.0.0.1:'+endpoint();
-  if(req.headers.host!=='127.0.0.1:'+endpoint())return json(403,{error:'Gunakan alamat localhost yang diberikan'});
+  const p=endpoint(),origin='http://127.0.0.1:'+p,hostHdr=req.headers.host||'';
+  const isLocalHost=hostHdr==='127.0.0.1:'+p||hostHdr==='localhost:'+p;
+  const reqPath=req.url.split('?')[0];
+  const isStreamDeckRoute=reqPath.startsWith('/local/streamdeck/')||['/streamdeck-overlay.html','/streamdeck-counter.html','/streamdeck-remote.html','/streamdeck-ui.js'].includes(reqPath);
+  if(!isLocalHost&&!isStreamDeckRoute)return json(403,{error:'Gunakan alamat localhost yang diberikan'});
   const musicClient=req.method==='POST'&&['/local/music/client','/local/music/beat'].includes(req.url)&&music.authorized(req.headers['x-viewer-music']);
-  if(!musicClient&&req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-viewer-local']!=='1'))return json(403,{error:'Akses lokal saja'});
+  const allowedOrigin=req.headers.origin===origin||req.headers.origin==='http://localhost:'+p||(isStreamDeckRoute&&req.headers.origin==='http://'+hostHdr);
+  if(!musicClient&&req.method!=='GET'&&(req.method!=='POST'||!allowedOrigin||req.headers['x-viewer-local']!=='1'))return json(403,{error:'Akses lokal saja'});
   try{
-   const u=new URL(req.url,origin);
+   const u=new URL(req.url,'http://'+(hostHdr||'127.0.0.1:'+p));
    if(shuttingDown)return json(503,{error:'Server sedang dihentikan'});
+   if(u.pathname.startsWith('/local/streamdeck/'))return await streamdeck.handleRequest(req,res,u);
    const id=req.headers['x-viewer-session']||'';
    const denied=()=>json(423,{error:'Dashboard lain memegang kendali. Tab ini hanya untuk memantau.'});
    if(u.pathname==='/local/session'&&req.method==='POST'){
@@ -133,7 +139,7 @@ module.exports={createServer};
 async function main(){
  const {TikTokLiveConnection}=await import('tiktok-live-connector');
  const server=createServer({TikTokLiveConnection});
- server.listen(port,'127.0.0.1',()=>console.log('Viewer Euy Local: '+origin));
+ server.listen(port,'0.0.0.0',()=>console.log('Viewer Euy Local: '+origin+' | Stream Deck Overlay: '+origin+'/streamdeck-overlay.html'));
  server.on('error',e=>{console.error('Server lokal gagal: '+e.code);process.exitCode=1;});
  process.on('SIGINT',()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),2000).unref();});
 }
