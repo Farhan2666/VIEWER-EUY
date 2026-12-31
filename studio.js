@@ -1,4 +1,43 @@
 'use strict';
+function studioVersion(info){
+ // Old clients expose an integer beta. New builds also publish a patch.
+ if(!info||!Number.isSafeInteger(info.beta)||info.beta<0)throw Error('Versi tidak valid');
+ const version=info.version??('0.9.0-beta.'+info.beta+'.'+(info.revision??0));
+ const m=/^(\d+)\.(\d+)\.(\d+)-beta\.(\d+)(?:\.(\d+))?$/.exec(version);
+ if(!m)throw Error('Versi tidak valid');
+ const parts=m.slice(1).map(n=>Number(n||0));
+ if(!parts.every(Number.isSafeInteger)||parts[3]!==info.beta||
+    info.revision!=null&&parts[4]!==info.revision)throw Error('Versi tidak konsisten');
+ return parts;
+}
+function studioNewer(next,current){
+ const a=studioVersion(next),b=studioVersion(current);
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]>b[i];
+ return false;
+}
+function studioBuildPacks($,ML,settings,applyPacks){
+  if($('animePackList')){
+   const selected=ML.packConfig(settings);
+   const list=$('animePackList');list.replaceChildren();
+   for(const p of ML.packs.filter(x=>x.id!=='classic'&&x.id!=='ml')){
+    const label=document.createElement('label'),cb=document.createElement('input');
+    cb.type='checkbox';cb.id='pack_'+p.id;cb.disabled=!p.ready;cb.checked=p.ready&&selected[p.id];cb.onchange=applyPacks;
+    const desc=p.ready?' ('+p.count+' karakter · '+p.command+')':' (siap diisi aset sprite)';
+    label.append(cb,' '+p.label+desc);
+    list.append(label);
+   }
+  }
+}
+function studioViewerPage(state,query,index,keep){
+ const search=query.trim().toLowerCase(),size=50;
+ const profiles=Object.values(state.viewers).concat(keep&&state.archive?Object.values(state.archive):[]);
+ const result=profiles.filter(v=>(!keep||keep(v))&&
+  (!search||v.username.toLowerCase().includes(search)||v.name.toLowerCase().includes(search)));
+ result.sort((a,b)=>b.level-a.level);
+ const total=result.length,pages=Math.ceil(total/size);
+ index=Math.max(0,Math.min(index,pages-1));
+ return {rows:result.slice(index*size,(index+1)*size),total,index,size,pages};
+}
 function studioRect(s){
  const r=s?.studioBox;
  return Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]>=0&&r[1]>=0&&r[2]>=15&&r[3]>=15&&r[0]+r[2]<=100.001&&r[1]+r[3]<=100.001?r:[0,0,100,100];
@@ -72,16 +111,16 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  erase.hidden=$('clearDemo').hidden;
  $('clearDemo').after(erase);
  erase.onclick=()=>{
-  const state=get(),ids=Object.keys(state.viewers).filter(id=>id.startsWith('demo:'));
+  const state=get(),ids=Object.keys({...state.archive,...state.viewers}).filter(id=>id.startsWith('demo:'));
   if(!ids.length)return say('Tidak ada data demo.');
   if(ViewerRaid.live(state.raid))return say('Tunggu hingga raid berakhir.');
   if(!confirm('Hapus '+ids.length+' akun demo beserta XP dan levelnya? Data penonton LIVE tetap tersimpan.'))return;
-  for(const id of ids)delete state.viewers[id];
+  for(const id of ids){delete state.viewers[id];if(state.archive)delete state.archive[id];}
   const demo=id=>typeof id==='string'&&id.startsWith('demo:');
   if(demo(state.announcement?.hostId))state.announcement=null;
   if(demo(state.party?.hostId))state.party=null;
   else if(state.party)state.party.participants=state.party.participants.filter(id=>!demo(id));
-  for(const v of Object.values(state.viewers))if(Array.isArray(v.familiar))v.familiar=v.familiar.filter(x=>!demo(x?.id));
+  for(const v of Object.values({...state.archive,...state.viewers}))if(Array.isArray(v.familiar))v.familiar=v.familiar.filter(x=>!demo(x?.id));
   if(publish())say('Data demo dihapus.');
  };
 
@@ -91,6 +130,22 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  const info=create('section','<h2>Antarmuka</h2><label>Aksen <select id="accent"><option>Emerald</option><option>Biru</option><option>Ungu</option><option>Emas</option></select></label><p>Alt + P untuk preview, Alt + D untuk dashboard, Alt + M untuk musik lokal. Tekan / untuk mencari.</p><div id="updates"></div>');
  const links=create('section','<h2>Output siaran</h2><div class="row" id="links"></div><p>Atur posisi dunia di Dashboard. Samakan rasio sumber di Studio dengan preview. Playlist memakai sumber terpisah.</p>');
  for(const id of ['open','copy','liveCopy','studioTest']){const b=create('button');b.textContent=$(id).textContent;b.hidden=$(id).hidden;b.onclick=()=>$(id).click();links.querySelector('#links').append(b)}
+ const streamDeckEl=$('streamDeckTools');
+ if(localMode&&streamDeckEl){streamDeckEl.hidden=false;window.ViewerStreamDeck?.mount(streamDeckEl);}
+ const scoreEl=$('scoreTools');
+ if(localMode&&scoreEl){scoreEl.hidden=false;window.ViewerScoreUI?.mount(scoreEl);}
+ if(localMode){
+  const extra=create('div','<p style="margin:12px 0 6px;font-weight:700">Link overlay terpisah (OBS / TikTok LIVE Studio)</p>','extraLinks');
+  for(const [label,path] of [['Avatar Viewer','/index.html?overlay=1'],['Stream Deck','/streamdeck-overlay.html'],['Skor / Counter','/streamdeck-counter.html'],['Playlist Musik','/playlist.html']]){
+   const url=location.origin+path;
+   const row=create('div','<small style="min-width:110px">'+label+'</small><input readonly style="flex:1;min-width:180px;font-family:monospace;font-size:12px">');
+   row.className='row';row.style.marginTop='6px';row.querySelector('input').value=url;
+   const cp=create('button','Salin');cp.onclick=()=>navigator.clipboard?.writeText(url).then(()=>say('Disalin: '+label)).catch(()=>say(url));
+   const op=create('button','Buka');op.onclick=()=>window.open(url,'_blank','noopener');
+   row.append(cp,op);extra.append(row);
+  }
+  links.append(extra);
+ }
  const pages={
  Dashboard:{Utama:home},
  Penonton:{Daftar:sec('viewers'),Akses:sec('permissions')},
@@ -99,21 +154,23 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  Event:{'Boss raid':sec('raidSpawn'),Simulator:oldPreview},
  Gift:{'Gift & pesta':sec('partyTest')},
  Musik:{Playlist:sec('musicEnabled')},
+ 'Stream Deck':{Deck:streamDeckEl},
+ 'Skor / Counter':{Skor:scoreEl},
  Overlay:{Output:links,Cloud:sec('cloudConnect')},
  Pengaturan:{Tampilan:info,Akun:$('accountTools'),Server:$('serverControl'),Informasi:notice}
  };
- const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M15 21v-3a6 6 0 0 0-12 0v3 M9 4a4 4 0 1 0 .01 0 M16 5q7 3 0 7 M18 14q4 1 4 7','M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 6-8 0z','M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3z M8 2v17 M16 5v17','M3 3l5 1 13 16 M21 3l-5 1L3 20 M3 15l5 6 M21 15l-5 6','M3 8h18v5H3z M5 13v8h14v-8 M12 8v13 M12 8Q1 6 7 3q3-2 5 5Q23 6 17 3q-3-2-5 5','M9 18V5l12-3v13 M9 18a3 3 0 1 1-3-3h3 M21 15a3 3 0 1 1-3-3h3','M2 4h20v14H2z M12 18v3 M7 21h10','M3 6h6m4 0h8M3 18h11m4 0h3 M9 4h4v4H9z M14 16h4v4h-4z'];
+ const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M15 21v-3a6 6 0 0 0-12 0v3 M9 4a4 4 0 1 0 .01 0 M16 5q7 3 0 7 M18 14q4 1 4 7','M8 3 2 6l2 5 3-1v11h10V10l3 1 2-5-6-3q-4 6-8 0z','M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3z M8 2v17 M16 5v17','M3 3l5 1 13 16 M21 3l-5 1L3 20 M3 15l5 6 M21 15l-5 6','M3 8h18v5H3z M5 13v8h14v-8 M12 8v13 M12 8Q1 6 7 3q3-2 5 5Q23 6 17 3q-3-2-5 5','M9 18V5l12-3v13 M9 18a3 3 0 1 1-3-3h3 M21 15a3 3 0 1 1-3-3h3','M3 3h5v5H3z M10 3h5v5h-5z M17 3h4v5h-4z M3 10h5v5H3z M10 10h5v5h-5z M17 10h4v5h-4z M3 17h5v4H3z M10 17h5v4h-5z M17 17h4v4h-4z','M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M9 9v6 M15 9v6 M7 12h4 M13 12h4','M2 4h20v14H2z M12 18v3 M7 21h10','M3 6h6m4 0h8M3 18h11m4 0h3 M9 4h4v4H9z M14 16h4v4h-4z'];
  const tabs=create('div');tabs.className='tabs';work.prepend(tabs);
  const search=new Map(),buttons={},nodes=[];
  Object.entries(pages).forEach(([name,items],i)=>{
   for(const [label,el] of Object.entries(items)){
-   if(el.hidden){delete items[label];continue}
+   if(!el||el.hidden){delete items[label];continue}
    work.append(el);nodes.push(el);
    search.set(name+' · '+label,[name,label]);
    for(const c of el.querySelectorAll('button,label')){const t=c.firstChild?.textContent.trim()||c.textContent.trim();if(t&&t.length<55&&!c.hidden&&!c.closest('[hidden]'))search.set(t,[name,label,c])}
   }
   if(!Object.keys(items).length)return;
-  if([0,4,7].includes(i))sidebar.append(create('small',['STUDIO','INTERAKSI','SISTEM'][[0,4,7].indexOf(i)]));
+  if([0,4,9].includes(i))sidebar.append(create('small',['STUDIO','INTERAKSI','SISTEM'][[0,4,9].indexOf(i)]));
   const b=create('button','<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg><span>'+name+'</span>');b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>go(name);sidebar.append(b);buttons[name]=b;
  });
  for(const term of ['hapus avatar demo','bersihkan demo','sembunyikan demo'])search.set(term,['Dashboard','Utama',$('demoClear')]);
@@ -147,11 +204,11 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  }
  function find(){const q=$('find').value.trim().toLowerCase();if(!q)return;const match=search.get($('find').value)||[...search].find(([s])=>s.toLowerCase().includes(q))?.[1];if(!match)return say('Fitur tidak ditemukan');if(match[2]?.closest('details'))match[2].closest('details').open=true;if(match[2]?.closest('.simpleHide')){$('mode').value='Lanjutan';$('mode').onchange()}go(match[0],match[1]);$('find').value='';match[2]?.scrollIntoView({block:'center'})}
  $('find').onchange=find;$('find').onkeydown=e=>{if(e.key==='Enter')find()};
- const actions=[['⚔','Mulai boss','raidSpawn'],['◈','Uji gift','giftFxTest'],['▧','Ganti map','Dunia'],['♫','Musik','Musik'],['✦','Uji pesta','partyTest'],['◉','Uji raid','raidTest'],['+','8 avatar demo','seed'],['■','Stop boss','raidStop'],['♙','Penonton','Penonton'],['↗','Overlay','Overlay']];
+ const actions=[['⚔','Mulai boss','raidSpawn'],['◈','Uji gift','giftFxTest'],['▧','Ganti map','Dunia'],['♫','Musik','Musik'],['⊞','Stream Deck','Stream Deck'],['▤','Skor / Counter','Skor / Counter'],['✦','Uji pesta','partyTest'],['◉','Uji raid','raidTest'],['+','8 avatar demo','seed'],['■','Stop boss','raidStop'],['♙','Penonton','Penonton'],['↗','Overlay','Overlay']];
  function refreshQuick(){
   $('quick').replaceChildren();$('choose').replaceChildren();
   for(const [icon,title,id] of actions){
-   if(id==='Musik'&&!localMode)continue;
+   if((id==='Musik'||id==='Stream Deck'||id==='Skor / Counter')&&!localMode)continue;
    const box=create('label','<input type="checkbox"> '+title);$('choose').append(box);const c=box.firstChild;
    c.checked=(prefs.quick||['raidSpawn','giftFxTest','Dunia',localMode?'Musik':'Overlay']).includes(id);
    c.onchange=()=>{prefs.quick=[...$('choose').querySelectorAll('input:checked')].map(x=>x.value);save();refreshQuick()};c.value=id;
@@ -238,11 +295,32 @@ function launchStudio({get,key,localMode,renderSettings,publish,count}){
  if(localMode){
   const update=create('button','Periksa pembaruan');$('updates').append(update);
   async function check(manual){
-   try{let currentBeta=22;try{const lr=await fetch('/version.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});if(lr.ok){const lv=await lr.json();if(Number.isInteger(lv.beta))currentBeta=lv.beta;}}catch{}
-   const res=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();const v=await res.json();if(!Number.isInteger(v.beta))throw Error();
-   if(v.beta>currentBeta){say('Beta '+v.beta+' tersedia di Pengaturan');update.textContent='Lihat Beta '+v.beta;update.onclick=()=>{if(confirm('Buka halaman rilis resmi? Instalasi dilakukan manual setelah kamu menyetujui.'))window.open('https://github.com/Farhan2666/VIEWER-EUY/releases','_blank','noopener')}}
-   else if(manual)say('Belum ada versi yang lebih baru')
+   if(update.disabled)return;
+   update.disabled=true;
+   try{
+    const res=await fetch('/version.json',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+    if(!res.ok)throw Error();
+    const current=await res.json();
+    const remote=await fetch('https://viewer-euy.vercel.app/version.json',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)});
+    if(!remote.ok)throw Error();
+    const next=await remote.json();
+    if(!studioNewer(next,current)){if(manual)say('Belum ada versi yang lebih baru');return;}
+    const [major,minor,patch,beta,revision]=studioVersion(next);
+    const label=beta+(revision?'.'+revision:'');
+    const tag='v'+[major,minor,patch].join('.')+'-local-beta.'+label;
+    const project='Farhan2666/VIEWER-EUY';
+    const root='https://github.com/'+project;
+    const published=await fetch('https://api.github.com/repos/'+project+'/releases/tags/'+tag,{credentials:'omit',signal:AbortSignal.timeout(6000)});
+    if(published.status===404){if(manual)say('Beta '+label+' belum dirilis untuk Windows.');return;}
+    if(!published.ok)throw Error();
+    const release=await published.json();
+    if(release.tag_name!==tag||release.draft||!release.assets?.some(a=>/^Viewer-Euy-Windows-x64.*[.]zip$/i.test(a.name)&&a.state==='uploaded')){
+     if(manual)say('Paket Windows belum tersedia.');return;
+    }
+    say('Beta '+label+' tersedia di Pengaturan');update.textContent='Lihat Beta '+label;
+    update.onclick=()=>{if(confirm('Buka rilis resmi Beta '+label+'? Instalasi dilakukan manual.'))window.open(root+'/releases/tag/'+tag,'_blank','noopener')};
    }catch{if(manual)say('Pemeriksaan update gagal. Coba lagi nanti.')}
+   finally{update.disabled=false;}
   }
   update.onclick=()=>check(true);check(false)
  }

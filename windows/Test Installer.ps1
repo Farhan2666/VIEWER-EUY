@@ -58,7 +58,7 @@ try {
     $newPid = @(Get-NetTCPConnection -State Listen -LocalPort $port).OwningProcess
     if ($upgraded -notmatch 'Memperbarui Viewer Euy' -or $newPid -eq $previousPid) { throw 'Upgrade did not replace the running server.' }
     if ((Get-Content -LiteralPath (Join-Path $root 'test-state.txt')) -ne 'keep me') { throw 'Upgrade lost existing local state.' }
-    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.22.2') { throw 'Installed version is incorrect.' }
+    if ((Get-Content -LiteralPath (Join-Path $root 'version.txt')) -ne '0.9.0-beta.23.0') { throw 'Installed version is incorrect.' }
     Write-Output 'Passed upgrade and local state preservation.'
     $probe = [Net.Sockets.TcpClient]::new()
     try { $probe.Connect('127.0.0.1', $blockedPort) }
@@ -80,6 +80,8 @@ try {
     }
     if ((Invoke-WebRequest "$url/ml-heroes.js" -UseBasicParsing).StatusCode -ne 200) { throw 'ML script missing.' }
     if ((Invoke-WebRequest "$url/anime-catalog.js" -UseBasicParsing).StatusCode -ne 200) { throw 'Anime catalog script missing.' }
+    if ((Invoke-RestMethod "$url/version.json" -TimeoutSec 5).version -ne '0.9.0-beta.23.0') { throw 'Invalid update version.' }
+    if ((Invoke-WebRequest "$url/room-sync.js" -UseBasicParsing).Content -notmatch 'ViewerSync') { throw 'Room sync script missing.' }
     if ((Invoke-WebRequest "$url/version.json" -UseBasicParsing).StatusCode -ne 200) { throw 'Version marker missing.' }
     foreach ($asset in @('assets/anime-packs/naruto/portraits.png','assets/anime-packs/naruto/naruto/idle-0.png','assets/anime-packs/onepiece/portraits.png','assets/anime-packs/onepiece/luffy/idle-0.png','assets/anime-packs/jjk/portraits.png','assets/anime-packs/jjk/gojo/idle-0.png','assets/anime-packs/kny/portraits.png','assets/anime-packs/kny/tanjiro/idle-0.png','assets/anime-packs/aot/portraits.png','assets/anime-packs/aot/eren/idle-0.png')) {
         $resp = Invoke-WebRequest "$url/$asset" -UseBasicParsing

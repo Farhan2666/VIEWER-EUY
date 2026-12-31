@@ -24,7 +24,10 @@ try {
     }
     $appRoot = Join-Path $package 'Paket\app'
     $repoRoot = Split-Path -Parent $PSScriptRoot
-    foreach ($file in @('studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','local-bridge/package.json')) {
+    $manifest = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'version.json') | ConvertFrom-Json
+    $installed = (Get-Content -Raw -LiteralPath (Join-Path $package 'Paket/version.txt')).Trim()
+    if ($manifest.version -ne $installed) { throw 'Versi paket dan manifest berbeda.' }
+    foreach ($file in @('room-sync.js','studio.js','studio.css','index.html','playlist.html','playlist-overlay.js','streamdeck-ui.js','score-ui.js','streamdeck-overlay.html','streamdeck-counter.html','streamdeck-remote.html','atlas.js','cosmetics.js','wardrobe-art.js','party.js','raid.js','sprite-frames.js','raid-visual.js','raid-art.js','engine.js','motion.js','gift-choreo.js','gift-preview.html','face-atlas.js','faces.js','wardrobe.js','live.js','account.js','environment.js','living-world.js','music-visual.js','music-ui.js','app.js','ml-hero-catalog.js','anime-catalog.js','ml-heroes.js','hero-preview.html','version.json','README.md','room-store.js','api/room.js','local-bridge/server.cjs','local-bridge/bridge.cjs','local-bridge/progress.cjs','local-bridge/music.cjs','local-bridge/streamdeck.cjs','local-bridge/package.json')) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination (Join-Path $appRoot $file) -Force
     }
     if (!(Test-Path (Join-Path $repoRoot 'sprites\manifest.json'))) { throw 'Sprite sheets belum dibangun.' }
@@ -34,7 +37,9 @@ try {
     Copy-Item -LiteralPath (Join-Path $repoRoot 'map-lite') -Destination $appRoot -Recurse -Force
     $readme = Join-Path $package 'BACA DULU.txt'
     $notes = @(
-        'Viewer Euy Local 0.9.0 Beta 22.2 - Windows x64'
+        "Viewer Euy Local $installed - Windows x64"
+        'Beta 23: satu dashboard mengendalikan sesi. Tab tambahan dapat memantau overlay.'
+        'Gunakan Matikan server setelah LIVE. Tunggu konfirmasi penyimpanan sebelum menutup browser.'
         'Pembaruan ML 3: tujuh map HD, kunjungan desa, 133 hero dan perbaikan tampilan ringan.'
         'Ekstrak seluruh ZIP, lalu klik dua kali Instal Viewer Euy.cmd.'
         'Installer mendeteksi instalasi lama dan memperbaruinya. Jika LIVE masih tersambung, putuskan LIVE dari dashboard terlebih dahulu.'

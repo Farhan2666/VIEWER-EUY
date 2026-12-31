@@ -28,7 +28,7 @@ function createMusic({file,now=Date.now,fetcher=fetch}={}){
  function configure(data){const before=settings.enabled;settings=config({...settings,...data});if(typeof data.apiKey==='string'){key=clean(data.apiKey,150);if(key&&!/^[A-Za-z0-9_-]{20,150}$/.test(key))key='';cache.clear();}
  if(!settings.enabled&&before){mode='pause';seq++;searchJobs.length=0;}changed(settings.enabled?'Song request aktif':'Song request nonaktif');return status();}
  function pair(){searchJobs.length=0;token=randomBytes(32).toString('hex');client=null;beat=null;lastSync=0;mode='pause';seq++;return token;}
- function authorized(v){if(typeof v!=='string'||v.length!==64||!token)return false;return timingSafeEqual(Buffer.from(v),Buffer.from(token));}
+ function authorized(v){if(typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v)||!token)return false;return timingSafeEqual(Buffer.from(v),Buffer.from(token));}
  function enqueue(t){if(queue.length>=30||current?.id===t.id||queue.some(x=>x.id===t.id)){lastMessage='Antrean penuh atau lagu sudah ada';return false;}queue.push(track(t));changed('Ditambahkan: '+t.title);if(!current&&connected())advance();return true;}
  function request(input,by='Host'){
   pruneSearch();const q=clean(input);if(!q||pending+searchJobs.length>=5||queue.length+pending+searchJobs.length>=30)return Promise.resolve(false);
