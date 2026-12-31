@@ -12,6 +12,13 @@ Cabang `release/local-0.9-beta.23` dari [b2e1b12](https://github.com/Farhan2666/
 - Ikuti [PR #1](https://github.com/Farhan2666/VIEWER-EUY/pull/1) untuk hasil CI terbaru dan status penggabungan.
 - Berikutnya, periksa LIVE asli, pemasangan di PC streamer, pemutaran melalui Brave, dan tampilan Android fisik. Simulasi hanya menggunakan konektor tiruan. Jangan memasukkan data pengguna atau kredensial ke installer. Jangan menimpa arsip dengan versi lama tanpa cadangan.
 
+## Stream Deck · 31 Desember 2026
+
+- Sinkronisasi Beta 23 dari instalasi Windows. Panel, overlay, dan server lokal memakai pengaturan Mulai dan Selesai. Nilai Selesai 0 berarti sampai akhir. Reset Penuh mengembalikan sumber asli.
+- FFmpeg di PATH membuat salinan potongan video. Pada Windows encoder yang dipakai adalah h264_mf. Tanpa salinan, overlay Beta 23 memakai batas waktu pada media asli.
+- Tes lokal mencakup 39 kasus Node, termasuk pemicu, reset, dan pemilihan sumber overlay. Uji FFmpeg pada video 4 detik menghasilkan potongan 2,2 detik untuk rentang 1,6–3,8 dan membiarkan sumber asli utuh.
+- Pengujian overlay dilakukan terpisah. Untuk verifikasi siaran, muat ulang sumber Stream Deck di TikTok LIVE Studio dan cek gambar serta suara sebelum siaran.
+
 ## Riwayat Beta 22
 
 ### 17 Desember 2026

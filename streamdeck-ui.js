@@ -129,6 +129,33 @@
       font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; color: #7dd3fc;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; word-break: break-all;
     }
+    .sd-trim-box {
+      background: #111522; border: 1px solid #2e364d; border-radius: 10px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .sd-trim-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #cbd5e1; gap: 8px; flex-wrap: wrap; }
+    .sd-trim-badge { background: rgba(186,244,121,0.14); color: #baf479; border: 1px solid rgba(186,244,121,0.35); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+    .sd-trim-track {
+      position: relative; height: 28px; background: #090c14; border: 1px solid #2e364d;
+      border-radius: 8px; user-select: none; touch-action: none; cursor: pointer;
+    }
+    .sd-trim-range {
+      position: absolute; top: 0; bottom: 0; background: rgba(186,244,121,0.22);
+      border-top: 2px solid #baf479; border-bottom: 2px solid #baf479; pointer-events: none;
+    }
+    .sd-trim-playhead {
+      position: absolute; top: -2px; bottom: -2px; width: 2px; background: #ffffff;
+      box-shadow: 0 0 6px #fff; pointer-events: none;
+    }
+    .sd-trim-handle {
+      position: absolute; top: -3px; bottom: -3px; width: 14px; border-radius: 5px;
+      cursor: ew-resize; transform: translateX(-50%); display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 900; color: #0a0d14;
+    }
+    .sd-trim-handle.start { background: #22c55e; }
+    .sd-trim-handle.end { background: #ef4444; color: #fff; }
+    .sd-trim-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+    .sd-trim-actions .sd-btn { padding: 5px 9px; font-size: 12px; }
     .sd-toast {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
       background: #1e293b; border: 1px solid #baf479; color: #fff; padding: 8px 14px;
@@ -229,6 +256,32 @@
           <h3><span>⚙️ Edit Asset & Preview Posisi</span><button type="button" class="sd-btn" id="sd-e-close">✕</button></h3>
           <input type="hidden" id="sd-e-id" />
           <div class="sd-preview-box" id="sd-e-preview"></div>
+          <div id="sd-e-trim-dock" style="margin-top:-6px;">
+          <div class="sd-trim-box" id="sd-e-trim-row">
+            <div class="sd-trim-head">
+              <strong>?? Potong Waktu Mulai &amp; Selesai</strong>
+              <span class="sd-trim-badge" id="sd-trim-info">Penuh</span>
+            </div>
+            <div class="sd-trim-track" id="sd-trim-track" title="Geser handle hijau (mulai) dan merah (selesai)">
+              <div class="sd-trim-range" id="sd-trim-range"></div>
+              <div class="sd-trim-playhead" id="sd-trim-head" style="left:0%"></div>
+              <div class="sd-trim-handle start" id="sd-trim-hs" title="Geser titik mulai">?</div>
+              <div class="sd-trim-handle end" id="sd-trim-he" title="Geser titik selesai">?</div>
+            </div>
+            <div class="sd-trim-actions">
+              <div class="sd-btn-row">
+                <button type="button" class="sd-btn" id="sd-trim-set-s">? Set Mulai</button>
+                <button type="button" class="sd-btn" id="sd-trim-set-e">Set Selesai ?</button>
+                <button type="button" class="sd-btn" id="sd-trim-reset">Reset Penuh</button>
+              </div>
+              <button type="button" class="sd-btn primary" id="sd-trim-play">? Putar Potongan</button>
+            </div>
+            <div class="sd-grid-2">
+              <div class="sd-field"><label>Mulai (detik)</label><input id="sd-e-start" type="number" min="0" step="0.1" value="0" /></div>
+              <div class="sd-field"><label>Selesai (detik, 0 = akhir)</label><input id="sd-e-end" type="number" min="0" step="0.1" value="0" /></div>
+            </div>
+          </div>
+          </div>
           <div class="sd-grid-2">
             <div class="sd-field"><label>Nama Tampilan</label><input id="sd-e-name" type="text" /></div>
             <div class="sd-field"><label>Kategori</label><select id="sd-e-cat"></select></div>
@@ -396,7 +449,16 @@
       grid.innerHTML = list.map(item => {
         let thumb = `<div class="sd-audio-tile"><div style="font-size:34px;">🔊</div><small style="color:#7dd3fc;font-weight:700;">AUDIO / SFX</small></div>`;
         if (item.type === 'image') thumb = `<img src="${item.url}" loading="lazy" alt="${esc(item.name)}" />`;
-        else if (item.type === 'video') thumb = `<video src="${item.url}#t=0.2" muted loop playsinline preload="metadata"></video><span class="sd-dur">VIDEO</span>`;
+        else if (item.type === 'video') {
+          const _st = Math.max(0, Number(item.startTime) || 0);
+          const _en = Math.max(0, Number(item.endTime) || 0);
+          const _hasTrim = Boolean(item.playUrl && item.playUrl !== item.url);
+          const _pu = item.playUrl || item.url;
+          const _src = _hasTrim ? _pu : `${_pu}#t=${_st > 0 ? _st : 0.2}`;
+          const _td = _en > _st ? (_en - _st) : 0;
+          const _lbl = _td > 0 ? `\u2702 ${_td.toFixed(1)}d` : (_st > 0 ? `\u2702 ${_st.toFixed(1)}d\u2192` : 'VIDEO');
+          thumb = `<video src="${_src}" data-st="${_hasTrim ? 0 : _st}" data-en="${_hasTrim ? 0 : _en}" data-trim="${_hasTrim ? 1 : 0}" data-td="${_td}" muted loop playsinline preload="metadata"></video><span class="sd-dur">${_lbl}</span>`;
+        }
         return `
           <div class="sd-card" data-fire="${item.id}">
             <div class="sd-thumb">
@@ -417,8 +479,23 @@
 
       grid.querySelectorAll('.sd-card video').forEach(v => {
         v.onloadedmetadata = () => {
+          const _st = Math.max(0, Number(v.dataset.st) || 0);
+          const _en = Math.max(0, Number(v.dataset.en) || 0);
+          const _isTrim = v.dataset.trim === '1';
+          const _td = Math.max(0, Number(v.dataset.td) || 0);
           const b = v.parentElement.querySelector('.sd-dur');
-          if (b) b.textContent = fmtDur(v.duration) || 'VIDEO';
+          if (b) {
+            if (_isTrim && isFinite(v.duration)) b.textContent = `\u2702 ${v.duration.toFixed(1)}d`;
+            else if (_td > 0) b.textContent = `\u2702 ${_td.toFixed(1)}d`;
+            else if (_en > _st) b.textContent = `\u2702 ${(_en - _st).toFixed(1)}d`;
+            else if (_st > 0 && isFinite(v.duration)) b.textContent = `\u2702 ${Math.max(0, v.duration - _st).toFixed(1)}d`;
+            else b.textContent = fmtDur(v.duration) || 'VIDEO';
+          }
+        };
+        v.ontimeupdate = () => {
+          const _st = Math.max(0, Number(v.dataset.st) || 0);
+          const _en = Math.max(0, Number(v.dataset.en) || 0);
+          if (_en > _st && v.currentTime >= _en - 0.03) { try { v.currentTime = _st; } catch {} }
         };
       });
     }
@@ -440,9 +517,22 @@
       previewId = id;
       q('sd-p-title').textContent = `👁 Preview: ${item.name}`;
       const box = q('sd-p-player');
+      const _hasTrim = Boolean(item.playUrl && item.playUrl !== item.url);
+      const _pu = item.playUrl || item.url;
       if (item.type === 'image') box.innerHTML = `<img src="${item.url}" alt="" />`;
-      else if (item.type === 'video') box.innerHTML = `<video src="${item.url}" controls autoplay playsinline></video>`;
-      else box.innerHTML = `<div style="font-size:38px;">🔊</div><audio src="${item.url}" controls autoplay></audio>`;
+      else if (item.type === 'video') box.innerHTML = `<video src="${_pu}" controls autoplay playsinline></video>`;
+      else box.innerHTML = `<div style="font-size:38px;">${'\uD83D\uDD0A'}</div><audio src="${_pu}" controls autoplay></audio>`;
+      const pm = box.querySelector('video,audio');
+      if (pm && !_hasTrim) {
+        const st = Math.max(0, Number(item.startTime) || 0);
+        const en = Math.max(0, Number(item.endTime) || 0);
+        const seekToStart = () => { if (st > 0) { try { pm.currentTime = st; } catch {} } };
+        if (pm.readyState >= 1) seekToStart();
+        else pm.addEventListener('loadedmetadata', seekToStart, { once: true });
+        if (en > st) {
+          pm.addEventListener('timeupdate', () => { if (pm.currentTime >= en - 0.03) { pm.pause(); try { pm.currentTime = st; } catch {} } });
+        }
+      }
       q('sd-preview-modal').classList.add('open');
     }
     function closePreview() {
@@ -496,6 +586,10 @@
       q('sd-e-appear').value = item.appearAnim || 'pop';
       q('sd-e-disappear').value = item.disappearAnim || 'fade-out';
       q('sd-e-dur').value = item.duration ?? 0;
+      q('sd-e-trim-row').style.display = item.type === 'image' ? 'none' : 'flex';
+      q('sd-e-start').value = Number(item.startTime ?? 0);
+      q('sd-e-end').value = Number(item.endTime ?? 0);
+      bindTrimPlayer(pv.querySelector('video,audio'));
       q('sd-e-vol').value = item.volume ?? 100;
       q('sd-e-vol-txt').textContent = item.volume ?? 100;
       q('sd-e-auto').checked = item.autoHide !== false;
@@ -508,6 +602,140 @@
       updateStageBox();
       q('sd-edit-modal').classList.add('open');
     }
+    let trimMedia = null;
+    let trimDur = 0;
+    let trimPreviewActive = false;
+    function fmtCut(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const m = Math.floor(s / 60);
+      const r = (s % 60).toFixed(1).padStart(4, '0');
+      return m + ':' + r;
+    }
+    function syncTrimUI() {
+      const dur = trimDur > 0 ? trimDur : Math.max(10, Number(q('sd-e-end').value) || 0, Number(q('sd-e-start').value) || 0);
+      let st = Math.max(0, Number(q('sd-e-start').value) || 0);
+      let en = Math.max(0, Number(q('sd-e-end').value) || 0);
+      if (en > dur) en = dur;
+      if (st > dur) st = dur;
+      const effEnd = en > st ? en : dur;
+      const pS = (st / dur) * 100;
+      const pE = (effEnd / dur) * 100;
+      q('sd-trim-hs').style.left = pS + '%';
+      q('sd-trim-he').style.left = pE + '%';
+      q('sd-trim-range').style.left = pS + '%';
+      q('sd-trim-range').style.width = Math.max(0, pE - pS) + '%';
+      if (st <= 0 && en <= 0) {
+        q('sd-trim-info').textContent = trimDur > 0 ? ('Penuh ? ' + fmtCut(trimDur)) : 'Penuh';
+      } else {
+        const clipLen = Math.max(0, effEnd - st).toFixed(1);
+        q('sd-trim-info').textContent = fmtCut(st) + ' ? ' + (en > 0 ? fmtCut(en) : 'Akhir') + ' (' + clipLen + ' dtk)';
+      }
+    }
+    function bindTrimPlayer(media) {
+      trimMedia = media;
+      trimDur = 0;
+      trimPreviewActive = false;
+      q('sd-trim-head').style.left = '0%';
+      syncTrimUI();
+      if (!media) return;
+      const onMeta = () => {
+        if (isFinite(media.duration) && media.duration > 0) trimDur = media.duration;
+        syncTrimUI();
+      };
+      if (media.readyState >= 1) onMeta();
+      else media.addEventListener('loadedmetadata', onMeta, { once: true });
+      const tick = () => {
+        if (!media || media !== trimMedia) return;
+        if (trimDur > 0) q('sd-trim-head').style.left = Math.min(100, (media.currentTime / trimDur) * 100) + '%';
+        if (!media.paused) {
+          const st = Math.max(0, Number(q('sd-e-start').value) || 0);
+          const en = Math.max(0, Number(q('sd-e-end').value) || 0);
+          if (en > st && media.currentTime >= en - 0.03) {
+            try { media.currentTime = st; } catch {}
+          }
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      media.addEventListener('play', () => {
+        const st = Math.max(0, Number(q('sd-e-start').value) || 0);
+        const en = Math.max(0, Number(q('sd-e-end').value) || 0);
+        if (st > 0 && (media.currentTime < st - 0.1 || (en > st && media.currentTime >= en - 0.05))) {
+          try { media.currentTime = st; } catch {}
+        }
+      });
+      media.addEventListener('ended', () => { trimPreviewActive = false; });
+    }
+    function attachTrimDrag(handleEl, isStart) {
+      let dragging = false;
+      handleEl.onpointerdown = e => {
+        e.stopPropagation();
+        dragging = true;
+        handleEl.setPointerCapture(e.pointerId);
+      };
+      handleEl.onpointermove = e => {
+        if (!dragging) return;
+        const rect = q('sd-trim-track').getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const dur = trimDur > 0 ? trimDur : Math.max(10, Number(q('sd-e-end').value) || 0);
+        const t = Math.round(pct * dur * 10) / 10;
+        if (isStart) {
+          const en = Number(q('sd-e-end').value) || 0;
+          const next = en > 0 ? Math.min(t, Math.max(0, en - 0.1)) : t;
+          q('sd-e-start').value = next;
+          if (trimMedia) { try { trimMedia.currentTime = next; } catch {} }
+        } else {
+          const st = Number(q('sd-e-start').value) || 0;
+          const next = Math.max(st + 0.1, t);
+          q('sd-e-end').value = next >= dur - 0.05 ? 0 : Math.round(next * 10) / 10;
+          if (trimMedia) { try { trimMedia.currentTime = next; } catch {} }
+        }
+        syncTrimUI();
+      };
+      handleEl.onpointerup = () => { dragging = false; };
+    }
+    attachTrimDrag(q('sd-trim-hs'), true);
+    attachTrimDrag(q('sd-trim-he'), false);
+    q('sd-trim-track').onclick = e => {
+      if (e.target.closest('.sd-trim-handle') || !trimMedia || !trimDur) return;
+      const rect = q('sd-trim-track').getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      try { trimMedia.currentTime = pct * trimDur; } catch {}
+    };
+    q('sd-trim-set-s').onclick = () => {
+      if (!trimMedia) return;
+      const t = Math.round(trimMedia.currentTime * 10) / 10;
+      q('sd-e-start').value = t;
+      const en = Number(q('sd-e-end').value) || 0;
+      if (en > 0 && en <= t) q('sd-e-end').value = 0;
+      syncTrimUI();
+      toast('Mulai diset di ' + fmtCut(t));
+    };
+    q('sd-trim-set-e').onclick = () => {
+      if (!trimMedia) return;
+      const t = Math.round(trimMedia.currentTime * 10) / 10;
+      const st = Number(q('sd-e-start').value) || 0;
+      if (t <= st) { toast('Selesai harus lebih besar dari Mulai'); return; }
+      q('sd-e-end').value = t;
+      syncTrimUI();
+      toast('Selesai diset di ' + fmtCut(t));
+    };
+    q('sd-trim-reset').onclick = () => {
+      q('sd-e-start').value = 0;
+      q('sd-e-end').value = 0;
+      syncTrimUI();
+      toast('Potongan direset ke penuh');
+    };
+    q('sd-trim-play').onclick = () => {
+      if (!trimMedia) return;
+      const st = Math.max(0, Number(q('sd-e-start').value) || 0);
+      trimPreviewActive = true;
+      try { trimMedia.currentTime = st; } catch {}
+      trimMedia.play().catch(() => {});
+    };
+    q('sd-e-start').addEventListener('input', syncTrimUI);
+    q('sd-e-end').addEventListener('input', syncTrimUI);
+
     function closeEdit() {
       const pv = q('sd-e-preview');
       pv.querySelectorAll('video,audio').forEach(m => { m.pause(); m.src = ''; });
@@ -661,6 +889,8 @@
         appearAnim: q('sd-e-appear').value,
         disappearAnim: q('sd-e-disappear').value,
         duration: Number(q('sd-e-dur').value) || 0,
+        startTime: Math.max(0, Number(q('sd-e-start').value) || 0),
+        endTime: Math.max(0, Number(q('sd-e-end').value) || 0),
         volume: Number(q('sd-e-vol').value) || 100,
         autoHide: q('sd-e-auto').checked,
         pairedAudioId: q('sd-e-paired').value,

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 
 const MIME_TYPES = {
   '.png': 'image/png',
@@ -31,6 +32,45 @@ function detectMediaType(filename) {
 
 function sanitizeCounterName(name) {
   return String(name || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'counter';
+}
+
+function buildTrimmedMedia(mediaDir, item) {
+  const st = Math.max(0, Number(item.startTime) || 0);
+  const en = Math.max(0, Number(item.endTime) || 0);
+  const hasTrim = st > 0 || en > st;
+  const oldTrim = item.trimmedFilename ? path.join(mediaDir, path.basename(item.trimmedFilename)) : '';
+  if (!hasTrim) {
+    if (oldTrim && fs.existsSync(oldTrim)) { try { fs.unlinkSync(oldTrim); } catch {} }
+    item.trimmedFilename = '';
+    item.playUrl = item.url;
+    return;
+  }
+  const srcPath = path.join(mediaDir, path.basename(item.filename));
+  if (!fs.existsSync(srcPath)) return;
+  const ext = item.type === 'audio' ? path.extname(item.filename).toLowerCase() : '.mp4';
+  const tag = crypto.createHash('md5').update(st + ':' + en + ':' + item.id).digest('hex').slice(0, 8);
+  const outName = 'trim_' + path.basename(item.filename, path.extname(item.filename)) + '_' + tag + ext;
+  const outPath = path.join(mediaDir, outName);
+  const args = ['-y', '-v', 'error'];
+  if (st > 0) args.push('-ss', String(st));
+  if (en > st) args.push('-to', String(en));
+  args.push('-i', srcPath);
+  if (item.type === 'video') {
+    const vEnc = process.platform === 'win32' ? ['-c:v', 'h264_mf', '-b:v', '4M'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-g', '15', '-pix_fmt', 'yuv420p'];
+    args.push(...vEnc, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', outPath);
+  } else {
+    args.push('-c:a', 'aac', '-b:a', '128k', outPath);
+  }
+  try {
+    execFileSync('ffmpeg', args, { timeout: 25000, stdio: 'pipe' });
+    if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+      if (oldTrim && oldTrim !== outPath && fs.existsSync(oldTrim)) { try { fs.unlinkSync(oldTrim); } catch {} }
+      item.trimmedFilename = outName;
+      item.playUrl = '/local/streamdeck/media/' + outName;
+    }
+  } catch (err) {
+    console.error('[StreamDeck] ffmpeg trim gagal:', err.message);
+  }
 }
 
 function getLanUrls(port) {
@@ -295,6 +335,8 @@ function createStreamDeck({ dataDir, port, getPort }) {
           disappearAnim: 'fade-out',
           disappearSpeed: 300,
           duration: mediaType === 'image' ? 4 : 0,
+          startTime: 0,
+          endTime: 0,
           autoHide: true,
           volume: 100,
           pairedAudioId: '',
@@ -323,7 +365,7 @@ function createStreamDeck({ dataDir, port, getPort }) {
       const allowed = [
         'name', 'category', 'positionMode', 'scale', 'width', 'height', 'lockAspect',
         'x', 'y', 'appearAnim', 'disappearAnim', 'disappearSpeed',
-        'duration', 'autoHide', 'volume', 'pairedAudioId',
+        'duration', 'startTime', 'endTime', 'autoHide', 'volume', 'pairedAudioId',
         'chromaKey', 'chromaColor', 'chromaTolerance',
       ];
       for (const k of allowed) {
@@ -331,6 +373,9 @@ function createStreamDeck({ dataDir, port, getPort }) {
       }
       if (body.category && !state.categories.includes(body.category)) {
         state.categories.push(body.category);
+      }
+      if ((body.startTime !== undefined || body.endTime !== undefined) && state.items[idx].type !== 'image') {
+        buildTrimmedMedia(mediaDir, state.items[idx]);
       }
       save(state);
       broadcast('state_changed', { reason: 'update', item: state.items[idx] });
@@ -348,6 +393,7 @@ function createStreamDeck({ dataDir, port, getPort }) {
       const [removed] = state.items.splice(idx, 1);
       const fpath = path.join(mediaDir, removed.filename);
       if (fs.existsSync(fpath)) fs.unlinkSync(fpath);
+      if (removed.trimmedFilename) { const tf = path.join(mediaDir, path.basename(removed.trimmedFilename)); if (fs.existsSync(tf)) fs.unlinkSync(tf); }
       save(state);
       broadcast('state_changed', { reason: 'delete', id: body.id });
       sendJson(res, 200, { deleted: body.id });
